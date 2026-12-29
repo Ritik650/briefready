@@ -1,0 +1,46 @@
+import { NextResponse } from "next/server";
+import { AiError, readWithGemini } from "@/lib/gemini";
+import { MAX_CHARS } from "@/lib/limits";
+import { review } from "@/lib/review";
+import { hideContacts } from "@/lib/text";
+
+export const runtime = "nodejs";
+export const maxDuration = 30;
+
+// A small per-visitor limit on AI calls. Past it the review still works, on keyword rules.
+const WINDOW = 10 * 60_000, LIMIT = 30;
+const calls = new Map<string, number[]>();
+function mayUseAi(ip: string): boolean {
+  const now = Date.now(), recent = (calls.get(ip) ?? []).filter((t) => now - t < WINDOW);
+  if (calls.size > 5000) calls.clear();
+  calls.set(ip, [...recent, now]);
+  return recent.length < LIMIT;
+}
+
+const RULES = "Keyword rules read this message, so check anything marked Missing against the message itself.";
+const WHY: Record<string, string> = {
+  off: `The AI reader is switched off. ${RULES}`,
+  busy: `You have used the AI reader a lot in the last ten minutes. ${RULES}`,
+};
+
+export async function POST(req: Request) {
+  const body = await req.json().catch(() => null);
+  const text = typeof body?.text === "string" ? body.text : "";
+  if (!/[\p{L}\p{N}]/u.test(text)) return NextResponse.json({ error: "Paste the client’s message first." }, { status: 400 });
+  if (text.length > MAX_CHARS) return NextResponse.json({ error: `That is ${text.length - MAX_CHARS} characters over the limit of ${MAX_CHARS}.` }, { status: 413 });
+
+  const readable = hideContacts(text);
+  let ai = null, reason = "";
+  if (mayUseAi(req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local")) {
+    try { ai = await readWithGemini(readable); }
+    catch (e) {
+      reason = e instanceof AiError ? e.message : "unknown";
+      // The reason only. Messages are never logged.
+      if (reason !== "off") console.warn(`AI reader failed: ${reason}`);
+    }
+  } else reason = "busy";
+
+  const result = review(text, ai, readable);
+  if (!ai) result.notice = WHY[reason] ?? `The AI reader is not answering right now. ${RULES}`;
+  return NextResponse.json(result, { headers: { "cache-control": "no-store" } });
+}
