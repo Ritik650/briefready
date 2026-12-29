@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const maxDuration = 30;
 
 // A small per-visitor limit on AI calls. Past it the review still works, on keyword rules.
-const WINDOW = 10 * 60_000, LIMIT = 30;
+const WINDOW = 10 * 60_000, LIMIT = 60;
 const calls = new Map<string, number[]>();
 function mayUseAi(ip: string): boolean {
   const now = Date.now(), recent = (calls.get(ip) ?? []).filter((t) => now - t < WINDOW);
@@ -44,5 +44,5 @@ export async function POST(req: Request) {
   const waited = Date.now() - started;
   const result = review(text, ai, readable);
   if (!ai) result.notice = WHY[reason] ?? `The AI reader is not answering right now. ${RULES}`;
-  return NextResponse.json(result, { headers: { "cache-control": "no-store", "server-timing": `ai;dur=${waited};desc="${ai ? `try ${ai.tries}` : reason || "off"}"` } });
+  return NextResponse.json(result, { headers: { "cache-control": "no-store", "server-timing": `ai;dur=${waited};desc="${ai ? ai.note : reason || "off"}"` } });
 }
