@@ -67,6 +67,21 @@ describe("with the AI", () => {
   it("finds vague words itself, whatever the AI says", () => {
     expect(quotes(review(ONE_LINE, ai(["project", "website"], ["look", "modern", "Modern design confirmed"])), "look", "unclear")).toEqual(["modern"]);
   });
+  it("checks both halves of a quote that says two things", () => {
+    const r = review("New site. We have a logo and some photos but no text yet.", ai(["project", "New site"], ["content", "We have a logo and some photos but no text yet"]));
+    expect(quotes(r, "content", "confirmed")).toEqual(["We have a logo and some photos"]);
+    expect(quotes(r, "content", "unclear")).toEqual(["no text yet"]);
+  });
+  it("files “pay fees online” once, under payments", () => {
+    const r = review(COACHING, ai(["project", "new website"], ["functions", "see the timetable"], ["functions", "pay fees online"]));
+    expect(quotes(r, "payments")).toEqual(["pay fees online"]);
+    expect(find(r, "payments")[0].label).toBe("confirmed");
+    expect(quotes(r, "functions", "confirmed").filter((q) => q !== "No login")).toEqual(["see the timetable"]);
+  });
+  it("flags “like Uber” even when the AI leaves it out", () => {
+    const r = review("I want an app where people rent bikes, like Uber but bikes", ai(["project", "an app where people rent bikes, like Uber but bikes"], ["functions", "rent bikes"]));
+    expect(quotes(r, "functions", "unclear")).toEqual(["like Uber"]);
+  });
   it("marks words in the original text although the AI saw a masked copy", () => {
     const text = "Website for my shop. Call 98765 43210 or mail ria@shop.in. Need it by 5 March.";
     const safe = hideContacts(text);

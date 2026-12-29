@@ -22,7 +22,7 @@ afterAll(() => { server.closeAllConnections(); server.close(); });
 it("asks for JSON in a fixed shape and keeps the key out of the address", async () => {
   reply = (_, res) => answer(res, good);
   const r = await readWithGemini("We need 5 pages");
-  expect(r).toEqual({ kind: "site", proposals: [{ field: "pages", quote: "5 pages", value: "5", by: "ai" }] });
+  expect(r).toEqual({ kind: "site", proposals: [{ field: "pages", quote: "5 pages", value: "5", by: "ai" }], tries: 1 });
   expect(seen[0].url).toBe("/v1beta/models/gemini-3.5-flash-lite:generateContent");
   expect(seen[0].key).toBe("test-key");
   expect(JSON.stringify(seen[0].body)).not.toContain("test-key");
