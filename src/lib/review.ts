@@ -1,9 +1,9 @@
 import { check, isPoint } from "./check";
-import { DATE, DONE, IMAGE_PART, INFO, keptPages, LOGIN, LOOK, ONE_PAGE, onlyQuality, PAGE_COUNT, pageNames, PAY, PLATFORM, SELLS, TEXT_PART, titleOf } from "./decisions";
+import { DATE, DELIVER, DONE, IMAGE_PART, INFO, keptPages, LOGIN, LOOK, ONE_PAGE, onlyQuality, PAGE_COUNT, pageNames, PAY, PLATFORM, SELLS, TEXT_PART, titleOf } from "./decisions";
 import { askAll, type Lang } from "./questions";
 import { gloss } from "./hindi";
-import { ATTRIBUTE, comparisons, findProject, guessKind, propose } from "./rules";
-import { clauses, locate, overlaps, slice, tidy, view } from "./text";
+import { ATTRIBUTE, comparisons, findProject, guessKind, names, propose } from "./rules";
+import { clauseOf, clauses, locate, overlaps, slice, tidy, view } from "./text";
 import { DECISIONS, type Decision, type Field, type Kind, type Point, type Proposal, type Question, type Rejected, type Review, type Span } from "./types";
 import { aims, hurry, untestable, vagueStyle } from "./vague";
 import { languageOf, numberForms, numbersIn } from "./words";
@@ -43,6 +43,12 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
     const topic = TOPIC[p.field], fits = topic ? parts.filter((s) => topic.test(en(slice(text, s)))) : parts;
     if (hindi && fits.length && fits.length < parts.length) return fits.map((s) => ({ ...p, quote: slice(text, s), value: "", at: s }));
     if (!MANY.has(p.field)) parts = [];
+    // "User login, cart, reviews, wishlist" under payments: only the login belongs there.
+    if (p.field === "payments" && parts.length < 2) {
+      const items = [...slice(text, at).matchAll(/[^,]+/g)].flatMap((m) => m[0].split(/(\s+and\s+)/).reduce<Span[]>((out, x) => { const from = out.at(-1)?.end ?? at.start + m.index; return [...out, { start: from, end: from + x.length }]; }, [])).map((s) => tidy(text, s)).filter((s) => /\w{2,}/.test(slice(text, s)));
+      const mine = items.filter((s) => PAY.test(slice(text, s)) || LOGIN.test(slice(text, s)));
+      if (items.length > 3 && mine.length && mine.length < items.length - 1) return mine.map((s) => ({ ...p, quote: slice(text, s), value: "", at: s }));
+    }
     return parts.length > 1 ? parts.map((s) => ({ ...p, quote: slice(text, s), value: "", at: s })) : [p];
   };
 
@@ -56,7 +62,9 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
       const read = points.find((q) => q.by === "ai" && q.label === "confirmed" && !q.excluded && q.field !== "project" && covers(q.spans, r.spans));
       // The AI did read this phrase, but filed "pay fees online" as a function. It is about payment.
       if (read?.field === "functions" && r.field === "payments") { read.field = r.field; read.title = r.title; return; }
-      if (r.label === "confirmed" && !read) {
+      // "I need a landing page": the AI filed these words as the project, and they say how many pages there are.
+      const onePage = r.field === "pages" && ONE_PAGE.test(r.quotes[0]) && points.some((q) => q.field === "project" && q.spans.some((s) => r.spans.every((t) => s.start <= t.start && t.end <= s.end)));
+      if (r.label === "confirmed" && !read && !onePage) {
         // The AI read the message and did not see this. Never call it Missing, and never call it settled.
         r.label = "unclear";
         r.why = missed === true ? "Found by keyword search. Please check" : missed;
@@ -73,10 +81,16 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
     if (p.field === "functions") return only(PLATFORM, q) ? to("platform") : onlyQuality(q) ? to("done") : p;
     if (p.field === "platform") return PLATFORM.test(q) ? p : ATTRIBUTE.test(q) ? to("functions") : DONE.test(q) ? to("done") : p;
     if (p.field === "look") return onlyQuality(q) ? to("done") : p;
+    if (p.field === "pages" && kind !== "other") return only(/(?:an? |the |new |also )*(?:logos?|business cards?|brochures?|banners?|flyers?|visiting cards?)/, q) ? to("functions") : p;
+    if (p.field === "done" && kind === "other") return DELIVER.test(q) && !DONE.test(q) ? to("pages") : p;
     if (p.field === "content") return LOOK.test(q) && !TEXT_PART.test(q) && !IMAGE_PART.test(q) ? to("look") : p;
     return p;
   };
-  ai?.proposals.map(refile).flatMap(halves).forEach((p) => take(p));
+  // "Launching a podcast" is no project when the client also names the landing page.
+  const own = ai?.proposals.find((p) => p.field === "project"), unnamed = !!own && !names(en(own.quote));
+  const drop = own && unnamed && (project || /^\W*(?:something|anything|it|this|that|one|help)\W*$/i.test(own.quote)) ? own : null;
+  if (drop) { const r = check(drop, text, kind, readable, all); rejected.push(isPoint(r) ? { field: "project", quote: drop.quote, why: "Does not say what to build" } : r); }
+  ai?.proposals.filter((p) => p !== drop).map(refile).flatMap(halves).forEach((p) => take(p));
   const done = new Set(points.map((p) => p.field)), read = points.filter((p) => p.field !== "project").flatMap((p) => p.spans);
   // The keyword rules are written for English, so a Hindi message is read in rough English and every find is mapped back.
   const keywords = propose(seen.out, known).map((p) => { const at = tidy(text, seen.back(p.at!.start, p.at!.end)); return { ...p, at, quote: slice(text, at) }; }).filter((p) => p.quote);
@@ -99,6 +113,7 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
     take({ field: kind === "app" ? "functions" : "look", quote: slice(text, s), at: s, by: "rules" });
   points.push(...untestable(text, seen, points, kind), ...hurry(text, seen, points, kind, all));
 
+  points = corrected(points, text, all);
   conflicts(points, text);
   // "Fees online bhar sake" is about paying. Once is enough.
   points = points.filter((p) => !(p.field === "functions" && p.label === "confirmed" && points.some((q) => q.field === "payments" && q.label === "confirmed" && !q.excluded === !p.excluded && covers(p.spans, q.spans))));
@@ -151,6 +166,20 @@ export function valueOf(field: Field, quotes: string[], text: string): string {
   if (field === "pages") return [...(words.match(/\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)[\s-]*(?:\w+\s){0,2}?(?:pages?|screens?)\b/i) ?? [])].flatMap(numbersIn).join();
   if (field === "budget") return numberForms(words).map((x) => x.at(-1)).join();
   return words.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^.*?(?=\d)/, "");
+}
+const CORRECTS = /\b(?:actually|sorry|no,? wait|i mean|correction|instead|on second thought|make (?:it|that)|change (?:it|that|this))\b/i;
+/** "5 pages. Actually make it 7 pages": the last words count, and the old ones stay visible beside them. */
+function corrected(points: Point[], text: string, all: Span[]): Point[] {
+  for (const field of ["pages", "deadline", "budget"] as const) {
+    const value = (p: Point) => valueOf(field, p.quotes, text);
+    const said = points.filter((p) => p.field === field && p.label !== "missing" && !p.excluded && value(p)).sort((a, b) => a.spans[0].start - b.spans[0].start), last = said.at(-1);
+    if (!last || !CORRECTS.test(slice(text, clauseOf(text, last.spans[0], all)))) continue;
+    const old = said.filter((p) => value(p) !== value(last));
+    if (!old.length) continue;
+    last.was = old.flatMap((p) => p.quotes);
+    points = points.filter((p) => !old.includes(p));
+  }
+  return points;
 }
 export const CLASH = "Two different answers in the message";
 /** Two different answers to a question that can only have one. */

@@ -87,6 +87,8 @@ const BREAKS = new RegExp(
     `\\s(?:but|however|although|though|whereas|because)\\s`,
     `\\sand\\s+(?=(?:we|i|you|it|they|there|please|my|our|customers?|users?|visitors?|no|maybe)\\b)`,
     `\\s+(?=(?:also (?:need|want|we|i|please|add|it)|no|pls|please|need it|need this|want it)\\b)`,
+    // "No ads, works offline": a "no" with its thing ends at the comma when a verb follows.
+    `(?<=(?:^|[\\s,(])no (?:[\\w-]+ ){0,2}[\\w-]+),\\s+(?=(?:works?|runs?|loads?|only|just|should|must|can|make|keep|show|add|include|use|give|send|(?:guests?|members?|patients?|students?|parents?|staff|buyers?|everyone) (?:pay|can|will|should|book|order|get|see))\\b)`,
     // "No budget fixed yet" and "our deadline is" stay in one piece.
     `(?<!\\b(?:no|not|any|a|an|the|my|our|your|fixed|specific|tight|low|small|total|of|to|within|in|on|and|or|for|is)\\b)\\s+(?=(?:budget|deadline)\\b)`,
     // "no login maybe a blog" is two thoughts, but in "iOS maybe later" the doubt belongs to what comes before it.

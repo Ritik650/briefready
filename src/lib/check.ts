@@ -1,8 +1,8 @@
-import { DATE, EVENT_DAY, gapIn, HINDI_EVENT, HOW_OFTEN, SELF_EDIT, titleOf } from "./decisions";
+import { DATE, EVENT_DAY, gapIn, HINDI_EVENT, HOW_OFTEN, pageNames, SELF_EDIT, titleOf } from "./decisions";
 import { gloss, plain } from "./hindi";
 import { clauseOf, clauses, locate, locateParts, sentences, slice, tidy } from "./text";
 import type { Field, Kind, Point, Proposal, Rejected, Span } from "./types";
-import { BRANDS, HAVE_NOT, HEDGE, languageOf, NEGATE, NOT_A_NO, numberForms, numbersIn, REFUSE, REMOVE, VAGUE } from "./words";
+import { BRANDS, daysIn, HAVE_NOT, HEDGE, languageOf, NEGATE, NOT_A_NO, numberForms, numbersIn, REFUSE, REMOVE, VAGUE } from "./words";
 
 export const NOT_READ = "Not in English or Hindi, so please check this one yourself";
 /** Decisions where the sentence around a short quote may hold the answer. */
@@ -13,6 +13,9 @@ const APPROX = /^(?:around|about|roughly|approx\w*|or so)$/i;
 const LATER = /^(?:maybe|perhaps|possibly|probably|might|later|eventually|someday|in (?:the )?future|not decided)/i;
 /** Fields where a bare word in a list may still be refused at the end of it: "login, blog kuch nahi chahiye". */
 const REFUSABLE = new Set<Field>(["functions", "payments", "platform", "look", "content", "aftercare", "hosting"]);
+
+/** "Our current site is on Wix". */
+const NOW = /\b(?:current(?:ly)?|existing|old|present|right now|at the moment)\b[^.!?\n]*$/i;
 
 /** Words that may stand between a thing and its "nahi": "login ka option bhi abhi nahi chahiye". */
 const LINK = /^(?:of|also|now|some|only|for|to|the|a|it|that|option|system|feature|features?|button|page|section|and|such|very|is|all|sab|dono|both|type|jais[aie]|part|thing|jhanjhat|chakkar|tension|must|be|have|can|do|on|in|with|must)$/i;
@@ -32,7 +35,7 @@ function reach(re: RegExp, clause: string, from: number, to: number, after: RegE
 /** "Build a modern website for our bakery, like X" is a "website for our bakery". The rest belongs to other decisions. */
 function trimProject(text: string, s: Span): Span {
   let { start, end } = s;
-  const cut = slice(text, s).search(/,\s|\s(?:like|similar to|but)\s/i);
+  const cut = slice(text, s).search(/,\s|(?<!\bwould|['’]d)\s(?:like|similar to|but)\s/i);
   if (cut > 0) end = start + cut;
   // "Mujhe apne boutique ke liye website chahiye": who asks and the "chahiye" say nothing about the project.
   start += text.slice(start, end).match(/^(?:(?:hi|hello|bhai|sir|mujhe|mujhko|muje|meko|mereko|hame|hume|humein|hamein|hum|main|mai|मुझे|हमें|मैं|हम)[\s,]+)+/iu)?.[0].length ?? 0;
@@ -42,7 +45,7 @@ function trimProject(text: string, s: Span): Span {
     const rest = text.slice(start, end), vague = VAGUE.map((v) => rest.match(v.test)).find((m) => m?.index === 0);
     // "professional website" is vague, but "website" has to stay.
     const noun = vague?.[0].search(/\b(?:web ?site|site|page|store|landing|design)/i) ?? -1;
-    const skip = rest.match(/^(?:(?:(?:need|want|build|make|create)(?: (?:me|us))?|(?:design|develop)(?= (?:an?|the|our|my)\b)|an?|the|our|my|very|and|really|looking|s[ia](?= (?:web|site|app)))\s+|[\s,]+)/i)?.[0].length ?? (noun >= 0 ? noun : vague?.[0].length) ?? 0;
+    const skip = rest.match(/^(?:(?:(?:(?:i|we)(?:['’]d like| would like| am looking for| are looking for)?|turn (?:it|this|them) into|looking for|(?:need|want|build|make|create)(?: (?:me|us))?)(?= (?:to )?(?:an?|the|our|my|need|want|build|make|create)\b)|to(?= (?:create|build|make|design|develop|have|get)\b)|(?:have|get)(?= an?\b)|(?:need|want|build|make|create)(?: (?:me|us))?|(?:design|develop)(?= (?:an?|the|our|my)\b)|an?|the|our|my|very|and|really|looking|s[ia](?= (?:web|site|app)))\s+|[\s,]+)/i)?.[0].length ?? (noun >= 0 ? noun : vague?.[0].length) ?? 0;
     if (skip && skip < rest.length) { start += skip; again = true; }
   }
   return { start, end };
@@ -122,7 +125,7 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   // 4. The words must answer the decision they are filed under, and not only with a vague word.
   let said = words(spans);
   // "WordPress pe hai abhi" is where the site is now.
-  const gap = gapIn(p.field, said, kind, hindi) ?? (hindi && p.field === "platform" && /\bon is\b/i.test(clause) ? "Says what is there now, not what to use" : null);
+  const gap = gapIn(p.field, said, kind, hindi) ?? (p.field === "platform" && (hindi ? /\bon is\b/i.test(clause) : NOW.test(clause.slice(0, from)) && !/\b(?:to|into)\s+$/i.test(clause.slice(0, from))) ? "Says what is there now, not what to use" : null);
   if (gap) {
     // The quote may be too short: "product photos" from "I will send product photos". Then show the whole thought.
     const wider = tidy(text, whole), sentence = words([wider]);
@@ -133,7 +136,7 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
 
   // 5. No number may be added. The AI's own wording is never shown, but a wrong number means it misread the phrase.
   // A year from another line is fine: "1 February" in a message that also says "10 February 2027".
-  const known = numberForms(`${said} ; ${spans.map((x) => slice(text, x)).join(" ")}`).flat();
+  const seen = `${said} ; ${spans.map((x) => slice(text, x)).join(" ")}`, known = [...numberForms(seen).flat(), ...daysIn(seen), ...(p.field === "pages" ? [String(pageNames(said).length)] : [])];
   const added = numberForms(p.value ?? "").find((forms) => !forms.some((n) => known.includes(n) || (/^20\d\d$/.test(n) && numbersIn(text).includes(n))));
   if (added) return point("unclear", `The AI read “${added[0]}” here, but the client did not write it`);
 
