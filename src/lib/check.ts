@@ -85,7 +85,8 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   }
 
   // 5. No number may be added. The AI's own wording is never shown, but a wrong number means it misread the phrase.
-  const added = numbersIn(p.value ?? "").find((n) => !numbersIn(said).includes(n));
+  // A year from another line is fine: "1 February" in a message that also says "10 February 2027".
+  const added = numbersIn(p.value ?? "").find((n) => !numbersIn(said).includes(n) && !(/^20\d\d$/.test(n) && numbersIn(text).includes(n)));
   return added ? point("unclear", `The AI read “${added}” here, but the client did not write it`) : point("confirmed", "The client’s exact words");
 }
 
