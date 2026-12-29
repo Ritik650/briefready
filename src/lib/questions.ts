@@ -1,5 +1,5 @@
 import { NOT_READ } from "./check";
-import { AN_AIM, INFO, LOGIN, PAY, SELLS } from "./decisions";
+import { AN_AIM, IN_DESIGN, INFO, LOGIN, NO_MATCH, PAY, SELLS } from "./decisions";
 import { DECISIONS, type Decision, type Kind, type Point, type Question } from "./types";
 
 const short = (s: string) => (s.length > 90 ? s.slice(0, 87).replace(/\s+\S*$/, "") + "…" : s).replace(/\s+/g, " ");
@@ -40,6 +40,7 @@ function ask(d: Decision, open: Point, points: Point[], text: string, kind: Kind
       if (!said && /\b(?:online (?:store|shop)|e-?commerce|sell(?:s|ing)?|shopify|woocommerce)\b/i.test(text)) return t("Besides buying, what should people be able to do on the site? For example track an order or leave a review.", "Khareedne ke alawa log site par aur kya kar saken? Jaise order track karna ya review dena.");
       return said + (said && open.why !== AN_AIM ? t("What exactly should it do?", "Ye exactly kya kare?") : t(`What should people be able to do on the ${thing}? For example contact you, book or buy.`, `Log ${thing} par kya kya kar saken? Jaise aapse contact karna, booking karna ya khareedna.`));
     case "content": {
+      if (open.why === IN_DESIGN) return said + t("Are the final text and photos in it, or will you send them?", "Kya final text aur photos usi me hain, ya aap alag se bhejenge?");
       const got = points.find((p) => p.field === "content" && p.label === "confirmed" && p.quotes.length);
       const lead = said || (got ? wrote(`“${short(got.quotes[0])}”`) : "");
       if (open.title === "Page text") return lead + t("Who will write the text for the pages?", "Pages ka text kaun likhega?");
@@ -48,6 +49,7 @@ function ask(d: Decision, open: Point, points: Point[], text: string, kind: Kind
     }
     case "deadline": return said + (kind === "other" ? t("On which date do you need it?", "Ye kis date tak chahiye?") : t(`On which date must the ${thing} be live?`, `${thing === "app" ? "App" : "Site"} kis date tak live honi chahiye?`));
     case "done":
+      if (open.why === NO_MATCH) return said + t("Must the result match it exactly, and who gives the final yes?", "Kya result bilkul usi jaisa hona chahiye, aur final haan kaun karega?");
       if (/^Cannot be checked/.test(open.why)) return said + t("How will you judge that? For example, the first page opens in under three seconds on a phone.", "Ise hum check kaise karenge? Jaise phone par pehla page 3 second se kam me khule.");
       return said + (said ? t("How will you check that it is finished?", "Kaise pata chalega ki kaam poora ho gaya?") : kind === "other" ? t("Who gives the final yes, and how many rounds of changes do you expect?", "Final haan kaun karega, aur changes kitni baar honge?") : t("Who gives the final yes, and what must be working for you to call it finished?", "Final haan kaun karega, aur kya kya chalna chahiye tab kaam poora maana jaye?"));
     case "payments":

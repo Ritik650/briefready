@@ -1,8 +1,8 @@
-import { DATE, EVENT_DAY, gapIn, HINDI_EVENT, titleOf } from "./decisions";
+import { DATE, EVENT_DAY, gapIn, HINDI_EVENT, HOW_OFTEN, SELF_EDIT, titleOf } from "./decisions";
 import { gloss, plain } from "./hindi";
 import { clauseOf, clauses, locate, locateParts, sentences, slice, tidy } from "./text";
 import type { Field, Kind, Point, Proposal, Rejected, Span } from "./types";
-import { HAVE_NOT, HEDGE, languageOf, NEGATE, NOT_A_NO, numberForms, numbersIn, REFUSE, REMOVE, VAGUE } from "./words";
+import { BRANDS, HAVE_NOT, HEDGE, languageOf, NEGATE, NOT_A_NO, numberForms, numbersIn, REFUSE, REMOVE, VAGUE } from "./words";
 
 export const NOT_READ = "Not in English or Hindi, so please check this one yourself";
 /** Decisions where the sentence around a short quote may hold the answer. */
@@ -69,13 +69,20 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
 
   if (joined.length) return point("unclear", "Put together from separate lines, so please check");
 
+  // The whole thought around the quote, unless the text has no full stops and the "thought" is half the message.
+  const thought = (): Span[] => { const x = tidy(text, whole); return x.end - x.start > 280 ? spans : [x]; };
+
   // Hindi is read through the phrase book: "login nahi chahiye" is checked as "login not needed".
   const own = slice(text, whole), language = languageOf(own, text), hindi = language === "hi", book = hindi ? gloss(own) : plain(own);
   const words = (at: Span[]) => at.map((x) => (x.start < whole.start || x.end > whole.end ? slice(text, x) : book.out.slice(book.to(x.start - whole.start), book.to(x.end - whole.start, true)))).join(" ");
   const theirs = (h: Hit): Span => { const x = book.back(h.start, h.end); return { start: whole.start + x.start, end: whole.start + x.end }; };
 
   // 2 and 3. Read the whole clause around the quote for a hidden "maybe" or a lost "not".
-  const clause = book.out.replace(NOT_A_NO, (m) => "_".repeat(m.length));
+  const blank = (m: string) => "_".repeat(m.length);
+  let clause = book.out.replace(NOT_A_NO, blank);
+  // "So I can update it myself in the future" is a wish without a doubt.
+  clause = clause.replace(new RegExp(`\\bsomething(?= (?:like|similar to) (?:${BRANDS})\\b)`, "gi"), blank); // "Something like Airbnb" names a model, it is no doubt
+  if (SELF_EDIT.test(clause)) clause = clause.replace(/\b(?:in (?:the )?future|later(?: on)?)\b/gi, blank);
   const from = book.to(spans[0].start - whole.start), to = book.to(spans[0].end - whole.start, true);
   // In Hindi the "no" stands at the end: "login aur payment nahi chahiye".
   const far = hindi ? 6 : 3, hedge = p.field === "project" ? null : reach(HEDGE, clause, from, to, "any", far);
@@ -83,29 +90,34 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   // "5 page ki login nahi chahiye": the "nahi" is about the login, the word right before it. Then the pages are not refused, but not safe either.
   const near = !hindi || !refused || refused.start < to || clause.slice(to, refused.start).split(/\s+/).every((w, i) => !w || LINK.test(w) || (i < 4 && /^\s*(?:,|and\b|or\b)/i.test(clause.slice(to))));
   const no = near ? refused : null;
-  if (no && LATER.test(clause.slice(no.end).match(HEDGE)?.[0] ?? "")) return point("confirmed", "Not now, maybe later", { excluded: true, title: "Not now", spans: [tidy(text, whole)] });
+  if (no && LATER.test(clause.slice(no.end).match(HEDGE)?.[0] ?? "")) return point("confirmed", "Not now, maybe later", { excluded: true, title: "Not now", spans: thought() });
   if (hedge && !(p.field === "budget" && APPROX.test(hedge.word))) {
     const at = theirs(hedge);
     return point("unclear", `The client is not sure (“${slice(text, at).toLowerCase()}”)`, { spans: [tidy(text, { start: Math.min(spans[0].start, at.start), end: Math.max(spans[0].end, at.end) })] });
   }
-  if (p.field !== "platform" && p.field !== "project" && /\byou decide\b/i.test(clause)) return point("unclear", "The client leaves this to you, so agree on it first", { spans: [tidy(text, whole)] });
-  if (reach(HAVE_NOT, clause, from, to, hindi ? "any" : /^$/, far) && !/\bneed|\bwant/i.test(clause)) return point("unclear", "The client does not have this yet", { spans: [tidy(text, whole)] });
-  if (no && hindi && !REFUSABLE.has(p.field) && p.field !== "pages") return point("unclear", gapIn(p.field, words(spans), kind, hindi) ?? "This may be a no, so please check", { spans: [tidy(text, whole)] });
+  if (p.field !== "platform" && p.field !== "project" && /\byou decide\b/i.test(clause)) return point("unclear", "The client leaves this to you, so agree on it first", { spans: thought() });
+  if (reach(HAVE_NOT, clause, from, to, hindi ? "any" : /^$/, far) && !/\bneed|\bwant/i.test(clause)) return point("unclear", "The client does not have this yet", { spans: thought() });
+  if (no && hindi && !REFUSABLE.has(p.field) && p.field !== "pages") return point("unclear", gapIn(p.field, words(spans), kind, hindi) ?? "This may be a no, so please check", { spans: thought() });
   if (no) return hindi && p.stance === "wants"
-    ? point("unclear", "This may be a no, so please check", { spans: [tidy(text, whole)] })
-    : point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: [tidy(text, whole)] });
+    ? point("unclear", "This may be a no, so please check", { spans: thought() })
+    : point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: thought() });
   const not = p.field === "project" ? null : refused ?? reach(NEGATE, clause, from, to, hindi ? "any" : /^$/, far);
-  if (not) return point("unclear", gapIn(p.field, words(spans), kind, hindi) ?? `The sentence around it says “${hindi ? slice(text, theirs(not)).toLowerCase() : "not"}”`, { spans: [tidy(text, whole)] });
+  if (not) return point("unclear", gapIn(p.field, words(spans), kind, hindi) ?? `The sentence around it says “${hindi ? slice(text, theirs(not)).toLowerCase() : "not"}”`, { spans: thought() });
   // "The blog" from "Remove the blog" would say the opposite, so the whole thought is shown.
   const gone = p.field === "project" ? null : reach(REMOVE, clause, from, to, hindi ? "any" : /^$/, far);
-  if (gone && hindi && kind !== "other") return point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: [tidy(text, whole)] });
-  if (gone && (gone.end <= from || gone.start >= to)) return check({ ...p, quote: own, at: tidy(text, whole), value: "" }, text, kind, readable, all);
+  if (gone && hindi && kind !== "other") return point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: thought() });
+  if (gone && (gone.end <= from || gone.start >= to)) {
+    const [wide] = thought();
+    return wide === spans[0] ? point("unclear", `The sentence around it says “${gone.word.toLowerCase()}”`) : check({ ...p, quote: own, at: wide, value: "" }, text, kind, readable, all);
+  }
   if (REFUSABLE.has(p.field) && refusedAfter(text, whole)) return point("unclear", "The “no” after it may mean this too");
 
   // The checks above read English and Hindi. In another language a "no" could hide in plain sight.
-  if (p.field !== "project" && language === "other") return point("unclear", NOT_READ, own.split(/\s+/).length <= 8 ? { spans: [tidy(text, whole)] } : {});
+  if (p.field !== "project" && language === "other") return point("unclear", NOT_READ, own.split(/\s+/).length <= 8 ? { spans: thought() } : {});
 
-  if (p.field === "deadline" && (EVENT_DAY.test(clause) || (hindi && eventDay(clause, from, to)))) return point("unclear", "The day of the event, not the day you need this", { spans: [tidy(text, whole)] });
+  if (p.field === "deadline" && (EVENT_DAY.test(clause) || (hindi && eventDay(clause, from, to)))) return point("unclear", "The day of the event, not the day you need this", { spans: thought() });
+
+  if (p.field === "deadline" && HOW_OFTEN.test(clause) && !DATE.test(clause)) return point("unclear", "Says how often, not when it is due", { spans: thought() });
 
   // 4. The words must answer the decision they are filed under, and not only with a vague word.
   let said = words(spans);

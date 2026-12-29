@@ -51,7 +51,7 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
     const r = check(p, text, kind, readable, all);
     if (!isPoint(r)) return void rejected.push(r);
     if (typeof missed === "string" && r.label !== "confirmed") return; // the day of an event does not clash with a deadline
-    if (missed && r.excluded && points.some((q) => q.excluded && covers(q.spans, r.spans))) return; // one "no" is enough
+    if ((missed || !ai) && r.excluded && points.some((q) => q.excluded && covers(q.spans, r.spans))) return; // one "no" is enough
     if (missed && r.field !== "project" && !r.excluded) {
       const read = points.find((q) => q.by === "ai" && q.label === "confirmed" && !q.excluded && q.field !== "project" && covers(q.spans, r.spans));
       // The AI did read this phrase, but filed "pay fees online" as a function. It is about payment.
