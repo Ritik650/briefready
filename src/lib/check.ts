@@ -40,6 +40,7 @@ function trimProject(text: string, s: Span): Span {
   // "Mujhe apne boutique ke liye website chahiye": who asks and the "chahiye" say nothing about the project.
   start += text.slice(start, end).match(/^(?:(?:hi|hello|bhai|sir|mujhe|mujhko|muje|meko|mereko|hame|hume|humein|hamein|hum|main|mai|मुझे|हमें|मैं|हम)[\s,]+)+/iu)?.[0].length ?? 0;
   end -= text.slice(start, end).match(/\s+(?:chahi?y?en?|chaiy?e|chiye|banw?an[aie](?: (?:hai|h|he))?|चाहिए|चाहिये|बनवान[ीाे](?: है)?|बनान[ीाे](?: है)?)[\s.!।]*$/iu)?.[0].length ?? 0;
+  end -= text.slice(start, end).match(/[\s,]+(?:please|pls|plz|thanks?|thank you|sir|ji)[\s.!]*$/i)?.[0].length ?? 0;
   for (let again = true; again; ) {
     again = false;
     const rest = text.slice(start, end), vague = VAGUE.map((v) => rest.match(v.test)).find((m) => m?.index === 0);

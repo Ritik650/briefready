@@ -1,5 +1,5 @@
 import { check, isPoint } from "./check";
-import { DATE, DELIVER, DONE, IMAGE_PART, INFO, keptPages, LOGIN, LOOK, ONE_PAGE, onlyQuality, PAGE_COUNT, pageNames, PAY, PLATFORM, SELLS, TEXT_PART, titleOf } from "./decisions";
+import { DATE, DELIVER, DONE, IMAGE_PART, INFO, keptPages, LOGIN, LOOK, NO_THING, ONE_PAGE, onlyQuality, PAGE_COUNT, pageNames, PAY, PLATFORM, SELLS, TEXT_PART, titleOf } from "./decisions";
 import { askAll, type Lang } from "./questions";
 import { gloss } from "./hindi";
 import { ATTRIBUTE, comparisons, findProject, guessKind, names, propose } from "./rules";
@@ -88,7 +88,8 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
   };
   // "Launching a podcast" is no project when the client also names the landing page.
   const own = ai?.proposals.find((p) => p.field === "project"), unnamed = !!own && !names(en(own.quote));
-  const drop = own && unnamed && (project || /^\W*(?:something|anything|it|this|that|one|help)\W*$/i.test(own.quote)) ? own : null;
+  const named = project && (project.kind === "other") === (kind === "other"); // "a members area with videos" is no video job
+  const drop = own && unnamed && (named || /^\W*(?:something|anything|it|this|that|one|help)\W*$/i.test(own.quote)) ? own : null;
   if (drop) { const r = check(drop, text, kind, readable, all); rejected.push(isPoint(r) ? { field: "project", quote: drop.quote, why: "Does not say what to build" } : r); }
   ai?.proposals.filter((p) => p !== drop).map(refile).flatMap(halves).forEach((p) => take(p));
   const done = new Set(points.map((p) => p.field)), read = points.filter((p) => p.field !== "project").flatMap((p) => p.spans);
@@ -112,6 +113,10 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
   for (const s of comparisons(seen.out).map((x) => seen.back(x.start, x.end))) if (!points.some((p) => p.field !== "project" && p.spans.some((x) => overlaps(x, s))))
     take({ field: kind === "app" ? "functions" : "look", quote: slice(text, s), at: s, by: "rules" });
   points.push(...untestable(text, seen, points, kind), ...hurry(text, seen, points, kind, all));
+
+  // The AI may guess that "something nice for our restaurant" is a website. The client did not say so.
+  const about = points.find((p) => p.field === "project" && p.label === "confirmed");
+  if (about && !project && !/\b(?:android|ios|iphone|(?:play|app) ?store)\b/i.test(seen.out) && !names(en(about.quotes.join(" "))) && (kind !== "other" || /\b(?:something|anything|stuff|help|it|this)\b/i.test(about.quotes.join(" ")))) { about.label = "unclear"; about.why = NO_THING; }
 
   points = corrected(points, text, all);
   conflicts(points, text);

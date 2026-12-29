@@ -59,7 +59,7 @@ const DOING = "building|making|creating|designing|developing|redesigning|needing
 const LEAD = new RegExp(`(?<=(?:^|[.!?\\n]\\s*|\\b(?:a|an|the|my|our|your|his|her|their|need|want|for|make|build|create|new) ))(?:(?<![\\w-])(?!(?:${STOP}|${DOING})\\b|\\w+ed\\b)[A-Za-z][\\w&'’-]+\\s){1,2}$`, "i");
 
 /** Does a phrase name something that can be built or made? "Launching a podcast" does not. */
-export const names = (said: string) => [...PROJECT.map(([, re]) => re), TOOL, /\b(?:portfolio|blog|e-?commerce|shop|store|platform|system|tool|design|game|bot|page)\b/i].some((re) => re.test(said));
+export const names = (said: string) => [...PROJECT.map(([, re]) => re), TOOL, /\b(?:portfolio|blog|e-?commerce|platform|system|tool|design|game|bot|pages?|wordpress|shopify|wix|webflow)\b/i].some((re) => re.test(said));
 
 /** No website, app or logo is named, but the message is clearly about something online. */
 export const guessKind = (text: string): Kind => (/\b(?:online|web|internet|wordpress|shopify|wix|webflow|home ?page|domain|hosting|url)\b/i.test(text) || comparisons(text).length || ABLE.test(text) ? "site" : "other");
@@ -70,7 +70,8 @@ export function findProject(text: string): { kind: Kind; at: Span } | null {
     return !REFUSE.test(said.slice(0, -1).replace(NOT_A_NO, "").split(m[0])[0]) && !(/^\W*(?:maybe|perhaps|later|might|also maybe)\b/i.test(said) && text.length > said.length + 10);
   };
   const hits = PROJECT.map(([kind, re]) => {
-    const all = [...text.matchAll(g(re))].filter(wanted);
+    // "A members area with videos" and "users upload photos" name a part, not the job.
+    const all = [...text.matchAll(g(re))].filter((m) => wanted(m) && !(kind === "other" && /\b(?:with|of|upload|show|watch|see|view|play)\s+(?:the |our |my |some |their )?$/i.test(text.slice(0, m.index))));
     // "website for our bakery" says more than "Website" in a title.
     return { kind, m: all.slice(0, 6).find((m) => TAIL.test(text.slice(m.index + m[0].length))) ?? all[0] };
   }).filter((h) => h.m);

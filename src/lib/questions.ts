@@ -83,7 +83,10 @@ export function askAll(points: Point[], text: string, kind: Kind, lang: Lang = "
     if ((settled && lead.label === "unclear") || lead.why === NOT_READ) cost -= 40; // mostly answered already
     return [{ cost, q: { id: `q-${d}`, field: d, text: ask(d, lead, points, text, kind, lang), because: lead.quotes.join("”, “") || undefined } }];
   });
-  if (points.some((p) => p.field === "project" && p.label === "missing")) ranked.push({ cost: 200, q: { id: "q-project", field: "project", text: lang === "hi" ? "Aapko kya banwana hai, aur kiske liye?" : "What do you need me to make, and who is it for?", because: undefined } });
+  const thing = points.find((p) => p.field === "project" && p.label !== "confirmed"), said = thing?.quotes.map((x) => `“${short(x)}”`).join(", ");
+  if (thing) ranked.push({ cost: 200, q: { id: "q-project", field: "project", because: thing.quotes.join("”, “") || undefined, text: said
+    ? lang === "hi" ? `Aapne ${said} likha hai. Website chahiye, app chahiye, ya kuch aur?` : `You wrote ${said}. Should it be a website, an app or something else?`
+    : lang === "hi" ? "Aapko kya banwana hai, aur kiske liye?" : "What do you need me to make, and who is it for?" } });
   // One phrase can be open under two decisions. Asking about it once is enough.
   return ranked.sort((a, b) => b.cost - a.cost).map((r) => r.q).filter((q, i, all) => all.findIndex((x) => x.text === q.text) === i);
 }
