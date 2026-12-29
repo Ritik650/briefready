@@ -32,7 +32,7 @@ export function askedIn(d: Draft): Asked[] {
   return d.asks.filter((a) => a.on && a.text.trim()).map((a) => {
     const open = d.review.points.filter((p) => p.field === a.field && p.label !== "confirmed");
     const about = open.find((p) => p.label === "unclear" && p.quotes.join("”, “") === a.because);
-    return { field: a.id.startsWith("new-") ? "project" : a.field, text: a.text.replace(/\s+/g, " ").trim(), title: (about ?? open.find((p) => p.label === "missing"))?.title, about };
+    return { field: a.id.startsWith("new-") ? "project" : a.field, text: a.text.replace(/\s+/g, " ").trim(), title: (about ?? open.find((p) => p.label === "missing"))?.title, about, custom: a.id.startsWith("new-") };
   });
 }
 
@@ -42,7 +42,7 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 export function applyReply(d: Draft, reply: string, ai: Proposal[] | null, client = d.client): Draft {
   const u = followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, reply, askedIn(d), ai, client);
   const review: Review = {
-    ...d.review, points: u.points, questions: questionsFor(u.points, u.words, d.review.kind, d.lang),
+    ...d.review, kind: u.kind, points: u.points, questions: questionsFor(u.points, u.words, u.kind, d.lang),
     // What the AI said about the reply joins what it said about the first message.
     raw: [...(d.review.raw ?? []), ...(ai ?? []).map(({ field, quote, value }) => ({ field, quote, value }))], suggested: d.review.suggested + (ai?.length ?? 0),
     rejected: [...d.review.rejected, ...u.rejected], downgraded: d.review.downgraded + u.downgraded,

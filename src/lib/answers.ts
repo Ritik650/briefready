@@ -1,14 +1,18 @@
 import { check, isPoint } from "./check";
 import type { Chat } from "./chat";
-import { DATE, DURATION, gapIn, IMAGE_PART, MONEY, pageNames, PAY, PLATFORM, SUPPLY, TEXT_PART, titleOf } from "./decisions";
+import { DATE, DURATION, gapIn, IMAGE_PART, MONEY, NO_THING, pageNames, PAY, PLATFORM, SUPPLY, TEXT_PART, titleOf } from "./decisions";
 import { gloss } from "./hindi";
-import { propose } from "./rules";
+import { names, propose } from "./rules";
 import { clauses, locate, sentences, slice, tidy, view } from "./text";
 import type { Field, Kind, Point, Span } from "./types";
 import { HEDGE, languageOf, NEGATE, REFUSE } from "./words";
 
 /** What was asked, and the point in the brief that the question is about. */
-export interface Asked { field: Field; text: string; title?: string; about?: Point }
+export interface Asked {
+  field: Field; text: string; title?: string; about?: Point;
+  /** The person wrote this question, so we do not know which decision it is about. */
+  custom?: boolean;
+}
 
 const FILL = "(?:\\s*(?:please|pls|sir|ji|bhai|yaar|bro|boss|dear|madam|ma'?am|sure|ok(?:ay)?|perfect|great|good|fine|done|correct|right|sounds good|that(?:'s| is) (?:fine|ok|okay|good|right|correct|perfect)|it is|we do|i do|we have|i have|(?:the+k|thik|sahi)(?: hai)?|chalega|bilkul|thanks?(?: you)?|👍|👌|🙏|✅|🙂))*";
 /** A whole answer that only says yes, or only says no. */
@@ -94,6 +98,7 @@ function answerOnce(asked: Asked, text: string, at: Span, kind: Kind, message: s
   if (GENERAL.test(said)) return point("unclear", "Too general to build from");
   if (field === "hosting" && (yes || no || /\b(?:have|bought|got|own|don't|not|yes|no)\b/i.test(said))) return point("confirmed", "The client’s exact words");
   if (/\b(?:yes|haa?n)\b/i.test(own) && /\b(?:no|nahi)\b/i.test(own)) return point("unclear", "Says yes to one part and no to another");
+  if (field === "project" && !names(said)) return point("unclear", NO_THING);
   if (yes) return point("unclear", "A yes, but to which part?");
   if (no) return field === "payments" || field === "aftercare" || field === "functions"
     ? point("confirmed", "The client said no to this", { excluded: true, title: field === "payments" ? "Payments and logins" : "Not needed" })

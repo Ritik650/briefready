@@ -1,8 +1,9 @@
 import { answerPoint, type Asked, chatAnswers, speaksOf, splitAnswers } from "./answers";
 import { type Chat, clientIn, clientOnly, readChat } from "./chat";
-import { IMAGE_PART, pageNames, TEXT_PART } from "./decisions";
+import { IMAGE_PART, pageNames, TEXT_PART, titleOf } from "./decisions";
 import { gloss } from "./hindi";
 import { CLASH, complete, review, valueOf } from "./review";
+import { findProject } from "./rules";
 import { clauseOf, hideContacts, locate, overlaps, slice } from "./text";
 import type { Change, Field, Kind, Point, Proposal, Question, Rejected, Review, Span } from "./types";
 import { languageOf } from "./words";
@@ -71,7 +72,7 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
 }
 
 export interface Talk { text: string; words: string; kind: Kind; points: Point[] }
-export interface Updated { text: string; words: string; points: Point[]; questions: Question[]; changes: Change[]; start: number; rejected: Rejected[]; downgraded: number }
+export interface Updated { kind: Kind; text: string; words: string; points: Point[]; questions: Question[]; changes: Change[]; start: number; rejected: Rejected[]; downgraded: number }
 
 /**
  * The client answered. Every answer is checked like the first message: only words from the reply count,
@@ -87,7 +88,7 @@ export function followUp(before: Talk, pasted: string, asked: Asked[], ai: Propo
 
   const fresh = new Set<string>();
   const add = (p: Point, about?: Point) => { points = settle(points, p, all, changes, about, fresh); fresh.add(p.id); };
-  const given = splitAnswers(reply, asked.map((a) => a.text)).filter(({ n }) => asked[n].field !== "project" || asked[n].about);
+  const given = splitAnswers(reply, asked.map((a) => a.text)).filter(({ n }) => !asked[n].custom);
   const read = (n: number, at: Span) => answerPoint(asked[n], all, { start: at.start + start, end: at.end + start }, before.kind, reply);
   // By number first. But people skip a question or lose count, so words that clearly speak of another question go there.
   const fits = given.flatMap(({ n: own, at, sure }) => asked.flatMap((q, n) => {
@@ -117,8 +118,11 @@ export function followUp(before: Talk, pasted: string, asked: Asked[], ai: Propo
     if (inside && (asked[inside.n].field === p.field || slice(reply, inside.at).split(/\s+/).length <= 4 || p.label !== "confirmed")) continue;
     add(p);
   }
-  const done = complete(points, all, before.kind);
-  return { text, words: all, start, rejected, downgraded, changes: changes.filter((c) => done.points.some((p) => p.id === c.id)), ...done };
+  // "Should it be a website or an app?" "An app": from here on the app questions count.
+  const told = answers.find(({ n, p }) => asked[n].field === "project" && p.label === "confirmed"), kind = (told && findProject(gloss(told.p.quotes.join(" ")).out)?.kind) || before.kind;
+  if (kind !== before.kind) points = points.map((p) => (p.asked || p.excluded ? p : { ...p, title: titleOf(p.field, kind) }));
+  const done = complete(points, all, kind);
+  return { kind, text, words: all, start, rejected, downgraded, changes: changes.filter((c) => done.points.some((p) => p.id === c.id)), ...done };
 }
 
 /** A chat: the client's own words are read as one message, then the short answers are matched with what was asked. */

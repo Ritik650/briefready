@@ -134,6 +134,8 @@ export function keptPages(pages: { quotes: string[]; was?: string[] }[]): string
 
 /** "20k or 30k", "10 Feb or 15 Feb". */
 const EITHER = /\d[^.!?\n]{0,14}\bor\b[^.!?\n]{0,14}\d/i;
+/** "Something nice for our restaurant": the client never says what kind of thing. */
+export const NO_THING = "Does not say if it is a website, an app or something else";
 /** Null when the phrase settles the decision. Otherwise a short reason why it does not. */
 export function gapIn(field: Field, said: string, kind: Kind = "site", hindi = false): string | null {
   if (hindi && field === "content" && /\bwho\b/i.test(said)) return "Does not say who supplies it";
