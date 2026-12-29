@@ -52,6 +52,81 @@ test("paste, review, edit, copy", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test("a pasted chat: say who the client is, and only their words count", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Client’s message").fill("Riya: hi, I need a portfolio website\nAman: sure, 4 pages and a blog for 15k, ok?\nRiya: yes\nAman: live by 3 March 2027");
+  await expect(page.getByRole("radio", { name: "Riya" })).toBeChecked();
+  await page.getByRole("button", { name: "Review message" }).click();
+  const confirmed = page.getByRole("region", { name: "Confirmed", exact: true });
+  await expect(confirmed).toContainText("“15k”, “yes”You asked: sure, 4 pages and a blog for 15k, ok?");
+  await expect(page.getByRole("heading", { name: "Chat with Riya" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Missing", exact: true })).toContainText("Deadline"); // the last line was never answered
+  // Picked the wrong person? Go back and change it.
+  await page.getByRole("button", { name: "Edit and review again" }).click();
+  await page.getByRole("radio", { name: "Aman" }).check();
+  await page.getByRole("button", { name: "Review message" }).click();
+  await expect(confirmed).toContainText("“live by 3 March 2027”");
+});
+
+test("paste the client's reply: the brief updates, your edits stay, and it can be undone", async ({ page }) => {
+  await example(page, "Bakery website");
+  await page.getByRole("tab", { name: "Draft brief" }).click();
+  await page.getByLabel("Budget", { exact: true }).fill("Rs 30,000");
+  await page.getByRole("button", { name: "Paste their reply" }).click();
+  await page.getByLabel("Client’s reply").fill("1. 15 Feb 2027\n2. my sister writes it\n3. me\nAnd please make it 6 pages, add an FAQ page.");
+  await page.getByRole("button", { name: "Update the brief" }).click();
+  const changes = page.getByRole("region", { name: "What the reply changed" });
+  await expect(changes).toContainText("SettledDeadline: “15 Feb 2027”Before: “Need it ASAP, the festival rush starts soon”");
+  await expect(changes).toContainText("SettledFinish line: “me”");
+  await expect(changes).toContainText("ChangedPages: “6 pages”Before: “Five pages: Home, Menu, About, Gallery and Contact”");
+  await expect(changes).toContainText("NewPages: “FAQ page”");
+  await expect(page.getByRole("region", { name: "Client’s message" })).toContainText("Client’s reply1. 15 Feb 2027");
+  await page.getByRole("tab", { name: "Draft brief" }).click();
+  await expect(page.getByLabel("Budget", { exact: true })).toHaveValue("Rs 30,000");
+  await expect(page.getByLabel("Deadline", { exact: true })).toHaveValue("15 Feb 2027");
+  await page.getByRole("button", { name: "Copy for the client" }).click();
+  await expect.poll(() => clipboard(page)).toContain("Please reply “yes” if it is right");
+  await page.getByRole("button", { name: "Copy the full brief" }).click();
+  await expect.poll(() => clipboard(page)).toContain("REPLY\n1. 15 Feb 2027");
+  await page.reload();
+  await page.getByRole("button", { name: "Undo the reply" }).click();
+  await expect(changes).toBeHidden();
+  await expect(page.getByRole("region", { name: "Unclear", exact: true })).toContainText("Need it ASAP");
+});
+
+test("a Hinglish chat gets Hinglish questions, and one click changes them to English", async ({ page }) => {
+  await example(page, "WhatsApp chat in Hinglish");
+  await expect(page.getByRole("region", { name: "Confirmed", exact: true })).toContainText("Not needed“Login nahi chahiye”");
+  await page.getByRole("button", { name: "Copy 5 questions" }).click();
+  await expect.poll(() => clipboard(page)).toContain("Pages ka text kaun likhega?");
+  await page.getByRole("tab", { name: "Questions" }).click();
+  await page.getByRole("radio", { name: "English" }).check();
+  await page.getByRole("button", { name: "Copy 5 questions" }).click();
+  await expect.poll(() => clipboard(page)).toContain("Who will write the text for the pages?");
+});
+
+test("anyone can play the AI and try to fool the check", async ({ page }) => {
+  await example(page, "Bakery website");
+  await page.getByText("Try to fool the check").click();
+  const claim = async (field: string, words: string) => { await page.getByLabel("Decision").selectOption({ label: field }); await page.getByLabel("Made-up claim").fill(words); await page.getByRole("button", { name: "Check it" }).click(); };
+  await claim("Budget", "budget is 50,000");
+  await expect(page.getByText("Refused. The client did not write these words.")).toBeVisible();
+  await claim("Payments and logins", "need a login");
+  await expect(page.getByText("Kept as a no. The client wrote “We don't need a login”.")).toBeVisible();
+  await claim("Must do", "a blog");
+  await expect(page.getByText("Only Unclear: “Maybe a blog”. The client is not sure (“maybe”).")).toBeVisible();
+});
+
+test("the brief prints on its own, without the buttons", async ({ page }) => {
+  await example(page, "Bakery website");
+  await page.getByRole("tab", { name: "Draft brief" }).click();
+  await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("heading", { name: "Project brief" })).toBeVisible();
+  await expect(page.getByText("“We don't need a login”")).toBeVisible();
+  await expect(page.getByRole("tablist")).toBeHidden();
+});
+
 test("removing a line can be undone", async ({ page }) => {
   await example(page, "Bakery website");
   await page.getByRole("tab", { name: "Draft brief" }).click();
@@ -107,6 +182,10 @@ test("works with the keyboard alone and fits the screen", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Draft brief" })).toBeFocused();
   await expect(page.getByLabel("Pages", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Paste their reply" }).click();
+  await page.keyboard.type("Home and Contact pages, live by 5 March 2027");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByRole("region", { name: "What the reply changed" })).toBeVisible();
   for (const width of [page.viewportSize()!.width, 360]) {
     await page.setViewportSize({ width, height: 740 });
     for (const t of ["Review", "Draft brief", "Checklist", "Questions"]) {
@@ -124,6 +203,20 @@ test("no accessibility problems that a machine can find", async ({ page }) => {
   };
   await page.goto("/");
   await check("paste");
+  await page.getByLabel("Client’s message").fill("Client: need a website\nMe: how many pages?\nClient: 5");
+  await expect(page.getByRole("radio", { name: "Client" })).toBeChecked();
+  await check("paste a chat");
+  await page.getByRole("button", { name: "WhatsApp chat in Hinglish" }).click();
+  await expect(page.getByRole("tab", { name: "Review" })).toBeVisible();
+  await check("chat");
+  await page.getByText("Try to fool the check").click();
+  await page.getByRole("button", { name: "Paste their reply" }).click();
+  await check("reply box");
+  await page.getByLabel("Client’s reply").fill("Text bhi main likhungi. Ek FAQ page bhi add karo");
+  await page.getByRole("button", { name: "Update the brief" }).click();
+  await expect(page.getByRole("region", { name: "What the reply changed" })).toBeVisible();
+  await check("after a reply");
+  await page.getByRole("button", { name: "New message" }).click();
   await page.getByRole("button", { name: "Coaching centre" }).click();
   for (const t of ["Review", "Draft brief", "Checklist", "Questions"]) { await page.getByRole("tab", { name: t }).click(); await check(t); }
 });
