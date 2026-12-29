@@ -29,8 +29,9 @@ export function vagueStyle(text: string, points: Point[], kind: Kind): Point[] {
 
 /** "Fast", "secure", "scalable": how would anyone check that it is done? */
 export function untestable(text: string, points: Point[], kind: Kind): Point[] {
-  const spans = all(QUALITY, text).filter(outsideRefusals(points)).slice(0, 3);
-  return spans.length && !points.some((p) => p.field === "done") ? [unclear("done", text, spans, "Cannot be checked as written", kind)] : [];
+  const read = points.filter((p) => p.field === "done").flatMap((p) => p.spans);
+  const spans = all(QUALITY, text).filter(outsideRefusals(points)).filter((s) => !read.some((r) => overlaps(r, s))).slice(0, 3);
+  return spans.length ? [unclear("done", text, spans, "Cannot be checked as written", kind)] : [];
 }
 
 /** "Attract customers", "optimise for search engines": shown together as one point, not as ten. */

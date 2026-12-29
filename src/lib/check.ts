@@ -3,6 +3,7 @@ import { clauseOf, clauses, locate, locateParts, slice, tidy } from "./text";
 import type { Field, Kind, Point, Proposal, Rejected, Span } from "./types";
 import { HAVE_NOT, HEDGE, NEGATE, NOT_A_NO, notEnglish, numbersIn, REFUSE, VAGUE } from "./words";
 
+export const NOT_READ = "Not in English, so please check this one yourself";
 /** Decisions where the sentence around a short quote may hold the answer. */
 const WIDEN = new Set<Field>(["content", "deadline", "done", "payments", "budget", "hosting", "aftercare"]);
 const AFTER_ONLY = /^(?:not (?:\w+ )?(?:need|want|requir|necess|import|includ)|isn'?t|is not|aren'?t|are not)/i;
@@ -19,7 +20,7 @@ function reach(re: RegExp, clause: string, from: number, to: number, after: RegE
   return null;
 }
 
-/** "a modern website for our bakery, like X" is a "website for our bakery". The rest belongs to other decisions. */
+/** "Build a modern website for our bakery, like X" is a "website for our bakery". The rest belongs to other decisions. */
 function trimProject(text: string, s: Span): Span {
   let { start, end } = s;
   const cut = slice(text, s).search(/,\s|\s(?:like|similar to|but)\s/i);
@@ -27,7 +28,9 @@ function trimProject(text: string, s: Span): Span {
   for (let again = true; again; ) {
     again = false;
     const rest = text.slice(start, end), vague = VAGUE.map((v) => rest.match(v.test)).find((m) => m?.index === 0);
-    const skip = rest.match(/^(?:(?:an?|the|our|my|very|and|really)\s+|[\s,]+)/i)?.[0].length ?? vague?.[0].length ?? 0;
+    // "professional website" is vague, but "website" has to stay.
+    const noun = vague?.[0].search(/\b(?:web ?site|site|page|store|landing|design)/i) ?? -1;
+    const skip = rest.match(/^(?:(?:(?:need|want|build|make|create)(?: (?:me|us))?|(?:design|develop)(?= (?:an?|the|our|my)\b)|an?|the|our|my|very|and|really|looking)\s+|[\s,]+)/i)?.[0].length ?? (noun >= 0 ? noun : vague?.[0].length) ?? 0;
     if (skip && skip < rest.length) { start += skip; again = true; }
   }
   return { start, end };
@@ -67,7 +70,7 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   if (p.field !== "project" && reach(NEGATE, clause, from, to, /^$/)) return point("unclear", gapIn(p.field, said, kind) ?? "The sentence around it says “not”", { spans: [tidy(text, whole)] });
 
   // The checks above read English. In another language a "no" could hide in plain sight.
-  if (p.field !== "project" && notEnglish(clause)) return point("unclear", "Not in English, so please check this one yourself", slice(text, whole).split(/\s+/).length <= 8 ? { spans: [tidy(text, whole)] } : {});
+  if (p.field !== "project" && notEnglish(clause)) return point("unclear", NOT_READ, slice(text, whole).split(/\s+/).length <= 8 ? { spans: [tidy(text, whole)] } : {});
 
   if (p.field === "deadline" && EVENT_DAY.test(clause)) return point("unclear", "The day of the event, not the day you need this", { spans: [tidy(text, whole)] });
 

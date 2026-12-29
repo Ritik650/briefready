@@ -1,3 +1,4 @@
+import { NOT_READ } from "./check";
 import { AN_AIM, INFO, LOGIN, PAY, SELLS } from "./decisions";
 import { DECISIONS, type Decision, type Kind, type Point, type Question } from "./types";
 
@@ -13,6 +14,8 @@ function ask(d: Decision, open: Point, points: Point[], text: string, kind: Kind
     const both = points.filter((p) => p.field === d && p.why === open.why).map((p) => `“${short(p.quotes[0])}”`);
     return `You wrote ${both.join(" and ")}. Which one is right?`;
   }
+  // It may be a yes or a no, so the question must fit both.
+  if (open.why === NOT_READ) return `${said}Could you confirm this point for me?`;
   const thing = kind === "app" ? "app" : kind === "site" ? "site" : "work";
   switch (d) {
     case "pages":
@@ -41,6 +44,7 @@ function ask(d: Decision, open: Point, points: Point[], text: string, kind: Kind
       return said + (said ? "How will you check that it is finished?" : kind === "other" ? "Who gives the final yes, and how many rounds of changes do you expect?" : "Who gives the final yes, and what must be working for you to call it finished?");
     case "payments":
       if (/how customers will pay/.test(open.why)) return said + "Should customers pay online, or when they receive or collect the order?";
+      if (/not sure/.test(open.why)) return said + "Do you want this now, later, or not at all?";
       if (said) return said + "How should that work?";
       return open.title === "Payment" ? "Should customers pay online, or when they receive or collect the order?" : `Will anyone need to pay or log in on the ${thing}?`;
     case "look":
@@ -66,7 +70,7 @@ export function askAll(points: Point[], text: string, kind: Kind): Question[] {
     if (d === "payments" && SELLS.test(text)) cost += 10;
     if (d === "payments" && lead.label === "missing" && !SELLS.test(text)) cost -= 25;
     if (lead.title === "Page names") cost -= 12;
-    if (settled && lead.label === "unclear") cost -= 40; // mostly answered already
+    if ((settled && lead.label === "unclear") || lead.why === NOT_READ) cost -= 40; // mostly answered already
     return [{ cost, q: { id: `q-${d}`, field: d, text: ask(d, lead, points, text, kind), because: lead.quotes.join("”, “") || undefined } }];
   });
   if (points.some((p) => p.field === "project" && p.label === "missing")) ranked.push({ cost: 200, q: { id: "q-project", field: "project", text: "What do you need me to make, and who is it for?", because: undefined } });

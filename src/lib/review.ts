@@ -1,5 +1,5 @@
 import { check, isPoint } from "./check";
-import { IMAGE_PART, INFO, LOGIN, ONE_PAGE, PAGE_COUNT, pageNames, PAY, PLATFORM, SELLS, TEXT_PART, titleOf } from "./decisions";
+import { DATE, IMAGE_PART, INFO, LOGIN, LOOK, ONE_PAGE, onlyQuality, PAGE_COUNT, pageNames, PAY, PLATFORM, SELLS, TEXT_PART, titleOf } from "./decisions";
 import { askAll } from "./questions";
 import { ATTRIBUTE, comparisons, findProject, guessKind, propose } from "./rules";
 import { clauses, locate, overlaps, slice, tidy } from "./text";
@@ -32,43 +32,57 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
     return parts.length > 1 ? parts.map((s) => ({ ...p, quote: slice(text, s), value: "", at: s })) : [p];
   };
 
-  const take = (p: Proposal, onlyIfNew = false) => {
+  const take = (p: Proposal, missed: boolean | string = false) => {
     if (p.field !== "project" && !INFO[p.field].kinds.includes(kind)) return;
     const r = check(p, text, kind, readable, all);
     if (!isPoint(r)) return void rejected.push(r);
-    if (onlyIfNew && r.field !== "project" && !r.excluded) {
-      const read = points.find((q) => q.by === "ai" && q.label === "confirmed" && !q.excluded && q.field !== "project" && q.spans.some((a) => r.spans.some((b) => overlaps(a, b))));
-      const same = read && covers(read.spans, r.spans);
+    if (typeof missed === "string" && r.label !== "confirmed") return; // the day of an event does not clash with a deadline
+    if (missed && r.field !== "project" && !r.excluded) {
+      const read = points.find((q) => q.by === "ai" && q.label === "confirmed" && !q.excluded && q.field !== "project" && covers(q.spans, r.spans));
       // The AI did read this phrase, but filed "pay fees online" as a function. It is about payment.
-      if (same && read.field === "functions" && r.field === "payments") { read.field = r.field; read.title = r.title; return; }
-      if (r.label === "confirmed" && !same) {
+      if (read?.field === "functions" && r.field === "payments") { read.field = r.field; read.title = r.title; return; }
+      if (r.label === "confirmed" && !read) {
         // The AI read the message and did not see this. Never call it Missing, and never call it settled.
         r.label = "unclear";
-        r.why = "Found by keyword search. Please check";
+        r.why = missed === true ? "Found by keyword search. Please check" : missed;
       }
     }
     if (p.by === "ai" && r.label === "unclear") downgraded++;
     points = join(points, r);
   };
 
-  // "WooCommerce" is a platform, even when the AI files it as something the site must do.
-  const refile = (p: Proposal): Proposal => (p.field === "functions" && new RegExp(`^\\W*(?:${PLATFORM.source})\\W*$`, "i").test(p.quote) ? { ...p, field: "platform" } : p);
+  // Right words, wrong drawer. The AI may file "WooCommerce", "load fast" or "work on mobile" under a neighbouring decision.
+  const only = (re: RegExp, q: string) => new RegExp(`^\\W*(?:${re.source})\\W*$`, "i").test(q);
+  const refile = (p: Proposal): Proposal => {
+    const to = (field: Field) => ({ ...p, field }), q = p.quote;
+    if (p.field === "functions") return only(PLATFORM, q) ? to("platform") : onlyQuality(q) ? to("done") : p;
+    if (p.field === "platform") return ATTRIBUTE.test(q) && !PLATFORM.test(q) ? to("functions") : p;
+    if (p.field === "content") return LOOK.test(q) && !TEXT_PART.test(q) && !IMAGE_PART.test(q) ? to("look") : p;
+    return p;
+  };
   ai?.proposals.map(refile).flatMap(halves).forEach((p) => take(p));
-  const seen = new Set(points.map((p) => p.field));
-  for (const p of propose(text)) if (!ai) take(p); else if (!seen.has(p.field)) take(p, true);
+  const seen = new Set(points.map((p) => p.field)), dates = points.filter((p) => p.field === "deadline").flatMap((p) => p.spans);
+  for (const p of propose(text)) {
+    if (!ai) take(p);
+    else if (!seen.has(p.field)) take(p, true);
+    // The AI gave one date and the message has another one: a clash that nobody should miss.
+    else if (p.field === "deadline" && DATE.test(p.quote) && !dates.some((s) => overlaps(s, p.at!))) take(p, "Another date in the message");
+  }
 
-  // A site to copy and vague words are found by code every time, whoever read the message.
+  // Vague words and a site to copy are found by code every time, whoever read the message.
+  points = vagueStyle(text, aims(points), kind);
   for (const s of comparisons(text)) if (!points.some((p) => p.field !== "project" && p.spans.some((x) => overlaps(x, s))))
     take({ field: kind === "app" ? "functions" : "look", quote: slice(text, s), at: s, by: "rules" });
-
-  points = vagueStyle(text, aims(points), kind);
   points.push(...untestable(text, points, kind), ...hurry(text, points, kind, all));
 
   conflicts(points);
 
+  // "No online booking" must not lead to a question about payments, so refused words are blanked out from here on.
+  const wanted = points.filter((p) => p.excluded).flatMap((p) => p.spans).reduce((t, s) => t.slice(0, s.start) + " ".repeat(s.end - s.start) + t.slice(s.end), text);
+
   // The gap check: every decision is accounted for, every time.
   if (!points.some((p) => p.field === "project")) points.push({ id: "project-missing", field: "project", title: "Project", label: "missing", spans: [], quotes: [], why: "", by: "gap" });
-  for (const d of DECISIONS) if (INFO[d].kinds.includes(kind)) for (const title of gaps(d, points, text, kind))
+  for (const d of DECISIONS) if (INFO[d].kinds.includes(kind)) for (const title of gaps(d, points, wanted, kind))
     points.push({ id: `${d}-missing${title === titleOf(d, kind) ? "" : `-${title}`}`, field: d, title, label: "missing", spans: [], quotes: [], why: "", by: "gap" });
 
   for (const p of points) if (p.field === "content" && p.label !== "missing" && kind !== "other") {
@@ -77,7 +91,7 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
   }
   const order = (p: Point) => (p.field === "project" ? -1 : p.excluded ? 99 : DECISIONS.indexOf(p.field as Decision));
   points.sort((a, b) => order(a) - order(b) || (a.spans[0]?.start ?? 1e9) - (b.spans[0]?.start ?? 1e9));
-  return { kind, engine: ai ? "ai" : "rules", points, questions: askAll(points, text, kind), suggested: ai?.proposals.length ?? 0, raw: ai?.proposals.map(({ field, quote, value }) => ({ field, quote, value })), rejected, downgraded };
+  return { kind, engine: ai ? "ai" : "rules", points, questions: askAll(points, wanted, kind), suggested: ai?.proposals.length ?? 0, raw: ai?.proposals.map(({ field, quote, value }) => ({ field, quote, value })), rejected, downgraded };
 }
 
 const STRICT = { unclear: 2, confirmed: 1, missing: 0 };
