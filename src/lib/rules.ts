@@ -12,7 +12,7 @@ const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 const PROJECT: [Kind, RegExp][] = [
   ["app", /\b(?:(?:mobile|android|ios|iphone|phone|web|flutter|delivery|booking|taxi) )*(?:web ?apps?|mobile apps?|apps?|web application|application|software|saas|portal)\b/i],
   ["site", /\b(?:(?:e-?commerce|online|wordpress|shopify|wix|webflow|squarespace|company|business|portfolio|corporate|personal|one[- ]page|single[- ]page|landing|static|small|new) )*(?:web ?sites?|web-sites?|sites?|web ?pages?|landing pages?|online stores?|online shops?|e-?commerce stores?|shopify stores?)\b/i],
-  ["other", /\b(?:logos?|brochures?|flyers?|posters?|banners?|videos?|reels?|animations?|presentations?|pitch deck|e-?books?|illustrations?|menu cards?|packaging|business cards?|invitations?|thumbnails?|articles?|blog posts?|social media posts?|photo ?shoot|jingle|t-?shirts?)\b/i],
+  ["other", /\b(?:logos?|brochures?|flyers?|posters?|banners?|videos?|reels?|animations?|presentations?|pitch deck|e-?books?|illustrations?|menu cards?|packaging|business cards?|invitations?|thumbnails?|articles?|blog posts?|(?:social media|instagram|facebook|linkedin) posts?|photo ?shoot|jingle|t-?shirts?)\b/i],
 ];
 const TAIL = /^\s+for\s+(?:(?!\b(?:with|that|which|who|where|and|so|by|asap|quickly|urgently|before|within|under|using|because|it|we|i|need|must|should|to|within|budget|no|not|maybe|also|please|pls|like|deadline)\b)[^.,;:!?\n()]){2,60}/i;
 
@@ -22,7 +22,7 @@ const WHEN = /\b(?:launch\w*|live|ready|done|finish\w*|complet\w*|deliver\w*|nee
 const NOT_WHEN = /\b(?:experience|return|refund|trial|warranty|ago|old|(?:hours?|hrs|days?|times?|once|twice) (?:a|per|each|every) (?:day|week|month)|24\/7|guarantee|open|working hours|support for|free|subscription|(?:every|each)\s+(?:\d+|other|single|two|three|day|week|month)|minutes? (?:long|video))\b/i;
 /** What the client does, not what they want: "We sell handmade candles". */
 const ABOUT_US = /^(?:we|i)(?:'m| am| are|'re)?\s+(?:currently |already |also |mainly )?(?:sell|selling|make|run|own|offer|a|an|based)\b/i;
-export const ATTRIBUTE = /\b(?:mobile[- ](?:friendly|responsive|compatible)|(?:fully )?responsive|seo(?:[- ](?:friendly|optimi[sz]ed))?|multi-?lingual|bi-?lingual)\b/i;
+export const ATTRIBUTE = /\b(?:mobile[- ](?:friendly|responsive|compatible)|works? (?:well |fine |properly )?on (?:mobiles?|phones?|all devices|smartphones?)|(?:fully )?responsive|seo(?:[- ](?:friendly|optimi[sz]ed))?|multi-?lingual|bi-?lingual)\b/i;
 const NOT_PAYING = /\b(?:i|we)(?:'ll| will| can| am| are)? pay(?:ing)?\b|\bpay(?:ment)?s? (?:will be|is|upon|after|terms|on completion|milestones?|company|industry|per hour)\b|\bhourly|\bpayment verified\b/i;
 const NOT_A_SITE_FUNCTION = /\b(?:feel free|if you|let me know|hear from you|share with me|ideal candidate|the candidate|responsibilit(?:y|ies)|requirements?:|experience|portfolio of|proven|skills?|proficien\w+|knowledge of|familiar\w*|expertise|years?|(?:the|our) (?:designer|developer)|eye for detail|(?:my|our|your) (?:expectations?|team)|communication|candidate|applicant|cover letter|your (?:proposal|portfolio|rate)|send (?:me )?(?:your|a)|share your|please (?:share|send|include|apply)|to apply|job|hire|hiring|freelancer)\b/i;
 
@@ -91,7 +91,7 @@ export function propose(text: string): Proposal[] {
     for (const m of slice(text, s).matchAll(g(re))) fn({ start: s.start + m.index, end: s.start + m.index + m[0].length }, m);
   };
 
-  const project = findProject(text);
+  const project = findProject(text), kind = project?.kind ?? guessKind(text);
   if (project) add("project", project.at);
 
   // Pages: a named list first, then a count, then vague amounts.
@@ -139,7 +139,7 @@ export function propose(text: string): Proposal[] {
     // Money and dates are easy to be exact about.
     each(MONEY, c, (m) => { if (/budget|price|cost|pay|spend|rate|₹|rs|\$|inr|usd|€|£|k\b|lakh/i.test(said) && !/\b(?:sell|order|worth|delivery|shipping|product)\w*\b/i.test(said)) add("budget", budgetSpan(text, c, m)); });
     if (!hiring) each(/\b(?:cheap(?:est)?|low[- ]cost|reasonabl[ey] (?:price[ds]?|rates?|cost)|best (?:price|rate))\b/i, c, (m) => add("budget", m));
-    if (project?.kind === "other") each(DELIVER, c, (m) => add("pages", m));
+    if (kind === "other") each(DELIVER, c, (m) => add("pages", m));
     if (/\bbudget\b/i.test(said) && !out.some((p) => p.field === "budget" && overlaps(p.at!, c))) each(/\bbudget\b/i, c, (m) => add("budget", near(text, c, m, 8)));
 
     const dated = [DATE, RELATIVE, DURATION, EVENT].find((re) => re.test(said));

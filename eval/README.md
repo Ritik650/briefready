@@ -33,7 +33,7 @@ Wrongly Confirmed: 24 of 372 and 5 of 169. Points shown without the client's wor
 
 **The 50 new requests are the fairest test.** We had fixed a few keyword rules with the first 100 before Gemini read them. The 50 were labelled first, then read once. Four of them hit the free limit on requests per minute and were read a minute later.
 
-**What we fixed afterwards.** Quotes in text that lost its line breaks, lists the AI joined from separate lines, quotes too short to settle anything ("product photos" from "I will send product photos"), and aims filed as functions ("attract customers"). With the same answers from Gemini, today's version finds 179 of 209 (86%), calls 8 Missing (4%) and wrongly confirms 16 of 541 (3%). We know these requests now, so this shows that the fixes work, not how good the app is on new ones.
+**What we fixed afterwards.** Quotes in text that lost its line breaks, lists the AI joined from separate lines, quotes too short to settle anything ("product photos" from "I will send product photos"), and words filed under the wrong decision ("attract customers" as a function). With the same answers from Gemini, today's version finds 178 of 209 (85%), calls 10 Missing (5%) and wrongly confirms 17 of 541 (3%). We know these requests now, so this shows that the fixes work, not how good the app is on new ones.
 
 "Found" is strict. "Business Directory" does not count when the label is "Implement a directory for businesses", although both say the same thing.
 

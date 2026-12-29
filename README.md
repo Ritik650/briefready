@@ -80,7 +80,7 @@ Real requests from Upwork, labelled before BriefReady read them. These are first
 
 The first target is met. The other two are not, even with the AI on. The 50 new requests are the fairest test, because we had fixed a few keyword rules with the first 100 before Gemini read them.
 
-We then fixed what the misses showed. On the same answers from Gemini, today's version finds 86% of the stated points and calls 4% Missing. We know these requests now, so that is not a fair test.
+We then fixed what the misses showed. On the same answers from Gemini, today's version finds 85% of the stated points and calls 5% Missing. We know these requests now, so that is not a fair test.
 
 A review took Gemini 2.7 seconds in the middle case and 7.5 seconds at most, over the 50.
 

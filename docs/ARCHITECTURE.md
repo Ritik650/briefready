@@ -8,10 +8,11 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 2. **`hideContacts`** masks phone numbers and emails with the same number of characters, so every position in the text stays true.
 3. **`readWithGemini`** sends the masked text and a fixed JSON shape. Gemini returns a list of `{ field, quote, value }`. Zod checks the shape again.
 4. **`check`** finds each quote in the original and decides the label. This is the core of the product. When a quote is too short to settle anything, it reads the sentence around it.
-5. **`propose`** runs keyword rules on every message, not only when the AI fails. What the AI missed comes back as Unclear, not Missing.
-6. **`gaps`** walks through the 12 decisions. Any with no point becomes Missing.
-7. **`askAll`** fills fixed question templates with the client's phrase and ranks them by what a wrong guess costs.
-8. **Browser** turns the result into an editable brief, checklist and questions, and saves them in `localStorage`.
+5. **`review`** moves words that the AI filed under the wrong decision. "WooCommerce" goes from functions to platform, "load fast" to the finish line.
+6. **`propose`** runs keyword rules on every message, not only when the AI fails. What the AI missed comes back as Unclear, not Missing.
+7. **`gaps`** walks through the 12 decisions. Any with no point becomes Missing.
+8. **`askAll`** fills fixed question templates with the client's phrase and ranks them by what a wrong guess costs.
+9. **Browser** turns the result into an editable brief, checklist and questions, and saves them in `localStorage`.
 
 ## Files
 

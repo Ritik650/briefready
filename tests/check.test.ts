@@ -57,6 +57,12 @@ describe("the quote check: the AI proposes, code decides", () => {
     for (const quote of ["login nahi chahiye", "blog", "गैलरी चाहिए"]) expect(point("functions", quote, text), quote).toMatchObject({ label: "unclear", why: "Not in English, so please check this one yourself" });
     expect(point("functions", "online booking", "Hai, I need online booking for my hotel").label).toBe("confirmed");
   });
+  it("keeps the thing itself in the project line when the word before it is vague", () => {
+    expect(point("project", "a professional website that shows our services", "We want a professional website that shows our services").quotes).toEqual(["website that shows our services"]);
+    expect(point("project", "Build a modern website", "Build a modern website quickly").quotes).toEqual(["website"]);
+    expect(point("project", "Redesign our school website", "Redesign our school website").quotes).toEqual(["Redesign our school website"]);
+    expect(point("project", "nice looking website for my salon", "Need nice looking website for my salon").quotes).toEqual(["website for my salon"]);
+  });
   it("keeps vague words and comparisons out of the project line", () => {
     expect(point("project", "a modern website for our bakery in Pune").quotes).toEqual(["website for our bakery in Pune"]);
     expect(point("project", "an app where people can rent bikes, like Uber", "I want an app where people can rent bikes, like Uber but bikes").quotes).toEqual(["app where people can rent bikes"]);
