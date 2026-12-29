@@ -111,6 +111,10 @@ describe("with the AI", () => {
     expect(label("first-time mothers").label).toBe("confirmed");
     expect(label("our target audience").why).toBe("Does not say who they are");
   });
+  it("keeps a “maybe” that the AI left out", () => {
+    const r = review(COACHING, ai(["functions", "see the timetable"], ["payments", "pay fees online"]));
+    expect(quotes(r, "functions", "unclear")).toContain("maybe an app later");
+  });
   it("shows a second date that the AI left out", () => {
     const text = "Copy is final, attached. Same colours. We were thinking mid March but the campaign starts 10 March.";
     const r = review(text, ai(["deadline", "campaign starts 10 March"], ["content", "Copy is final, attached"], ["look", "Same colours"]));
