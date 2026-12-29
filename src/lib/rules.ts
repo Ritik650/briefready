@@ -68,6 +68,13 @@ export function findProject(text: string): { kind: Kind; at: Span } | null {
   return { kind: pick.kind, at: { start, end: end + tail.length } };
 }
 
+/** "like Uber", "similar to this site": a name to follow, which never says what to copy. */
+export function comparisons(text: string, within: Span = { start: 0, end: text.length }): Span[] {
+  return [...slice(text, within).matchAll(g(COMPARE))]
+    .filter((m) => !/\b(?:such as|like)\s+(?:home|about)/i.test(m[0]) && !new RegExp(PLATFORM.source, "i").test(m[0]))
+    .map((m) => ({ start: within.start + m.index, end: within.start + m.index + m[0].length }));
+}
+
 /** Plain keyword rules. They read less well than the AI, but they never fail and never invent. */
 export function propose(text: string): Proposal[] {
   const out: Proposal[] = [];
@@ -161,7 +168,7 @@ export function propose(text: string): Proposal[] {
       each(AFTERCARE, c, (m) => add("aftercare", near(text, c, m, 10)));
       each(AUDIENCE, c, (m) => add("audience", { start: m.start, end: Math.min(c.end, near(text, { start: m.start, end: c.end }, m, 10).end) }));
     }
-    each(COMPARE, c, (m) => { if (!/\b(?:such as|like)\s+(?:home|about)/i.test(slice(text, m)) && !new RegExp(`\\b(?:${PLATFORM.source})`, "i").test(slice(text, m))) add(project?.kind === "app" ? "functions" : "look", m); });
+    comparisons(text, c).forEach((m) => add(project?.kind === "app" ? "functions" : "look", m));
 
     // "No blog", "we don't need a login": a clear refusal settles something too.
     if (REFUSE.test(said.replace(NOT_A_NO, "")) && !HAVE_NOT.test(said) && words(said) <= 14 && !/\b(?:agenc(?:y|ies)|spam|beginners?|time ?wasters?|copy[- ]paste|proposals?|bids?|upfront|experience|ai[- ]generated)\b/i.test(said) && !DATE.test(said)) { add("functions", c); continue; }

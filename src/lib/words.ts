@@ -35,6 +35,11 @@ export const HAVE_NOT = /\b(?:don'?t|do not|doesn'?t|does not|haven'?t|have not)
 
 export const COMPARE = /(?:(?<=\b(?:website|websites|site|app|apps|application|store|shop|platform|portal|something|design|page|marketplace|look|looks|looking|work|works|exactly|just|be|feel|feels|functionality|it)\s)like|\b(?:similar(?: functionality)? to|same as|(?:a )?clone of|inspired by|in the style of))\s+(?:the |our competitor )?((?:https?:\/\/|www\.)\S+|[\w-]+\.(?:com|in|co|org|net|io|app|ai)\b\S*|[A-Z][\w&'-]+(?:\s[A-Z][\w&'-]+)?|this (?:one|site|website|page|link)|these (?:sites|websites|pages)|amazon|flipkart|airbnb|uber|ola|zomato|swiggy|blinkit|facebook|instagram|netflix|youtube|tinder|myntra|apple|unacademy|linkedin|whatsapp|upwork|fiverr|meesho|paytm|bookmyshow|oyo|nykaa|udemy|spotify)|\blike\s+(?:amazon|flipkart|airbnb|uber|ola|zomato|swiggy|blinkit|facebook|instagram|netflix|youtube|tinder|myntra|apple|unacademy|linkedin|whatsapp|upwork|fiverr|meesho|paytm|bookmyshow|oyo|nykaa|udemy|spotify)\b/i;
 
+/** Letters that are not Latin, or common words of romanised Hindi and a few other languages. */
+const OTHER_LANGUAGE = /(?=\p{L})\P{Script=Latin}|\b(?:nahi+n?|nhi|chahiy?e|chaiy?e|chiye|mujhe|mujhko|humko|hume|hum?ein|hamein|mera|meri|apna|apni|apne|hamar[aie]|hain|hoga|hogi|karn[aie]|karo|karke|banani|banwan[aie]|shayad|baad (?:me|mein)|jaldi|jais[aie]|wal[aie]|aur|bhi|liye|dunga|doonga|denge|dega|degi|kuch|thod[aie]|sirf|dukaa?n|necesit(?:o|amos)|quier(?:o|e)|queremos|tal vez|quiz[aá]s?|por favor|nous|besoin|peut-[eê]tre|nicht|vielleicht|brauche[n]?|und)\b|(?<=\w\s)hai\b/iu;
+/** Our "maybe" and "not" checks read English. Anywhere else a refusal could hide, so nothing there may be Confirmed. */
+export const notEnglish = (s: string) => OTHER_LANGUAGE.test(s);
+
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 export const NUM = `(?:\\d+(?:[.,]\\d+)*|${Object.keys(NUMBER_WORDS).join("|")})`;
 /** Every number in a piece of text, with "five" and "5" treated as the same thing. */

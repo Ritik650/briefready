@@ -41,6 +41,8 @@ export interface Review {
   questions: Question[];
   /** How many points the AI suggested, and what the check refused to show as a fact. */
   suggested: number;
+  /** Everything the AI said, word for word, so anyone can compare it with the result. */
+  raw?: { field: Field; quote: string; value?: string }[];
   rejected: Rejected[];
   downgraded: number;
 }

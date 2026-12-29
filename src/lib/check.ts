@@ -1,7 +1,7 @@
 import { gapIn, titleOf } from "./decisions";
 import { clauseOf, clauses, locate, slice, tidy } from "./text";
 import type { Kind, Point, Proposal, Rejected, Span } from "./types";
-import { HAVE_NOT, HEDGE, NEGATE, NOT_A_NO, numbersIn, REFUSE } from "./words";
+import { HAVE_NOT, HEDGE, NEGATE, NOT_A_NO, notEnglish, numbersIn, REFUSE, VAGUE } from "./words";
 
 const AFTER_ONLY = /^(?:not (?:\w+ )?(?:need|want|requir|necess|import|includ)|isn'?t|is not|aren'?t|are not)/i;
 const APPROX = /^(?:around|about|roughly|approx\w*|or so)$/i;
@@ -17,6 +17,20 @@ function reach(re: RegExp, clause: string, from: number, to: number, after: RegE
   return null;
 }
 
+/** "a modern website for our bakery, like X" is a "website for our bakery". The rest belongs to other decisions. */
+function trimProject(text: string, s: Span): Span {
+  let { start, end } = s;
+  const cut = slice(text, s).search(/,\s|\s(?:like|similar to|but)\s/i);
+  if (cut > 0) end = start + cut;
+  for (let again = true; again; ) {
+    again = false;
+    const rest = text.slice(start, end), vague = VAGUE.map((v) => rest.match(v.test)).find((m) => m?.index === 0);
+    const skip = rest.match(/^(?:(?:an?|the|our|my|very|and|really)\s+|[\s,]+)/i)?.[0].length ?? vague?.[0].length ?? 0;
+    if (skip && skip < rest.length) { start += skip; again = true; }
+  }
+  return { start, end };
+}
+
 /**
  * The quote check. The AI (or a keyword rule) proposes; this code decides the label.
  * No quote, no claim: nothing is Confirmed unless the client's exact words support it.
@@ -24,7 +38,7 @@ function reach(re: RegExp, clause: string, from: number, to: number, after: RegE
 export function check(p: Proposal, text: string, kind: Kind = "site", readable = text, all = clauses(text)): Point | Rejected {
   // 1. The words must be in the message.
   const found: Span[] = p.at ? [p.at] : p.quote.split(/\s*(?:\.\.\.|…)\s*/).filter(Boolean).map((q) => locate(q, readable)).filter((s) => s !== null);
-  const spans = found.map((s) => tidy(text, s)).filter((s) => s.end > s.start);
+  const spans = found.map((s) => tidy(text, p.field === "project" ? trimProject(text, s) : s)).filter((s) => s.end > s.start);
   if (!spans.length) return { field: p.field, quote: p.quote, why: "These words are not in the message" };
 
   const said = spans.map((s) => slice(text, s)).join(" ");
@@ -44,6 +58,9 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   if (reach(REFUSE, clause, from, to, AFTER_ONLY) && p.field !== "project")
     return point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: [tidy(text, whole)] });
   if (p.field !== "project" && reach(NEGATE, clause, from, to, /^$/)) return point("unclear", "The sentence around it says “not”", { spans: [tidy(text, whole)] });
+
+  // The checks above read English. In another language a "no" could hide in plain sight.
+  if (p.field !== "project" && notEnglish(clause)) return point("unclear", "Not in English, so please check this one yourself", slice(text, whole).split(/\s+/).length <= 12 ? { spans: [tidy(text, whole)] } : {});
 
   // 4. The words must answer the decision they are filed under, and not only with a vague word.
   const gap = gapIn(p.field, said, kind);

@@ -1,10 +1,15 @@
 import { check, isPoint } from "./check";
 import { IMAGE_PART, INFO, LOGIN, ONE_PAGE, PAGE_COUNT, pageNames, PAY, SELLS, TEXT_PART, titleOf } from "./decisions";
 import { askAll } from "./questions";
-import { ATTRIBUTE, findProject, guessKind, propose } from "./rules";
-import { clauseOf, clauses, overlaps, slice, tidy } from "./text";
-import { DECISIONS, type Decision, type Kind, type Point, type Proposal, type Rejected, type Review, type Span } from "./types";
+import { ATTRIBUTE, comparisons, findProject, guessKind, propose } from "./rules";
+import { clauseOf, clauses, locate, overlaps, slice, tidy } from "./text";
+import { DECISIONS, type Decision, type Field, type Kind, type Point, type Proposal, type Rejected, type Review, type Span } from "./types";
 import { HURRY, numbersIn, QUALITY, VAGUE } from "./words";
+
+/** Decisions where a client can say several things at once. */
+const MANY = new Set<Field>(["functions", "content", "payments", "look", "platform", "done", "audience"]);
+const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
+const covers = (a: Span[], b: Span[]) => a.some((x) => b.some((y) => Math.min(x.end, y.end) - Math.max(x.start, y.start) >= 0.6 * Math.min(x.end - x.start, y.end - y.start)));
 
 const has = (p: Point, re: RegExp) => p.quotes.some((x) => re.test(x));
 
@@ -17,24 +22,41 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
   let points: Point[] = [];
   let downgraded = 0;
 
+  // "We have photos but no text yet" is one quote and two facts, so each half is checked on its own.
+  const halves = (p: Proposal): Proposal[] => {
+    const at = MANY.has(p.field) ? locate(p.quote, readable) : null;
+    if (!at) return [p];
+    const parts = all.filter((c) => overlaps(c, at)).map((c) => tidy(text, { start: Math.max(c.start, at.start), end: Math.min(c.end, at.end) })).filter((s) => wordCount(slice(text, s)) > 1);
+    return parts.length > 1 ? parts.map((s) => ({ ...p, quote: slice(text, s), value: "", at: s })) : [p];
+  };
+
   const take = (p: Proposal, onlyIfNew = false) => {
     if (p.field !== "project" && !INFO[p.field].kinds.includes(kind)) return;
     const r = check(p, text, kind, readable, all);
     if (!isPoint(r)) return void rejected.push(r);
     if (onlyIfNew && r.field !== "project" && !r.excluded) {
-      // The AI read the message and did not see this. Never call it Missing, and never call it settled.
-      r.label = "unclear";
-      r.why = "Found by keyword search. Please check";
+      const read = points.find((q) => q.by === "ai" && q.label === "confirmed" && !q.excluded && q.field !== "project" && covers(q.spans, r.spans));
+      if (read && r.label === "confirmed") {
+        // The AI did read this phrase, but filed "pay fees online" as a function. It is about payment.
+        if (read.field === "functions" && r.field === "payments") { read.field = r.field; read.title = r.title; return; }
+      } else {
+        // The AI read the message and did not see this. Never call it Missing, and never call it settled.
+        r.label = "unclear";
+        r.why = "Found by keyword search. Please check";
+      }
     }
     if (p.by === "ai" && r.label === "unclear") downgraded++;
     points = join(points, r);
   };
 
-  ai?.proposals.forEach((p) => take(p));
+  ai?.proposals.flatMap(halves).forEach((p) => take(p));
   const seen = new Set(points.map((p) => p.field));
   for (const p of propose(text)) if (!ai) take(p); else if (!seen.has(p.field)) take(p, true);
 
-  // Vague words are found by code every time, whoever read the message.
+  // A site to copy and vague words are found by code every time, whoever read the message.
+  for (const s of comparisons(text)) if (!points.some((p) => p.field !== "project" && p.spans.some((x) => overlaps(x, s))))
+    take({ field: kind === "app" ? "functions" : "look", quote: slice(text, s), at: s, by: "rules" });
+
   const refused = points.filter((p) => p.excluded).flatMap((p) => p.spans);
   const free = (s: Span) => !refused.some((r) => overlaps(r, s));
   const style: { span: Span; why: string }[] = [];
@@ -76,7 +98,7 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
   }
   const order = (p: Point) => (p.field === "project" ? -1 : p.excluded ? 99 : DECISIONS.indexOf(p.field as Decision));
   points.sort((a, b) => order(a) - order(b) || (a.spans[0]?.start ?? 1e9) - (b.spans[0]?.start ?? 1e9));
-  return { kind, engine: ai ? "ai" : "rules", points, questions: askAll(points, text, kind), suggested: ai?.proposals.length ?? 0, rejected, downgraded };
+  return { kind, engine: ai ? "ai" : "rules", points, questions: askAll(points, text, kind), suggested: ai?.proposals.length ?? 0, raw: ai?.proposals.map(({ field, quote, value }) => ({ field, quote, value })), rejected, downgraded };
 }
 
 const STRICT = { unclear: 2, confirmed: 1, missing: 0 };
