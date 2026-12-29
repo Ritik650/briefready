@@ -41,7 +41,12 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 /** Bring a reply into the brief. What the person typed or ticked stays, unless the client has now answered it. */
 export function applyReply(d: Draft, reply: string, ai: Proposal[] | null, client = d.client): Draft {
   const u = followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, reply, askedIn(d), ai, client);
-  const review: Review = { ...d.review, points: u.points, questions: questionsFor(u.points, u.words, d.review.kind, d.lang) };
+  const review: Review = {
+    ...d.review, points: u.points, questions: questionsFor(u.points, u.words, d.review.kind, d.lang),
+    // What the AI said about the reply joins what it said about the first message.
+    raw: [...(d.review.raw ?? []), ...(ai ?? []).map(({ field, quote, value }) => ({ field, quote, value }))], suggested: d.review.suggested + (ai?.length ?? 0),
+    rejected: [...d.review.rejected, ...u.rejected], downgraded: d.review.downgraded + u.downgraded,
+  };
   const fresh = draftBrief(review), edited = d.lines.filter((l) => l.field === "extra" || l.text !== l.start.text || l.note);
   const kept = fresh.map((l) => edited.find((e) => e.id === l.id) ?? l);
   // A line you filled in yourself, and the client has now answered: your words move to a line of their own.

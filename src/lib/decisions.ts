@@ -34,7 +34,7 @@ export const LOGIN = /\b(?:log[- ]?ins?|logging in|sign(?:ing)?[- ]?(?:up|in)s?(
 export const SELLS = /\b(?:order(?:s|ing)?|sell(?:s|ing)?|online (?:store|shop)|e-?commerce|buy(?:ing)?|purchas\w+|cart|checkout|donat\w+|tickets?|shopify|woocommerce|subscriptions?|book(?:ing)?s?)\b/i;
 
 const STUFF = "(?:content|copy|text|words|descriptions?|articles?|images?|photos?|pictures?|pics|graphics|videos?|clips?|footage|material|assets|visuals?|details|information|narration|everything|files)";
-export const SUPPLY = new RegExp(`\\b(?:i|we|you|they|he|she|client|designer|developer|writer|photographer|freelancer|my \\w+|our \\w+)(?:'ll|’ll| will| can| need to| needs to| must| should| shall| would| are going to| am going to| is going to| already)?\\s+(?:also\\s+|then\\s+|be\\s+)?(?:provid|suppl|send|giv|shar|writ|creat|prepar|draft|tak|shoot|sourc|handl)(?:e|es|ing|y|ies|ed|ten|s)?\\b[^.!?\\n]{0,45}?\\b${STUFF}\\b|\\b(?:content|copy|text|images?|photos?|pictures|videos?|material|assets|everything)\\b[^.!?\\n]{0,30}\\b(?:(?:will be |is |are |to be )?(?:provided|supplied|sent|shared|given|ready|final(?:i[sz]ed)?|attached|enclosed|completed|written|available|done))\\b|\\b(?:design|copy|content|visuals?|text|images?|photos?)\\b(?:[,\\s]+(?:and|\\w+)){0,4}\\s+(?:is|are|has been|have been|will be)\\s+(?:\\w+\\s+)?(?:completed?|ready|done|finali[sz]ed|provided|given|supplied)\\b|\\b(?:given|provided with|receive|package of|based on) (?:\\w+\\s+){0,5}?(?:copy|content|images?|photos?|assets|text)\\b|\\b(?:have|got|already have|has)\\b(?! to\\b)[^.!?\\n]{0,30}\\b(?:content|copy|text|images?|photos?|pictures|videos?|clips?|footage|branding|material|assets)\\b|\\b(?:stock|placeholder|dummy|existing|current|ai[- ]generated|sample)\\s+(?:\\w+\\s)?(?:content|copy|text|images?|photos?|pictures|videos?)\\b|\\b(?:content|copy|text|images?|photos?|pictures|pics|videos?|material|details|logo)\\s+(?:of (?:\\w+\\s+){1,3})?(?:also\\s+|too\\s+)?(?:(?:i|we|you|(?:my|our) \\w+)(?:'ll|’ll| will| can| shall)\\s+(?:give|send|share|provide|supply|write|take)|(?:i|we) (?:already )?have)\\b|\\blorem ipsum\\b`, "i");
+export const SUPPLY = new RegExp(`(?:^|[.;:•\\n-]\\s*)(?:create|produce|write|source|supply)\\s+(?:(?!web|site|page|app|store|shop|design)[\\w-]+[\\s,]+(?:and\\s+)?){0,4}(?:graphics|illustrations|visual elements|visuals|images|photos|copy|content)\\b|\\b(?:i|we|you|they|he|she|client|designer|developer|writer|photographer|freelancer|my \\w+|our \\w+)(?:'ll|’ll| will| can| need to| needs to| must| should| shall| would| are going to| am going to| is going to| already)?\\s+(?:also\\s+|then\\s+|be\\s+)?(?:provid|suppl|send|giv|shar|writ|creat|prepar|draft|tak|shoot|sourc|handl)(?:e|es|ing|y|ies|ed|ten|s)?\\b[^.!?\\n]{0,45}?\\b${STUFF}\\b|\\b(?:content|copy|text|images?|photos?|pictures|videos?|material|assets|everything)\\b[^.!?\\n]{0,30}\\b(?:(?:will be |is |are |to be )?(?:provided|supplied|sent|shared|given|ready|final(?:i[sz]ed)?|attached|enclosed|completed|written|available|done))\\b|\\b(?:design|copy|content|visuals?|text|images?|photos?)\\b(?:[,\\s]+(?:and|\\w+)){0,4}\\s+(?:is|are|has been|have been|will be)\\s+(?:\\w+\\s+)?(?:completed?|ready|done|finali[sz]ed|provided|given|supplied)\\b|\\b(?:given|provided with|receive|package of|based on) (?:\\w+\\s+){0,5}?(?:copy|content|images?|photos?|assets|text)\\b|\\b(?:have|got|already have|has)\\b(?! to\\b)[^.!?\\n]{0,30}\\b(?:content|copy|text|images?|photos?|pictures|videos?|clips?|footage|branding|material|assets)\\b|\\b(?:stock|placeholder|dummy|existing|current|ai[- ]generated|sample)\\s+(?:\\w+\\s)?(?:content|copy|text|images?|photos?|pictures|videos?)\\b|\\b(?:content|copy|text|images?|photos?|pictures|pics|videos?|material|details|logo)\\s+(?:of (?:\\w+\\s+){1,3})?(?:also\\s+|too\\s+)?(?:(?:i|we|you|(?:my|our) \\w+)(?:'ll|’ll| will| can| shall)\\s+(?:give|send|share|provide|supply|write|take)|(?:i|we) (?:already )?have)\\b|\\blorem ipsum\\b`, "i");
 /** Once a phrase is known to be about text or images, these also say where it comes from. */
 const SUPPLIER = /\b(?:we|i)(?: already)?(?: have|['’]ve)(?: got| already)?\b(?! (?:to|no|not|never|been)\b)|\b(?:from|on|by) (?:your|my|our) (?:side|end)\b|\b(?:need|want|arrange|provide) (?:a |an )?(?:copywriter|content writer|writer|photographer)\b|\b(?:copywriter|content writer|photographer) (?:is )?(?:needed|required)\b/i;
 export const TEXT_PART = /\b(?:content|copy|text|words|descriptions?|write[- ]?ups?|articles?|copywriting|material|details|narration|everything|information)\b/i;
@@ -67,23 +67,27 @@ export const HINDI_EVENT = /\b(?:wedding|marriage|birthday|anniversary|opening|e
 /** "Theme is retro" settles something. "Theme is modern" does not. */
 const THEME = /\b(?:theme|style|vibe|mood|palette)\b\s*(?:is|are|should be|will be|must be|:|-)?\s*\w{3,}/i;
 
-const GENERIC = /\b(?:the|a|an|and|or|of|for|to|in|on|with|that|this|it|is|are|be|we|i|you|my|our|your|me|us|need|needs|want|wants|would|should|must|can|will|could|have|has|having|like|some|all|any|good|great|nice|new|proper|full|fully|complete|working|functional|functionalit(?:y|ies)|features?|functions?|options?|things?|stuff|necessary|required|relevant|various|different|other|important|add(?:ing)?|extra|additional|integrat(?:e|ing|ion)|implement(?:ing)?|plug-?ins?|website|web|site|sites|page|pages|apps?|application|store|design(?:ed|er|ing)?|develop(?:ed|er|ment|ing)?|build|built|building|create|creating|make|making|help|someone|looking|please|project|work|job|expert|experience[d]?|skilled?|needed|only|also|such|now|very|do|what)\b/gi;
+const GENERIC = /\b(?:users?|provid(?:e|es|ing)|the|a|an|and|or|of|for|to|in|on|with|that|this|it|is|are|be|we|i|you|my|our|your|me|us|need|needs|want|wants|would|should|must|can|will|could|have|has|having|like|some|all|any|good|great|nice|new|proper|full|fully|complete|working|functional|functionalit(?:y|ies)|features?|functions?|options?|things?|stuff|necessary|required|relevant|various|different|other|important|add(?:ing)?|extra|additional|integrat(?:e|ing|ion)|implement(?:ing)?|plug-?ins?|website|web|site|sites|page|pages|apps?|application|store|design(?:ed|er|ing)?|develop(?:ed|er|ment|ing)?|build|built|building|create|creating|make|making|help|someone|looking|please|project|work|job|expert|experience[d]?|skilled?|needed|only|also|such|now|very|do|what)\b/gi;
 
 /** What the client hopes for, or work for the builder. Neither says what people can do on the site. */
 const AIM = /^\W*(?:(?:to|and|help(?:s|ing)? (?:us )?(?:to )?)\s*)?(?:attract|engag|convert|driv|boost|increas|captivat|grow|generat\w+ (?:\w+ ){0,2}(?:leads|sales|traffic|interest)|ensur|configur|install|customi[sz](?:e|ing)\b|optimi[sz](?:e|ing)\b|finali[sz]|improv|enhanc|conduct|test(?:ing)?\b|troubleshoot|debug|custom cod(?:e|ing)|(?:effectively )?(?:showcas|promot)\w* (?:our|my|the)\b|provid\w* (?:\w+ )?information about (?:our|my|the)\b|adding (?:custom |new )(?:functionality|features|sections)|(?:build|creat|design|develop)\w* (?:the|a|our|my) (?:\w+ )?(?:web ?site|site|store|page)\b)/i;
 /** A real function inside such a phrase still counts: "generate leads through a contact form". */
 const REAL = /\b(?:forms?|log[- ]?in|sign[- ]?up|register|cart|checkout|pay\w*|book(?:ing)?s?|order(?:s|ing)?|search(?! engine)|filters?|chat\w*|maps?|newsletters?|downloads?|uploads?|reviews?|calendar|admin|dashboard|cms|notifications?|track(?:ing)?|analytics|multi-?lingual|languages?|gallery|blog|api|quiz\w*|calculators?|subscri\w+|can|able)\b/i;
+/** "Convert leads to bookings" is a hope. "Generate leads through a contact form" names the form. */
+const HOPE = /^\W*(?:to |and |help(?:s|ing)? (?:us )?(?:to )?)*(?:attract|convert|boost|increas|captivat|grow|engag|driv)\w*\b(?![\s\S]*\b(?:through|via|with|using|by)\b)/i;
+/** "Replicate my site exactly" and "work the same way" point at something else, like a comparison. */
+const SAME = /\b(?:replicate|duplicate|clone|copy) (?:my|our|the|this|that|an?)(?: \w+){0,2} (?:web ?site|site|page|store|app)\b|\bworks? (?:in )?the same (?:way|as)\b/i;
 export const AN_AIM = "Says the aim or the work, not what the site must do";
 
 /** Is anything left once the general and the vague words are gone? */
 function namesSomething(said: string): boolean {
-  let rest = said.replace(GENERIC, " ");
+  let rest = said;
   for (const v of VAGUE) rest = rest.replace(new RegExp(v.test.source, "gi"), " ");
-  return /[\p{L}\p{M}]{3,}/u.test(rest);
+  return /[\p{L}\p{M}]{3,}/u.test(rest.replace(GENERIC, " "));
 }
 
 /** "Load fast" or "be secure" is a promise to test at the end, not something people do on the site. */
-export const onlyQuality = (said: string) => QUALITY.test(said) && !/[a-z]{3,}/i.test(said.replace(new RegExp(QUALITY.source, "gi"), " ").replace(/\b(?:load(?:s|ing)?|runs?|speeds?|times?|performance|highly|super|very)\b/gi, " ").replace(GENERIC, " "));
+export const onlyQuality = (said: string) => QUALITY.test(said) && !/[a-z]{3,}/i.test(said.replace(new RegExp(QUALITY.source, "gi"), " ").replace(/\b(?:load(?:s|ing)?|open(?:s|ing)?|runs?|speeds?|times?|performance|highly|super|very|(?:on )?(?:phones?|mobiles?|all devices))\b/gi, " ").replace(GENERIC, " "));
 
 /**
  * Page names inside a phrase, in order. A client may use any name ("Classes, Fees"),
@@ -124,6 +128,8 @@ export function gapIn(field: Field, said: string, kind: Kind = "site", hindi = f
       const names = pageNames(said), count = said.match(PAGE_COUNT);
       const n = count && !ONE_PAGE.test(count[0]) ? Number(numbersIn(count[0])[0]) : 0;
       if (n > 1 && names.length > 1 && names.length !== n) return `Says ${n} pages but names ${names.length}`;
+      // "Showcasing our events" is not an Events page. "Events" and "events page" are.
+      if (!count && names.length === 1 && said.trim().split(/\s+/).length > names[0].split(/\s+/).length + 1 && !/\b(?:pages?|sections?|screens?|tabs?|home|about|contact)\b/i.test(said)) return "Not clear if this is a page of its own";
       if (count || names.length || ONE_PAGE.test(said)) return null;
       if (WEB_PAGE.test(said)) return "Could mean one page or a whole site";
       if (FEW_PAGES.test(said)) return "No number or list of pages";
@@ -133,10 +139,10 @@ export function gapIn(field: Field, said: string, kind: Kind = "site", hindi = f
       return `Does not say which ${kind === "app" ? "screens" : "pages"}`;
     }
     case "functions": {
-      if (COMPARE.test(`site ${said}`)) return "Names a site to follow, not what to copy";
+      if (COMPARE.test(`site ${said}`) || SAME.test(said)) return "Names a site to follow, not what to copy";
       if (/^\W*(?:etc|and more|and so on)\W*$/i.test(said)) return "The list is left open";
       if (!namesSomething(said.replace(/\be-?commerce\b/i, " ").replace(new RegExp(PLATFORM.source, "gi"), " "))) return vague ?? "Does not say what it must do";
-      return AIM.test(said) && !REAL.test(said) ? AN_AIM : null;
+      return HOPE.test(said) || (AIM.test(said) && !REAL.test(said)) ? AN_AIM : null;
     }
     case "content": return SUPPLY.test(said) || SUPPLIER.test(said) ? null : "Does not say who supplies it";
     case "deadline":

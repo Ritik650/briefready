@@ -63,6 +63,8 @@ describe("tricky moments in a chat", () => {
     ["what the client has is not what they want", ["Me: Do you have domain?", "Client: no"], ["confirmed Domain and hosting: no"]],
     ["the client changes their mind", ["Client: sorry no login", "Me: ok", "Client: actually login chahiye"], ["confirmed Payments and logins: actually login chahiye"]],
     ["a no with the real answer behind it", ["Me: Online payment chahiye?", "Client: nahi cash only"], ["confirmed Payments and logins: nahi cash only"]],
+    ["a yes with a detail", ["Me: Customers will book online?", "Client: yes with date and time. no payment"], ["confirmed Must do: Customers will book online + yes with date and time", "no Not needed: no payment"]],
+    ["a yes with a different number", ["Me: 6 pages ok?", "Client: yes with 8 pages"], ["confirmed Pages: 8 pages"]],
     ["who sends what", ["Me: Who will send photos?", "Client: you"], ["confirmed Images: you"]],
   ])("%s", (_, lines, want) => expect(short(...lines)).toEqual(want));
 });

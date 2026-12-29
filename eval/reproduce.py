@@ -61,6 +61,9 @@ spans = {}
 for r in csv.DictReader(open('phrase_positions.csv')): spans.setdefault(int(r['no']), {})[r['decision']] = [int(r['start']), int(r['end'])]
 # The second sample: posts 1001 to 1059 of the same shuffled list, labelled in Round 2 before the app read them.
 for r in csv.DictReader(open('second_positions.csv')): spans.setdefault(int(r['no']), {})[r['decision']] = [int(r['start']), int(r['end'])]
-both = [int(a['no']) for a in used + [a for a in csv.DictReader(open('second_audit.csv')) if a['used'] == 'yes']]
+# The third sample: posts 1201 to 1267, labelled and committed before the final Round 2 version read them.
+for r in csv.DictReader(open('third_positions.csv')): spans.setdefault(int(r['no']), {})[r['decision']] = [int(r['start']), int(r['end'])]
+more = [a for f in ('second_audit.csv', 'third_audit.csv') for a in csv.DictReader(open(f)) if a['used'] == 'yes']
+both = [int(a['no']) for a in used + more]
 json.dump([{'no': n, 'text': T[n - 1], 'stated': spans.get(n, {})} for n in both], open('posts.json', 'w'))
 if len(sys.argv) > 2: print('\n' + '\n'.join(pool[int(sys.argv[2]) - 1]))

@@ -124,7 +124,7 @@ export function complete(found: Point[], text: string, kind: Kind): { points: Po
     points.push({ id: `${d}-missing${title === titleOf(d, kind) ? "" : `-${title}`}`, field: d, title, label: "missing", spans: [], quotes: [], why: "", by: "gap" });
 
   for (const p of points) if (p.field === "content" && p.label !== "missing" && !p.asked && !p.excluded && kind !== "other") {
-    const t = has(p, TEXT_PART), i = has(p, IMAGE_PART);
+    const t = has(p, TEXT_PART), i = pictures(p, has);
     p.title = t === i ? "Text and images" : t ? "Page text" : "Images";
   }
   const order = (p: Point) => (p.field === "project" ? -1 : p.excluded ? 99 : DECISIONS.indexOf(p.field as Decision));
@@ -132,6 +132,9 @@ export function complete(found: Point[], text: string, kind: Kind): { points: Po
   return { points, questions: askAll(points, left, kind, writesHindi(text) ? "hi" : "en") };
 }
 
+type Has = (p: Point, re: RegExp) => boolean;
+/** "Content" can mean the text and the photos, but nobody writes a photo. */
+const pictures = (p: Point, has: Has) => has(p, IMAGE_PART) && (!has(p, /\bwrit(?:e|es|ten|ing)\b/i) || has(p, /\b(?:images?|photos?|pictures?|pics|logos?|graphics|videos?)\b/i));
 const STRICT = { unclear: 2, confirmed: 1, missing: 0 };
 /** Two readings of the same words: keep the stricter label, and the longer quote when the labels agree. */
 function join(points: Point[], n: Point): Point[] {
@@ -159,13 +162,13 @@ function conflicts(points: Point[], text: string) {
 }
 
 /** Which parts of a decision are still open. */
-function gaps(d: Decision, points: Point[], text: string, kind: Kind, has: (p: Point, re: RegExp) => boolean, en: English): string[] {
+function gaps(d: Decision, points: Point[], text: string, kind: Kind, has: Has, en: English): string[] {
   const mine = points.filter((p) => p.field === d), full = titleOf(d, kind);
   if (d === "content") {
     if (mine.some((p) => p.label === "unclear")) return [];
     // For an answer such as "me", the question says whether it is about the text or the images.
-    const about = (p: Point, re: RegExp, name: RegExp) => (p.asked && !p.agreed ? name.test(p.title) : has(p, re));
-    const words = mine.some((p) => about(p, TEXT_PART, /text/i)), images = mine.some((p) => about(p, IMAGE_PART, /images/i));
+    const about = (p: Point, name: RegExp, said: boolean) => (p.asked && !p.agreed ? name.test(p.title) : said);
+    const words = mine.some((p) => about(p, /text/i, has(p, TEXT_PART))), images = mine.some((p) => about(p, /images/i, pictures(p, has)));
     if (kind === "other") return mine.length ? [] : [full];
     return words && images ? [] : words ? ["Images"] : images ? ["Page text"] : [full];
   }

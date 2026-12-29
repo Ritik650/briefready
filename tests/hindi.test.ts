@@ -58,6 +58,10 @@ describe("a whole message", () => {
   it("shows only the client's words, never our English reading of them", () => {
     for (const p of review(TEXT, null).points) p.spans.forEach((s, i) => expect(TEXT.slice(s.start, s.end)).toBe(p.quotes[i]));
   });
+  it("knows that nobody writes a photo: “content aap likh dena” is the text only", () => {
+    const r = review("Website chahiye. Content aap likh dena", null);
+    expect(find(r, "content").map((p) => [p.label, p.title])).toEqual([["confirmed", "Page text"], ["missing", "Images"]]);
+  });
   it("gets its questions in Hinglish, because the client writes that way", () => {
     expect(review(TEXT, null).questions.find((q) => q.field === "deadline")!.text).toMatch(/kis date tak live honi chahiye\?$/);
     expect(review("We need a website", null).questions[0].text).toMatch(/^Which pages/);

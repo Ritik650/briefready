@@ -18,7 +18,7 @@ const answer = (d: Draft, by: Partial<Record<Field, string>>) => askedIn(d).map(
 
 describe("matching answers with questions", () => {
   const asked = ["Which pages?", "On which date must the site be live?", "Who gives the final yes?"];
-  const parts = (reply: string) => splitAnswers(reply, asked).map((x) => [x.n, reply.slice(x.at.start, x.at.end)]);
+  const parts = (reply: string) => splitAnswers(reply, asked).map((x) => [x.n, reply.slice(x.at.start, x.at.end)] as [number, string]);
   it.each<[string, string, [number, string][]]>([
     ["numbers", "1. Home and Menu\n2. 10 Feb\n3. me", [[0, "Home and Menu"], [1, "10 Feb"], [2, "me"]]],
     ["numbers on one line", "1) Home and Menu 2) 10 Feb 3) me", [[0, "Home and Menu"], [1, "10 Feb"], [2, "me"]]],
@@ -41,10 +41,19 @@ describe("a reply updates the brief", () => {
     expect(next.changes.every((c) => c.kind === "settled")).toBe(true);
     for (const f of ["pages", "deadline", "done"] as const) expect(next.asks.some((a) => a.field === f)).toBe(false);
   });
+  it("the proof from our plan: one reply settles all five bakery questions and changes nothing else", () => {
+    const d = draft(BAKERY), next = applyReply(d, "1. 15 February 2027\n2. She will write it too\n3. Me\n4. When they collect the cakes\n5. Pink and gold, like our shop sign", null);
+    expect(next.changes.map((c) => `${c.kind} ${c.title}: ${c.now}`)).toEqual(["settled Deadline: 15 February 2027", "settled Page text: She will write it too", "settled Finish line: Me", "settled Payment: When they collect the cakes", "settled Look and feel: Pink and gold, like our shop sign"]);
+    const before = d.review.points.filter((p) => p.label === "confirmed"), after = next.review.points.map((p) => p.id);
+    for (const p of before) expect(after).toContain(p.id);
+    expect(next.review.points.filter((p) => p.label === "confirmed")).toHaveLength(before.length + 5);
+  });
   it("every word it shows stands in the reply, at that place", () => {
     const next = applyReply(draft(BAKERY), "Live by 5 March 2027. My sister writes the text too. Make it 6 pages.", suggest(["deadline", "by 5 March 2027"], ["budget", "budget is 50,000"], ["pages", "6 pages"]));
     for (const p of next.review.points) p.spans.forEach((s, i) => expect(next.text.slice(s.start, s.end)).toBe(p.quotes[i]));
     expect(JSON.stringify(next.review.points)).not.toContain("50,000");
+    expect(next.review.rejected.map((x) => x.quote)).toEqual(["budget is 50,000"]);
+    expect(next.review.suggested).toBe(3);
   });
   it("the newest words win, and the old ones stay in sight", () => {
     const next = applyReply(draft(BAKERY), "Please make it 6 pages, add an FAQ page. And add a login for staff.", null);
@@ -52,6 +61,9 @@ describe("a reply updates the brief", () => {
     expect(next.changes.find((c) => c.now.includes("login"))).toMatchObject({ kind: "changed", was: "We don't need a login" });
     expect(next.review.points.some((p) => p.excluded && /login/.test(p.quotes.join()))).toBe(false);
     expect(moves(next)).toEqual(["changed Pages", "new Pages", "changed Payments and logins"]);
+    const names = applyReply(draft("Website for my shop. Pages: Home, Shop and Contact"), "Add an Offers page also", null);
+    expect(moves(names)).toEqual(["new Pages"]);
+    expect(moves(applyReply(draft("Website for my shop. Pages: Home, Shop and Contact"), "Pages: Home, Products, Gallery and Contact", null))).toEqual(["changed Pages"]);
   });
   it("“later” and “no” settle a doubt without adding work", () => {
     const d = draft(BAKERY);
@@ -73,6 +85,32 @@ describe("a reply updates the brief", () => {
     const d = draft(ONE_LINE), n = askedIn(d).findIndex((a) => a.field === "pages") + 1, next = applyReply(d, `${n}. 10 Feb 2027`, null);
     expect(points(next, "pages")).toEqual([]);
     expect(said(next, "deadline")).toEqual(["10 Feb 2027"]);
+  });
+  it("a wrong number is no trouble: each answer goes to the question it fits", () => {
+    const d = draft(ONE_LINE); // asks for the date, the pages, what people can do, the text and photos, and the final yes
+    const next = applyReply(d, "1. Home, Menu and Contact\n2. 10 March 2027\n3. my sister will send both\n4. they can book a table\n5. me", null);
+    expect(said(next, "pages")).toEqual(["Home, Menu and Contact"]);
+    expect(said(next, "deadline")).toEqual(["10 March 2027"]);
+    expect(said(next, "done")).toEqual(["me"]);
+    expect(said(next, "content").join()).toContain("my sister will send both");
+    expect(next.review.points.some((p) => p.label === "unclear" && p.asked)).toBe(false);
+  });
+  it("lines without numbers, in another order: only what clearly fits is settled", () => {
+    const d = draft(COACHING), next = applyReply(d, "1 Feb is right\nOnly website now, app next year\nlayout and colours\nyou write the text\nme and my partner", null);
+    expect(points(next, "deadline")[0]).toMatchObject({ quotes: ["1 Feb is right"], was: ["live by 10 February 2027", "live by 1 February"] });
+    expect(said(next, "content").join()).toContain("you write the text");
+    for (const p of next.review.points) if (p.label === "confirmed") expect(p.quotes.join(), p.title).not.toMatch(/layout|partner/);
+  });
+  it("“now, later or not at all” takes an answer in words", () => {
+    const d = draft(COACHING), n = askedIn(d).findIndex((a) => /not at all/.test(a.text)) + 1;
+    expect(applyReply(d, `${n}. app next year`, null).review.points.find((p) => p.title === "Not now")?.quotes).toEqual(["maybe an app later", "app next year"]);
+    const off = applyReply(d, `${n}. blue and white colours`, null);
+    expect(off.review.points.find((p) => /app later/.test(p.quotes.join()))?.label).toBe("unclear");
+    expect(said(off, "look").join()).toContain("blue and white colours");
+  });
+  it("an answer it cannot judge is shown with its question, not thrown away", () => {
+    const d = draft(ONE_LINE), next = applyReply(d, answer(d, { done: "Ramesh" }), null);
+    expect(points(next, "done", "unclear")[0]).toMatchObject({ quotes: ["Ramesh"], asked: expect.stringContaining("final yes") });
   });
   it("one answer can say two things, and the “no” in it belongs to the second", () => {
     const d = draft(ONE_LINE), next = applyReply(d, answer(d, { pages: "Home, Menu and Contact. No login please" }), null);

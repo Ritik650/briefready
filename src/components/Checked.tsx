@@ -7,18 +7,21 @@ import { Icon, type Mark } from "./ui";
 
 /** Everything the AI suggested and what the quote check did with it, open to anyone who wants to look. */
 export function Checked({ review: r, words }: { review: Review; words: string }) {
-  const n = r.rejected.length;
+  // In a chat, words that you wrote count once the client says yes to them.
+  const agreed = (quote: string) => r.points.some((p) => p.agreed && p.label === "confirmed" && p.quotes.some((q) => q.includes(quote) || quote.includes(q)));
+  const refused = r.rejected.filter((x) => !agreed(x.quote)), n = refused.length;
   return (
     <details className="mt-3">
       <summary className="cursor-pointer font-semibold text-ink">{r.engine === "ai" ? "How the AI was checked" : "Try to fool the check"}</summary>
       {r.engine === "ai" && (
         <>
           <p className="mt-1">
-            Gemini suggested {r.suggested} {r.suggested === 1 ? "point" : "points"}. Our code compared each one with the message, moved {r.downgraded} to Unclear and refused {n === 0 ? "none" : n}.
+            Gemini suggested {r.suggested} {r.suggested === 1 ? "point" : "points"}. Our code compared each one with the message
+            {n || r.downgraded ? `, moved ${r.downgraded || "none"} to Unclear and refused ${n || "none"}.` : ", and all of them hold."}
           </p>
           <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pr-2" tabIndex={0} aria-label="What Gemini suggested">
             {(r.raw ?? []).map((x, i) => {
-              const no = r.rejected.find((y) => y.field === x.field && y.quote === x.quote);
+              const no = refused.find((y) => y.field === x.field && y.quote === x.quote), yours = !no && r.rejected.some((y) => y.quote === x.quote);
               const near = r.points.filter((p) => p.quotes.some((q) => q.includes(x.quote) || x.quote.includes(q)));
               const p = near.find((y) => y.field === x.field) ?? near[0];
               const mark = no ? "missing" : p?.label === "confirmed" ? "confirmed" : "unclear";
@@ -27,7 +30,7 @@ export function Checked({ review: r, words }: { review: Review; words: string })
                   <Icon mark={mark} />
                   <span>
                     <span className="sr-only">{no ? "Refused" : p?.excluded ? "Not needed" : mark}: </span>
-                    {titleOf(x.field, r.kind)} <span className="font-serif">“{x.quote}”</span>{no ? `: ${no.why.toLowerCase()}` : p?.excluded ? ": the client said no to this" : ""}
+                    {titleOf(x.field, r.kind)} <span className="font-serif">“{x.quote}”</span>{no ? `: ${no.why.toLowerCase()}` : yours ? ": you wrote this, and the client said yes" : p?.excluded ? ": the client said no to this" : ""}
                   </span>
                 </li>
               );
