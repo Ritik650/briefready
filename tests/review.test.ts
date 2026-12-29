@@ -111,6 +111,10 @@ describe("with the AI", () => {
     expect(label("first-time mothers").label).toBe("confirmed");
     expect(label("our target audience").why).toBe("Does not say who they are");
   });
+  it("sees the clash between two dates when the AI adds the year from the other line", () => {
+    const r = review(COACHING, ai(["deadline", "live by 10 February 2027", "10 February 2027"], ["deadline", "live by 1 February", "1 February 2027"]));
+    expect(find(r, "deadline").map((p) => p.why)).toEqual(["Two different answers in the message", "Two different answers in the message"]);
+  });
   it("keeps a “maybe” that the AI left out", () => {
     const r = review(COACHING, ai(["functions", "see the timetable"], ["payments", "pay fees online"]));
     expect(quotes(r, "functions", "unclear")).toContain("maybe an app later");
