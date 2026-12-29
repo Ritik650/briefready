@@ -76,7 +76,7 @@ export function comparisons(text: string, within: Span = { start: 0, end: text.l
 }
 
 /** Plain keyword rules. They read less well than the AI, but they never fail and never invent. */
-export function propose(text: string): Proposal[] {
+export function propose(text: string, known?: Kind): Proposal[] {
   const out: Proposal[] = [];
   const all = clauses(text);
   const count: Partial<Record<Field, number>> = {};
@@ -91,7 +91,7 @@ export function propose(text: string): Proposal[] {
     for (const m of slice(text, s).matchAll(g(re))) fn({ start: s.start + m.index, end: s.start + m.index + m[0].length }, m);
   };
 
-  const project = findProject(text), kind = project?.kind ?? guessKind(text);
+  const found = findProject(text), project = known && found ? { ...found, kind: known } : found, kind = known ?? project?.kind ?? guessKind(text);
   if (project) add("project", project.at);
 
   // Pages: a named list first, then a count, then vague amounts.
@@ -115,6 +115,11 @@ export function propose(text: string): Proposal[] {
       }
       i = j + 1;
     }
+  }
+  // "Home, Collection, About and Contact": a line that is only a list. Two known names vouch for the others.
+  if (project?.kind !== "other") for (const x of sentences(text)) {
+    const c = tidy(text, x), said = slice(text, c), parts = said.replace(/\s+(?:only|pages?|needed)$/i, "").split(/\s*,\s*(?:and\s+)?|\s+(?:and|&)\s+/i).filter(Boolean);
+    if (parts.length > 2 && parts.every((p) => words(p) <= 3) && [...said.matchAll(NAME)].length > 1 && /\b(?:home|about|contact)\b/i.test(said)) pageSpans.unshift(c);
   }
   // "4 pages: Home, Classes, Fees and Contact": after a colon the names can be anything.
   for (const c of all) for (const m of slice(text, c).matchAll(new RegExp(`(?:\\b${NUM}[\\s-]*(?:\\w+\\s){0,2}?)?\\bpages?\\s*[:(–-]\\s*([^:()]+)`, "gi"))) {
@@ -167,12 +172,13 @@ export function propose(text: string): Proposal[] {
       each(LOOK, c, (m) => { if (!SUPPLY.test(said) || /logo|brand|colou?r|figma|wireframe/i.test(slice(text, m))) add("look", near(text, c, m, 10)); });
       each(HOSTING, c, (m) => add("hosting", near(text, c, m, 10)));
       each(AFTERCARE, c, (m) => add("aftercare", near(text, c, m, 10)));
-      each(AUDIENCE, c, (m) => add("audience", { start: m.start, end: Math.min(c.end, near(text, { start: m.start, end: c.end }, m, 10).end) }));
+      // "A login for staff" says who logs in, not who the site is for.
+      each(AUDIENCE, c, (m) => /\b(?:log ?ins?|accounts?|panel|dashboard|area|section|access|discounts?)\s+(?:only\s+)?$/i.test(text.slice(c.start, m.start)) || add("audience", { start: m.start, end: Math.min(c.end, near(text, { start: m.start, end: c.end }, m, 10).end) }));
     }
     comparisons(text, c).forEach((m) => add(project?.kind === "app" ? "functions" : "look", m));
 
     // "No blog", "we don't need a login": a clear refusal settles something too.
-    if (REFUSE.test(said.replace(NOT_A_NO, "")) && !HAVE_NOT.test(said) && words(said) <= 14 && !/\b(?:agenc(?:y|ies)|spam|beginners?|time ?wasters?|copy[- ]paste|proposals?|bids?|upfront|experience|ai[- ]generated)\b/i.test(said) && !DATE.test(said)) {
+    if (REFUSE.test(said.replace(NOT_A_NO, "")) && !HAVE_NOT.test(said) && words(said) <= 14 && /[\p{L}\p{M}]{3,}/u.test(said.replace(/\b(?:no|not|needed|wanted|need|want|don'?t|do|thanks?|thank you|please|sir|now|for|it|that|this)\b/gi, "")) && !/\b(?:agenc(?:y|ies)|spam|beginners?|time ?wasters?|copy[- ]paste|proposals?|bids?|upfront|experience|ai[- ]generated)\b/i.test(said) && !DATE.test(said)) {
       // "You will not be required to travel" is about the freelancer.
       if (!/^\W*(?:but )?(?:you|the (?:developer|designer|freelancer))\b/i.test(said)) add("functions", c);
       continue;

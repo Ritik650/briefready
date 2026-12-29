@@ -4,6 +4,7 @@ import { COMPARE, HURRY, NUM, numbersIn, QUALITY, VAGUE } from "./words";
 const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 const DAY = "(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?";
 const rx = (s: string) => new RegExp(s, "i");
+const COLOURS = "red|blue|green|black|white|gold|golden|silver|pink|purple|yellow|orange|teal|navy|maroon|beige|cream|brown|grey|gray|pastel|earthy|neutral|dark|light";
 const RANGE = `${NUM}\\s*(?:-|–|to|or)\\s*${NUM}`;
 
 export const DATE = rx(`\\b(?:\\d{1,2}\\s*(?:-|–|to)\\s*)?\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTH}|may)\\b(?:,?\\s*\\d{4})?|\\b(?:${MONTH}|may)\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?:,?\\s*\\d{4})?|\\b\\d{1,4}[/.-]\\d{1,2}[/.-]\\d{2,4}\\b|\\b(?:mid|early|late|end of|start of|beginning of|first week of|last week of)[- ](?:${MONTH}|may)\\b|\\b(?:by|before|in|till|until)\\s+${MONTH}\\b|\\b(?:by|before|on)\\s+(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th)\\b`);
@@ -28,12 +29,12 @@ export const DELIVER = rx(`\\b${NUM}\\s+(?:\\w+\\s){0,2}?(?:posts?|articles?|vid
 export const MONEY = /(?:₹|\brs\.?|\binr|\$|\busd|€|\beur|£|\bgbp|\baed)\s?\d[\d,.]*\s?(?:k|lakhs?|lacs?|thousand|crores?|m)?\b|\b\d[\d,.]*\s?(?:k|lakhs?|lacs?|thousand|crores?|rs\.?|rupees|inr|usd|dollars|euros?|pounds|bucks)\b/i;
 export const PAY = /\b(?:pay(?:ments?|ing|s)?|checkout|razorpay|stripe|paypal|upi|paytm|phonepe|gpay|google pay|cash on delivery|cod|(?:credit|debit) cards?|net ?banking|usdt|crypto)\b/i;
 /** "Need payment" says that people pay, but not how. */
-const PAY_HOW = /\b(?:online|on the (?:site|website|app)|gateway|checkout|razorpay|stripe|paypal|upi|paytm|phonepe|gpay|google pay|cash|cod|cards?|net ?banking|usdt|crypto|bank transfer|emi|wallets?|on delivery|at (?:the )?(?:shop|store|pick ?up)|in advance)\b/i;
-export const LOGIN = /\b(?:log[- ]?ins?|logging in|sign(?:ing)?[- ]?(?:up|in)s?(?! forms?)|(?:user|member|student|online|event|customer|guest|patient) registrations?|registration (?:form|page)s?|(?:can|to|must|should|could) register|(?:user|customer|member|student|client) accounts?|accounts? for|members? (?:area|only|login|section)|membership|passwords?|user profiles?)\b/i;
+const PAY_HOW = /\b(?:online|on the (?:site|website|app)|gateway|checkout|razorpay|stripe|paypal|upi|paytm|phonepe|gpay|google pay|cash|cod|cards?|net ?banking|usdt|crypto|bank transfer|emi|wallets?|on delivery|(?:at|in) (?:the |our |my )?(?:shop|store|pick ?up|counter|reception|desk|clinic|hospital|restaurant|cafe|salon|studio|gym|hotel|hostel|property|venue|office|school|cent(?:re|er)|hall|location|door|table)|in (?:advance|person|cash))\b/i;
+export const LOGIN = /\b(?:log[- ]?ins?|logging in|sign(?:ing)?[- ]?(?:up|in)s?(?! forms?)|(?:user|member|student|online|event|customer|guest|patient) registrations?|registration (?:form|page)s?|(?:can|to|must|should|could) register|(?:user|customer|member|student|client) accounts?|accounts? for|members? (?:area|only|login|section)|membership|passwords?|otps?|user profiles?)\b/i;
 export const SELLS = /\b(?:order(?:s|ing)?|sell(?:s|ing)?|online (?:store|shop)|e-?commerce|buy(?:ing)?|purchas\w+|cart|checkout|donat\w+|tickets?|shopify|woocommerce|subscriptions?|book(?:ing)?s?)\b/i;
 
 const STUFF = "(?:content|copy|text|words|descriptions?|articles?|images?|photos?|pictures?|pics|graphics|videos?|clips?|footage|material|assets|visuals?|details|information|narration|everything|files)";
-export const SUPPLY = new RegExp(`\\b(?:i|we|you|they|he|she|client|designer|developer|writer|photographer|freelancer|my \\w+|our \\w+)(?:'ll|’ll| will| can| need to| needs to| must| should| shall| would| are going to| am going to| is going to| already)?\\s+(?:also\\s+|then\\s+|be\\s+)?(?:provid|suppl|send|giv|shar|writ|creat|prepar|draft|tak|shoot|sourc|handl)(?:e|es|ing|y|ies|ed|ten|s)?\\b[^.!?\\n]{0,45}?\\b${STUFF}\\b|\\b(?:content|copy|text|images?|photos?|pictures|videos?|material|assets|everything)\\b[^.!?\\n]{0,30}\\b(?:(?:will be |is |are |to be )?(?:provided|supplied|sent|shared|given|ready|final(?:i[sz]ed)?|attached|enclosed|completed|written|available|done))\\b|\\b(?:design|copy|content|visuals?|text|images?|photos?)\\b(?:[,\\s]+(?:and|\\w+)){0,4}\\s+(?:is|are|has been|have been|will be)\\s+(?:\\w+\\s+)?(?:completed?|ready|done|finali[sz]ed|provided|given|supplied)\\b|\\b(?:given|provided with|receive|package of|based on) (?:\\w+\\s+){0,5}?(?:copy|content|images?|photos?|assets|text)\\b|\\b(?:have|got|already have|has)\\b[^.!?\\n]{0,30}\\b(?:content|copy|text|images?|photos?|pictures|videos?|clips?|footage|branding|material|assets)\\b|\\b(?:stock|placeholder|dummy|existing|current|ai[- ]generated|sample)\\s+(?:\\w+\\s)?(?:content|copy|text|images?|photos?|pictures|videos?)\\b|\\b(?:content|copy|text|images?|photos?|pictures|pics|videos?|material|details|logo)\\s+(?:of (?:\\w+\\s+){1,3})?(?:i|we)(?:'ll|’ll| will| can| shall)\\s+(?:give|send|share|provide|supply|write|take)\\b|\\blorem ipsum\\b`, "i");
+export const SUPPLY = new RegExp(`\\b(?:i|we|you|they|he|she|client|designer|developer|writer|photographer|freelancer|my \\w+|our \\w+)(?:'ll|’ll| will| can| need to| needs to| must| should| shall| would| are going to| am going to| is going to| already)?\\s+(?:also\\s+|then\\s+|be\\s+)?(?:provid|suppl|send|giv|shar|writ|creat|prepar|draft|tak|shoot|sourc|handl)(?:e|es|ing|y|ies|ed|ten|s)?\\b[^.!?\\n]{0,45}?\\b${STUFF}\\b|\\b(?:content|copy|text|images?|photos?|pictures|videos?|material|assets|everything)\\b[^.!?\\n]{0,30}\\b(?:(?:will be |is |are |to be )?(?:provided|supplied|sent|shared|given|ready|final(?:i[sz]ed)?|attached|enclosed|completed|written|available|done))\\b|\\b(?:design|copy|content|visuals?|text|images?|photos?)\\b(?:[,\\s]+(?:and|\\w+)){0,4}\\s+(?:is|are|has been|have been|will be)\\s+(?:\\w+\\s+)?(?:completed?|ready|done|finali[sz]ed|provided|given|supplied)\\b|\\b(?:given|provided with|receive|package of|based on) (?:\\w+\\s+){0,5}?(?:copy|content|images?|photos?|assets|text)\\b|\\b(?:have|got|already have|has)\\b(?! to\\b)[^.!?\\n]{0,30}\\b(?:content|copy|text|images?|photos?|pictures|videos?|clips?|footage|branding|material|assets)\\b|\\b(?:stock|placeholder|dummy|existing|current|ai[- ]generated|sample)\\s+(?:\\w+\\s)?(?:content|copy|text|images?|photos?|pictures|videos?)\\b|\\b(?:content|copy|text|images?|photos?|pictures|pics|videos?|material|details|logo)\\s+(?:of (?:\\w+\\s+){1,3})?(?:also\\s+|too\\s+)?(?:(?:i|we|you|(?:my|our) \\w+)(?:'ll|’ll| will| can| shall)\\s+(?:give|send|share|provide|supply|write|take)|(?:i|we) (?:already )?have)\\b|\\blorem ipsum\\b`, "i");
 /** Once a phrase is known to be about text or images, these also say where it comes from. */
 const SUPPLIER = /\b(?:we|i)(?: already)?(?: have|['’]ve)(?: got| already)?\b(?! (?:to|no|not|never|been)\b)|\b(?:from|on|by) (?:your|my|our) (?:side|end)\b|\b(?:need|want|arrange|provide) (?:a |an )?(?:copywriter|content writer|writer|photographer)\b|\b(?:copywriter|content writer|photographer) (?:is )?(?:needed|required)\b/i;
 export const TEXT_PART = /\b(?:content|copy|text|words|descriptions?|write[- ]?ups?|articles?|copywriting|material|details|narration|everything|information)\b/i;
@@ -50,12 +51,23 @@ const PEOPLE = /\b(?:kids|children|men|women|ladies|boys|girls|teens?|adults|cou
 const ANYONE = /\b(?:our|my|the|your|their|new|more|potential|target(?:ed|ing|s)?|existing|all|for|to|of|and|attract\w*|engag\w*|reach\w*|audience|market|customers?|users?|visitors?|clients?|members?|people|public|everyone|guests?|buyers?)\b/gi;
 export const HOSTING = /\b(?:domains?(?: name)?|hosting|hosted|godaddy|hostinger|bluehost|namecheap|siteground|cpanel|server)\b/i;
 export const AFTERCARE = /\b(?:maintenance|maintain(?:ed|ing)?|(?:ongoing|monthly|after[- ]sales?|post[- ]launch|technical) (?:support|updates?|changes)|support (?:after|for)|after (?:launch|delivery|it (?:is|goes) live|going live)|train(?:ing)? (?:us|me|on|for|our)|training|(?:teach|show|help) (?:me|us) (?:\w+ ){0,4}?how\b|amc|warranty|update (?:it|the site|the website|content|pages?) (?:our|my)sel(?:f|ves)|updates? (?:every|each|monthly|weekly))\b/i;
-export const LOOK = /\b(?:(?:have|has|use|using|our|my|existing|current|attached|provide|send|share) (?:\w+ ){0,3}?logos?|logos? (?:is |are |and \w+ (?:is |are )?)?(?:ready|attached|done|provided|finali[sz]ed|available)|logo colou?rs?|brand(?:ing)? (?:book|guidelines?|colou?rs?|kit|identity|elements?|style|manual)|colou?rs? (?:of|from) (?:our|my|the) \w+|colou?rs? (?:are|is|should be|:|like|scheme (?:is|of))\s+\w+|(?:red|blue|green|black|white|gold|golden|pink|purple|yellow|orange|teal|navy|beige|pastel|dark|light|earthy|neutral)(?: and \w+)? (?:theme|colou?rs?|background|palette|tones?|mode)|figma(?: (?:design|file|link|mock-?up)s?)?|(?:mock-?ups?|wireframes?|designs?) (?:is |are |will be |have been )?(?:ready|attached|done|provided|finali[sz]ed|supplied)|(?:have|provide|supply|send|share|follow|use) (?:\w+ ){0,3}(?:mock-?ups?|wireframes?|designs?|theme|template)|dark mode|style guide|same (?:colou?rs?|branding|theme|logo))\b|#[0-9a-f]{6}\b/i;
+export const LOOK = /\b(?:(?:have|has|use|using|our|my|existing|current|attached|provide|send|share) (?:\w+ ){0,3}?logos?|logos? (?:is |are |and \w+ (?:is |are )?)?(?:ready|attached|done|provided|finali[sz]ed|available)|logo colou?rs?|brand(?:ing)? (?:book|guidelines?|colou?rs?|kit|identity|elements?|style|manual)|colou?rs? (?:of|from) (?:our|my|the) \w+|colou?rs? (?:are|is|should be|:|like|scheme (?:is|of))\s+\w+|colou?rs? (?:only |theme )?(?:red|blue|green|black|white|gold|golden|silver|pink|purple|yellow|orange|teal|navy|maroon|beige|cream|brown|grey|gray|pastel|earthy|neutral|dark|light)\b|(?:red|blue|green|black|white|gold|golden|pink|purple|yellow|orange|teal|navy|beige|pastel|dark|light|earthy|neutral)(?: and \w+)? (?:theme|colou?rs?|background|palette|tones?|mode)|figma(?: (?:design|file|link|mock-?up)s?)?|(?:mock-?ups?|wireframes?|designs?) (?:is |are |will be |have been )?(?:ready|attached|done|provided|finali[sz]ed|supplied)|(?:have|provide|supply|send|share|follow|use) (?:\w+ ){0,3}(?:mock-?ups?|wireframes?|designs?|theme|template)|dark mode|style guide|(?:large|big|bigger) (?:text|fonts?|letters)|(?:fonts?|letters|text)(?: size)?(?: should be| must be| is)? (?:large|big|bigger)|same (?:colou?rs?|branding|theme|logo))\b|#[0-9a-f]{6}\b/i;
+
+/** Rough English from the phrase book has another word order: "photos I will send", "colour light green and white". */
+const HINDI_OK: Partial<Record<Field, RegExp>> = {
+  content: /\bI (?:will (?:send|write)|have)\b|\b(?:will (?:send|write|arrange|stay)|already have|is ready|you will use)\b|^\W*(?:[\p{L}\p{M}]+ ){0,2}(?:photos?|images?|pictures?|videos?|text|content|menu|list|data)(?: [\p{L}\p{M}]+)? is\W*$/iu,
+  look: new RegExp(`\\bcolou?rs?\\b.*\\b(?:${COLOURS})\\b|\\b(?:${COLOURS})\\b.*\\bcolou?rs?\\b|\\blogo\\b.*\\b(?:is ready|already have|I (?:have|will send))\\b`, "i"),
+  payments: /\bpay\b.*\b(?:on|at)\b|\b(?:registration|donation)\b|\bonline\b.*\bpay\b|\bpay\b.*\bonline\b|\bat the counter\b/i,
+  budget: /\d+\s*(?:thousand|k|lakh|rupees|hundred)\b/i,
+  aftercare: /\bmaintenance\b/i,
+};
+/** "Opening 12 January ko hai", "shadi 9 Feb ki hai": the word before the date is an event, so it is not the deadline. */
+export const HINDI_EVENT = /\b(?:wedding|marriage|birthday|anniversary|opening|event|exams?|function|festival|Diwali|Holi|Eid)\b(?: \w+)?\W*$/i;
 
 /** "Theme is retro" settles something. "Theme is modern" does not. */
 const THEME = /\b(?:theme|style|vibe|mood|palette)\b\s*(?:is|are|should be|will be|must be|:|-)?\s*\w{3,}/i;
 
-const GENERIC = /\b(?:the|a|an|and|or|of|for|to|in|on|with|that|this|it|is|are|be|we|i|you|my|our|your|me|us|need|needs|want|wants|would|should|must|can|will|could|have|has|having|like|some|all|any|good|great|nice|new|proper|full|fully|complete|working|functional|functionalit(?:y|ies)|features?|functions?|options?|things?|stuff|necessary|required|relevant|various|different|other|important|add(?:ing)?|extra|additional|integrat(?:e|ing|ion)|implement(?:ing)?|plug-?ins?|website|web|site|sites|page|pages|apps?|application|store|design(?:ed|er|ing)?|develop(?:ed|er|ment|ing)?|build|built|building|create|creating|make|making|help|someone|looking|please|project|work|job|expert|experience[d]?|skilled?)\b/gi;
+const GENERIC = /\b(?:the|a|an|and|or|of|for|to|in|on|with|that|this|it|is|are|be|we|i|you|my|our|your|me|us|need|needs|want|wants|would|should|must|can|will|could|have|has|having|like|some|all|any|good|great|nice|new|proper|full|fully|complete|working|functional|functionalit(?:y|ies)|features?|functions?|options?|things?|stuff|necessary|required|relevant|various|different|other|important|add(?:ing)?|extra|additional|integrat(?:e|ing|ion)|implement(?:ing)?|plug-?ins?|website|web|site|sites|page|pages|apps?|application|store|design(?:ed|er|ing)?|develop(?:ed|er|ment|ing)?|build|built|building|create|creating|make|making|help|someone|looking|please|project|work|job|expert|experience[d]?|skilled?|needed|only|also|such|now|very|do|what)\b/gi;
 
 /** What the client hopes for, or work for the builder. Neither says what people can do on the site. */
 const AIM = /^\W*(?:(?:to|and|help(?:s|ing)? (?:us )?(?:to )?)\s*)?(?:attract|engag|convert|driv|boost|increas|captivat|grow|generat\w+ (?:\w+ ){0,2}(?:leads|sales|traffic|interest)|ensur|configur|install|customi[sz](?:e|ing)\b|optimi[sz](?:e|ing)\b|finali[sz]|improv|enhanc|conduct|test(?:ing)?\b|troubleshoot|debug|custom cod(?:e|ing)|(?:effectively )?(?:showcas|promot)\w* (?:our|my|the)\b|provid\w* (?:\w+ )?information about (?:our|my|the)\b|adding (?:custom |new )(?:functionality|features|sections)|(?:build|creat|design|develop)\w* (?:the|a|our|my) (?:\w+ )?(?:web ?site|site|store|page)\b)/i;
@@ -67,7 +79,7 @@ export const AN_AIM = "Says the aim or the work, not what the site must do";
 function namesSomething(said: string): boolean {
   let rest = said.replace(GENERIC, " ");
   for (const v of VAGUE) rest = rest.replace(new RegExp(v.test.source, "gi"), " ");
-  return /[a-z]{3,}/i.test(rest);
+  return /[\p{L}\p{M}]{3,}/u.test(rest);
 }
 
 /** "Load fast" or "be secure" is a promise to test at the end, not something people do on the site. */
@@ -79,16 +91,29 @@ export const onlyQuality = (said: string) => QUALITY.test(said) && !/[a-z]{3,}/i
  */
 export function pageNames(said: string): string[] {
   const list = said
+    .replace(/^[\s\S]*?(?:\bpages?|पेज|पन्ने)(?: [\p{L}\p{M}]+){0,3}\s*[:–-]\s*/iu, "").replace(/\s*[,;—–-]?\s*(?:\b(?:bas|sirf|chahiye|needed|only)\b|बस|सिर्फ|चाहिए|यही)[\s\S]*$/iu, "")
     .replace(/^[\s\S]*?\bpages?\b\s*(?:[:\-–(]|like|such as|including|includes?|are|will be|would be|namely)\s*/i, "")
     .replace(/\([^)]*\)/g, "").replace(/terms (?:and|&) conditions/i, "Terms");
   const known = [...list.matchAll(new RegExp(`(?<![\\w-])(?:${PAGE_NAMES})(?![\\w-])`, "gi"))].map((m) => m[0].trim());
-  const parts = list.split(/\s*(?:[,;\n•/+&]|\band\b)\s*/i).map((p) => p.replace(/^(?:the|an?|\d+[.)])\s+|[\s.):]+$/gi, "")).filter(Boolean);
+  const parts = list.split(/\s*(?:[,;\n•/+&]|\b(?:and|aur)\b|(?<=\s)और(?=\s))\s*/i).map((p) => p.replace(/^(?:the|an?|\d+[.)])\s+|[\s.):]+$/gi, "")).filter(Boolean);
   const isList = parts.length > 1 && parts.every((p) => p.split(/\s+/).length <= 4) && (known.length > 0 || list !== said);
   return isList ? parts : known;
 }
 
+/** After "make it 6 pages": the names from before and the new ones, when together they make exactly that many. */
+export function keptPages(pages: { quotes: string[]; was?: string[] }[]): string[] {
+  const unique = (x: string[]) => [...new Map(x.map((n) => [n.toLowerCase().replace(/\s+pages?$/, ""), n])).values()];
+  const old = pages.flatMap((p) => p.was ?? []).flatMap(pageNames), all = unique([...old, ...pages.flatMap((p) => p.quotes.flatMap(pageNames))]);
+  const count = pages.flatMap((p) => p.quotes).map((q) => Number(numbersIn(q.match(PAGE_COUNT)?.[0] ?? "")[0])).filter((n) => n > 1).at(-1);
+  return old.length && count === all.length ? all : [];
+}
+
+/** "20k or 30k", "10 Feb or 15 Feb". */
+const EITHER = /\d[^.!?\n]{0,14}\bor\b[^.!?\n]{0,14}\d/i;
 /** Null when the phrase settles the decision. Otherwise a short reason why it does not. */
-export function gapIn(field: Field, said: string, kind: Kind = "site"): string | null {
+export function gapIn(field: Field, said: string, kind: Kind = "site", hindi = false): string | null {
+  if (hindi && field === "content" && /\bwho\b/i.test(said)) return "Does not say who supplies it";
+  if (hindi && HINDI_OK[field]?.test(said)) return null;
   const vague = VAGUE.find((v) => v.test.test(said))?.why;
   switch (field) {
     case "project": return null;
@@ -115,6 +140,7 @@ export function gapIn(field: Field, said: string, kind: Kind = "site"): string |
     }
     case "content": return SUPPLY.test(said) || SUPPLIER.test(said) ? null : "Does not say who supplies it";
     case "deadline":
+      if (EITHER.test(said) && (said.match(new RegExp(DATE.source, "gi")) ?? []).length > 1) return "Two dates, so please check which one";
       if (DATE.test(said)) return null;
       if (DURATION.test(said)) return rx(RANGE).test(said) || /\b(?:few|couple)\b/i.test(said) ? "A range, not a date" : null;
       if (RELATIVE.test(said)) return "Depends on the day it was sent";
@@ -132,12 +158,13 @@ export function gapIn(field: Field, said: string, kind: Kind = "site"): string |
       return AUDIENCE.test(said) || PEOPLE.test(said) ? null : "Does not say who will use it";
     case "platform": {
       if (ANY_PLATFORM.test(said)) return null;
+      if (hindi && PLATFORM.test(said) && /\bon is\b|\bexisting\b|\bis now\b/i.test(said)) return "Says what is there now, not what to use";
       if (/\b(?:current(?:ly)?|existing|old|right now|at the moment|from)\b/i.test(said) && !/\bto\b/i.test(said) && PLATFORM.test(said)) return "Says what is there now, not what to use";
       const all = said.match(new RegExp(PLATFORM.source, "gi")) ?? [];
       if (new Set(all.map((x) => x.toLowerCase())).size > 1 && /\bor\b|\/|\beither\b/i.test(said)) return "More than one option named";
       return all.length ? null : "Does not name a platform";
     }
-    case "budget": return MONEY.test(said) || (/budget/i.test(said) && /\d{3,}/.test(said)) ? null : "No figure given";
+    case "budget": return EITHER.test(said) && numbersIn(said).length > 1 ? "Two figures, so please check which one" : MONEY.test(said) || (/budget/i.test(said) && /\d{3,}/.test(said)) ? null : "No figure given";
     case "hosting": return HOSTING.test(said) ? null : "Does not mention a domain or hosting";
     case "aftercare": return AFTERCARE.test(said) ? null : "Does not say what happens after launch";
   }

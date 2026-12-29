@@ -1,4 +1,6 @@
+import { type Gloss, gloss, plain } from "./hindi";
 import type { Span } from "./types";
+import { HEDGE, languageOf } from "./words";
 
 const SAME: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "\u00a0": " " };
 
@@ -77,7 +79,7 @@ export function tidy(text: string, s: Span): Span {
   return { start, end: Math.max(start, end) };
 }
 
-const ENDS = /[.!?]+(?=\s|$)|(?<=[a-z)])[.!?](?=[A-Z][a-z])|\n+|;|(?<=[a-z0-9.)])[-–•]\s+(?=[A-Z0-9])|(?<=[a-z0-9).])\.?[-•*]\s*(?=[A-Z][a-z]+ [a-z])|(?<!\b(?:duration|budget|deadline|timeline|time|pages|price|cost|platform|delivery|colou?rs?))\s[-–—•*]\s|(?:^|\s)\d{1,2}[.)]\s(?=\D)/g;
+const ENDS = /[.!?]+(?=\s|$)|[।॥]+|(?<=[a-z)])[.!?](?=[A-Z][a-z])|\n+|;|(?<=[a-z0-9.)])[-–•]\s+(?=[A-Z0-9])|(?<=[a-z0-9).])\.?[-•*]\s*(?=[A-Z][a-z]+ [a-z])|(?<!\b(?:duration|budget|deadline|timeline|time|pages|price|cost|platform|delivery|colou?rs?))\s[-–—•*]\s|(?:^|\s)\d{1,2}[.)]\s(?=\D)/g;
 const SUBJECT = "we|i|i'm|i'll|we'll|we're|you|you'll|it|it's|they|he|she|there|my|our|customers?|users?|visitors?|clients?|people|need|want|must|should|please|pls|maybe|perhaps|ideally|preferably|budget|deadline|no|also";
 const BREAKS = new RegExp(
   [
@@ -105,9 +107,67 @@ function split(text: string, pattern: RegExp, from = 0, to = text.length): Span[
   return out.filter((s) => slice(text, s).trim());
 }
 
+// In Hindi the verb closes a thought. So a new one starts after "chahiye" or "hai", and after most commas.
+const VERB = "(?:chahi?ye?|chaiy?e|chahie|chiye|hai+n?|h|denge|dung[ai]|karenge|kareg[ai]|lenge|lung[ai]|hog[ai]|honge|sake|saken|sakein|dikhe|dena|चाहिए|चाहिये|है|हैं|देंगे|दूंगा|दूंगी|करेंगे|होगा|होगी|सकें|सके|देना)";
+const GOES_ON = "(?:nahi+n?|nahee|nhi+n?|mat|chahi?ye?|chaiy?e|chiye|padeg[ai]|parega|hota|hog[ai]|नहीं|मत|चाहिए|पड़ेगा|to|toh|kya|na|ki|ya|kyunki|abhi|hamare|humare|mere|mujhe|hame|hume|bas|sirf|jisme|jisse|jis|jo|jahan|yaar|bhai|sir|ji|bhi|hi|hai+n?|h|तो|क्या|कि|या|अभी|हमारे|मेरे|मुझे|बस|जिसमें|जिससे|जो|भी|ही|है|हैं)(?![\\p{L}\\p{M}])";
+/** "Tracking chahiye drivers ki": a few words that hang behind the verb still belong to it. */
+const HANGS_ON = "(?:[\\p{L}\\p{M}]+ ){0,3}(?:ka|ki|ke|ko|me|mein|se|pe|par|का|की|के|को|में|से|पर)\\s*(?:$|[.,;!?।\\n])";
+/** "Website chahiye 5 page ki": the size hangs behind the verb, and the next thought starts after it. */
+const SIZE = "(?:\\d+|ek|do|teen|char|chaar|paa?nch)(?:\\s*(?:-|se|to)\\s*\\d+)?\\s+pages?\\s+(?:ki|ka|ke|wali|wala)";
+const HINDI_BREAKS = new RegExp(
+  [
+    `(?<=\\s${VERB}\\s+${SIZE})\\s+`,
+    // "5 pages login nahi chahiye": the size is one thought and the "no" is the next one.
+    `(?<=\\b\\d{1,2}\\s+pages?)\\s+(?=[\\p{L}\\p{M}]+\\s+(?:nahi+n?|nhi+n?|mat|नहीं|मत)(?![\\p{L}\\p{M}]))`,
+    "\\s*,\\s+",
+    "\\s+(?:lekin|magar|kintu|but|kyunki|kyuki|kyonki|isliye|isiliye|लेकिन|मगर|क्योंकि|इसलिए)\\s+",
+    `(?<=\\s${VERB})\\s+(?:par|pr|aur|and|पर|और)\\s+`,
+    `(?<=\\s${VERB})\\s+(?![^\\p{L}\\p{N}]|${GOES_ON}|${HANGS_ON}|${SIZE})`,
+    "\\s+(?:aur|and|और)\\s+(?=(?:main|mai|hum|aap|customers?|log|koi|agar|मैं|हम|आप|ग्राहक|लोग)(?![\\p{L}\\p{M}]))",
+  ].join("|"), "giu",
+);
+const read = (s: string, message = ""): Gloss => (languageOf(s, message) === "hi" ? gloss(s) : plain(s));
+/** "…, maybe later" and "…, shayad baad me" say nothing alone. They belong to the thought before them. */
+const DOUBT_ONLY = /\b(?:maybe|perhaps|later|on|not|decided|sure|possible|if|possibly|nice|would|be|optional|you|decide|or|now|only|it|is|we|i|will|see|some|also|must|needed|make|first|next|year|month|week|time|for|the|a|in|to|and|do|that)\b/gi;
+function onlyDoubt(s: string, message: string): boolean {
+  const { out } = read(s, message);
+  return HEDGE.test(out) && !/[\p{L}\p{M}]{3,}|\d/u.test(out.replace(DOUBT_ONLY, " "));
+}
+
 export const sentences = (text: string) => split(text, ENDS);
 /** Clauses are the reach of a "not" or a "maybe": long enough to cover a list, short enough to stop at the next thought. */
-export const clauses = (text: string) => sentences(text).flatMap((s) => split(text, BREAKS, s.start, s.end));
+export const clauses = (text: string) => sentences(text).flatMap((s) =>
+  split(text, languageOf(slice(text, s), text) === "hi" ? HINDI_BREAKS : BREAKS, s.start, s.end).reduce<Span[]>((done, c) => {
+    if (done.length && onlyDoubt(slice(text, c), text)) done[done.length - 1] = { ...done[done.length - 1], end: c.end };
+    else done.push(c);
+    return done;
+  }, []));
+
+/** The message as the English rules can read it: Hindi clauses in rough English, the rest untouched. Positions map both ways. */
+export function view(text: string, all = clauses(text)): Gloss {
+  if (languageOf(text) === "en") return plain(text);
+  const parts: { at: number; x: number; end: number; y: number; g: Gloss }[] = [];
+  let out = "", at = 0;
+  const put = (end: number, g: Gloss) => { if (end > at) { parts.push({ at, x: out.length, end, y: out.length + g.out.length, g }); out += g.out; at = end; } };
+  const glossed = all.map((c) => read(slice(text, c), text));
+  const SAYS = /\b(?:needed|not|will|is|must|have|don't|can|make)\b/i;
+  // Between two thoughts the English rules need a full stop, or they would mix them. A list of names keeps its commas.
+  const gap = (from: number, to: number, i: number): Gloss => {
+    const own = text.slice(from, to), two = i > 0 && i < all.length && (SAYS.test(glossed[i - 1].out) || SAYS.test(glossed[i].out));
+    const say = two && !/[.!?;:\n।॥]/.test(own) ? "; " : own.replace(/[।॥]/g, ".");
+    return say === own ? plain(own) : { out: say, to: (_, end) => (end ? say.length : 0), back: () => ({ start: 0, end: own.length }) };
+  };
+  all.forEach((c, i) => { put(c.start, gap(at, c.start, i)); put(c.end, glossed[i]); });
+  put(text.length, gap(at, text.length, all.length));
+  return {
+    out,
+    to: (pos, end) => { const p = parts.find((q) => (end ? pos > q.at && pos <= q.end : pos >= q.at && pos < q.end)); return p ? p.x + p.g.to(pos - p.at, end) : end || pos ? out.length : 0; },
+    back: (start, end) => {
+      const hit = parts.filter((q) => q.x < end && q.y > start), a = hit[0], b = hit.at(-1);
+      return a && b ? { start: a.at + a.g.back(Math.max(0, start - a.x), Math.min(a.y, end) - a.x).start, end: b.at + b.g.back(Math.max(0, start - b.x), Math.min(b.y, end) - b.x).end } : { start: 0, end: 0 };
+    },
+  };
+}
 
 /** The full clause or clauses that a span sits in. */
 export function clauseOf(text: string, s: Span, all = clauses(text)): Span {
