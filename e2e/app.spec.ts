@@ -78,6 +78,25 @@ test("the server is gone and the review still works", async ({ page }) => {
   await expect(page.getByText("Two different answers in the message").first()).toBeVisible();
 });
 
+test("a dead connection costs two seconds, not twenty", async ({ page }) => {
+  await page.goto("/");
+  let calls = 0;
+  // The first ping and the first message never get an answer. Later ones do.
+  await page.route("**/api/**", (r) => (++calls <= 2 ? undefined : r.continue()));
+  await page.getByRole("button", { name: "Bakery website" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tab", { name: "Review" })).toBeVisible({ timeout: 4000 });
+  await expect(page.getByText("The server did not answer")).toBeHidden();
+});
+
+test("no network at all: the browser reads the message itself", async ({ page }) => {
+  await page.goto("/");
+  await page.route("**/api/**", () => undefined);
+  await page.getByRole("button", { name: "Bakery website" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The server did not answer")).toBeVisible({ timeout: 10_000 });
+});
+
 test("works with the keyboard alone and fits the screen", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Client’s message").focus();
