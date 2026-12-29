@@ -21,7 +21,8 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 | `src/lib/review.ts` | Joins AI and rules, finds clashes and gaps |
 | `src/lib/rules.ts` | The keyword reader |
 | `src/lib/decisions.ts` | The 12 decisions, and when a phrase settles one |
-| `src/lib/words.ts` | Vague words, doubt, refusals |
+| `src/lib/vague.ts` | Finds words that settle nothing: "modern", "fast", "ASAP" |
+| `src/lib/words.ts` | The word lists: vague words, doubt, refusals |
 | `src/lib/text.ts` | Finding quotes, clauses, hiding contacts |
 | `src/lib/questions.ts` | Question templates and their order |
 | `src/lib/brief.ts` | Brief, checklist, edit rule, copied text |
@@ -37,6 +38,8 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 
 **"Not" and "maybe" are read from the clause, not the quote.** AI quotes are often too short: "a blog" from "Maybe a blog later". The check reads up to seven words back and three forward, inside the same clause, and widens the quote when it finds one.
 
+**What we cannot read, we do not confirm.** The first live test showed "login nahi chahiye" (no login wanted) as Confirmed, because the "not" check knows English only. Now any phrase with Hindi or other non-English words is Unclear, with a note to check it.
+
 **Questions are templates.** They are predictable, quick, and cannot contain a guess. The price is less variety.
 
 **Rules and AI together.** Rules alone miss indirect wording. AI alone skips things and sometimes breaks. Together, a gap has to get past both.
@@ -48,9 +51,11 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 | What happens | What the user sees |
 |---|---|
 | No key, wrong key, quota used up | Keyword rules, with a notice |
-| Gemini is slow (14 seconds), down, or answers in the wrong shape | One or two more tries inside the same time limit, then keyword rules with a notice and "Try the AI again" |
+| Gemini has not answered after 2.5 seconds | A second request starts, and the first good answer wins |
+| Gemini takes over 14 seconds, is down, or answers in the wrong shape three times | Keyword rules with a notice, and "Try the AI again" |
 | Our server does not answer | The same rules run in the browser, with a notice |
-| More than 30 AI reviews in 10 minutes from one visitor | Keyword rules, with a notice |
+| The connection went idle while the person was typing | The page wakes the server as they type, so the review does not wait for a dead connection |
+| More than 60 AI reviews in 10 minutes from one visitor | Keyword rules, with a notice |
 | Text over 8,000 characters | How many characters to trim |
 | The message gives orders to the AI | It is read as ordinary text. Even if the AI obeys, the check still needs the client's words |
 | The browser cannot save | A warning to copy the brief before closing |
@@ -61,6 +66,7 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 - The page says where the text goes before it is sent.
 - Phone numbers and emails are masked before the AI call. Names and addresses are not.
 - Messages are not stored or logged. Only the reason for an AI failure is logged.
+- Each answer carries a `server-timing` header with the AI's time and number of tries, so slow reviews can be traced without seeing the text.
 - The key stays on the server and travels in a header, not in the address.
 - On Gemini's free tier, Google may use the text to improve its products. The page says so, unless `GEMINI_PAID=true` is set for a paid key.
 
