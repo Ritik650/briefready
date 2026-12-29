@@ -1,0 +1,96 @@
+import type { Span } from "./types";
+
+const SAME: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "\u00a0": " " };
+
+/** Lower-case, straighten quotes and collapse spaces, but remember where each character came from. */
+export function normalise(text: string) {
+  let out = "";
+  const map: number[] = [];
+  let at = 0;
+  for (const ch of text) {
+    const c = (SAME[ch] ?? ch).toLowerCase();
+    if (/\s/.test(c)) {
+      if (out && !out.endsWith(" ")) { out += " "; map.push(at); }
+    } else for (let i = 0; i < c.length; i++) { out += c[i]; map.push(at + Math.min(i, ch.length - 1)); } // an emoji is two units long
+    at += ch.length;
+  }
+  return { out, map };
+}
+
+/** Is this position in the middle of a word? Text copied from a page can lose its line breaks ("SmallDuration: 1 month"), so a new capital counts as a new word. */
+const inside = (text: string, at: number) => /[a-z0-9]/i.test(text[at - 1] ?? " ") && /[a-z0-9]/i.test(text[at] ?? " ") && !/[a-z0-9][A-Z]/.test(text.slice(at - 1, at + 1));
+
+/** Find a quote word for word (ignoring case and spacing). Returns its place in the original text. */
+export function locate(quote: string, text: string): Span | null {
+  const t = normalise(text);
+  const q = normalise(quote).out.replace(/^[\s"'.,;:!?*-]+|[\s"'.,;:*-]+$/g, "");
+  if (!q) return null;
+  for (let i = t.out.indexOf(q); i >= 0; i = t.out.indexOf(q, i + 1)) {
+    const start = t.map[i], end = t.map[i + q.length - 1] + 1;
+    // Do not accept a match that starts or ends inside a longer word.
+    if (inside(text, start) || inside(text, end)) continue;
+    return { start, end };
+  }
+  return null;
+}
+
+export const slice = (text: string, s: Span) => text.slice(s.start, s.end);
+export const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end;
+
+/** Trim spaces, joining words and stray punctuation from both ends of a span. */
+export function tidy(text: string, s: Span): Span {
+  let { start, end } = s;
+  const lead = /^(?:[\s,;:.!?*"'“”‘’()\-–—•]+|(?:and|also|but|so|plus|then|please|pls|kindly|including|includes?)\s+)/i;
+  const tail = /(?:[\s,;:.!?*"'“”‘’(\-–—•]+|\s(?:and|or|with|but|so|also|plus|the|a|an))$/i;
+  for (let m; (m = text.slice(start, end).match(lead)); ) start += m[0].length;
+  for (let m; (m = text.slice(start, end).match(tail)); ) end -= m[0].length;
+  return { start, end: Math.max(start, end) };
+}
+
+const ENDS = /[.!?]+(?=\s|$)|(?<=[a-z)])[.!?](?=[A-Z][a-z])|\n+|;|(?<=[a-z0-9.)])[-–•]\s+(?=[A-Z0-9])|(?<=[a-z0-9).])\.?[-•*]\s*(?=[A-Z][a-z]+ [a-z])|(?<!\b(?:duration|budget|deadline|timeline|time|pages|price|cost|platform|delivery|colou?rs?))\s[-–—•*]\s|(?:^|\s)\d{1,2}[.)]\s(?=\D)/g;
+const SUBJECT = "we|i|i'm|i'll|we'll|we're|you|you'll|it|it's|they|he|she|there|my|our|customers?|users?|visitors?|clients?|people|need|want|must|should|please|pls|maybe|perhaps|ideally|preferably|budget|deadline|no|also";
+const BREAKS = new RegExp(
+  [
+    `,\\s+(?=(?:and |but |so |then |also |plus )?(?:${SUBJECT})\\b)`,
+    `\\s(?:but|however|although|though|whereas|because)\\s`,
+    `\\sand\\s+(?=(?:we|i|you|it|they|there|please|my|our|customers?|users?|visitors?|no|maybe)\\b)`,
+    `\\s+(?=(?:also (?:need|want|we|i|please|add|it)|no|pls|please|budget|deadline|need it|need this|want it)\\b)`,
+    // "no login maybe a blog" is two thoughts, but in "iOS maybe later" the doubt belongs to what comes before it.
+    `\\s+(?=(?:maybe|perhaps)\\b(?!\\s*(?:(?:later|not|someday|next \\w+|in (?:the )?future)\\s*)?(?:[.,;!?)\\n]|$)))`,
+    `(?<!\\b(?:it|this|need|needed|want|done|ready|live|is)\\b)\\s+(?=asap\\b)`,
+    // Chat messages often have no full stops: "...blog later need asap".
+    `(?<!\\b(?:i|we|you|they|it|he|she|who|that|also|will|would|really|just|only|not|no|don't|dont|may|might|people|users|customers|clients|and|to|urgently|badly|still|now|the)\\b)\\s+(?=need\\b)`,
+  ].join("|"), "gi",
+);
+
+function split(text: string, pattern: RegExp, from = 0, to = text.length): Span[] {
+  const out: Span[] = [];
+  let start = from;
+  for (const m of text.slice(from, to).matchAll(pattern)) {
+    const at = from + m.index;
+    if (at > start) out.push({ start, end: at });
+    start = at + m[0].length;
+  }
+  if (start < to) out.push({ start, end: to });
+  return out.filter((s) => slice(text, s).trim());
+}
+
+export const sentences = (text: string) => split(text, ENDS);
+/** Clauses are the reach of a "not" or a "maybe": long enough to cover a list, short enough to stop at the next thought. */
+export const clauses = (text: string) => sentences(text).flatMap((s) => split(text, BREAKS, s.start, s.end));
+
+/** The full clause or clauses that a span sits in. */
+export function clauseOf(text: string, s: Span, all = clauses(text)): Span {
+  const hit = all.filter((c) => overlaps(c, s));
+  return hit.length ? { start: Math.min(s.start, hit[0].start), end: Math.max(s.end, hit[hit.length - 1].end) } : s;
+}
+
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const PHONE = /(?<![\d.,])(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}|[6-9]\d{4}[\s-]?\d{5})(?![\d,])/g;
+
+/** Hide contact details before text leaves for the AI. Same length, so every position still lines up. */
+export function hideContacts(text: string): string {
+  return text
+    .replace(EMAIL, (m) => m.replace(/[^@.]/g, "x"))
+    .replace(PHONE, (m) => m.replace(/\d/g, "0"));
+}

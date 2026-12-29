@@ -1,0 +1,57 @@
+import { gapIn, titleOf } from "./decisions";
+import { clauseOf, clauses, locate, slice, tidy } from "./text";
+import type { Kind, Point, Proposal, Rejected, Span } from "./types";
+import { HAVE_NOT, HEDGE, NEGATE, NOT_A_NO, numbersIn, REFUSE } from "./words";
+
+const AFTER_ONLY = /^(?:not (?:\w+ )?(?:need|want|requir|necess|import|includ)|isn'?t|is not|aren'?t|are not)/i;
+const APPROX = /^(?:around|about|roughly|approx\w*|or so)$/i;
+
+/** Does a "not" or "maybe" in the clause reach the quote? Before it: yes. After it: only "X is not needed". */
+function reach(re: RegExp, clause: string, from: number, to: number, after: RegExp | "any"): string | null {
+  for (const m of clause.matchAll(new RegExp(re.source, "gi"))) {
+    const a = m.index, b = a + m[0].length;
+    const gap = (x: number, y: number) => clause.slice(x, y).split(/\s+/).filter(Boolean).length;
+    if (a < to && (b > from || gap(b, from) <= 7)) return m[0];
+    if (a >= to && gap(to, a) <= 3 && !/[,;:]/.test(clause.slice(to, a)) && (after === "any" || after.test(m[0]))) return m[0];
+  }
+  return null;
+}
+
+/**
+ * The quote check. The AI (or a keyword rule) proposes; this code decides the label.
+ * No quote, no claim: nothing is Confirmed unless the client's exact words support it.
+ */
+export function check(p: Proposal, text: string, kind: Kind = "site", readable = text, all = clauses(text)): Point | Rejected {
+  // 1. The words must be in the message.
+  const found: Span[] = p.at ? [p.at] : p.quote.split(/\s*(?:\.\.\.|…)\s*/).filter(Boolean).map((q) => locate(q, readable)).filter((s) => s !== null);
+  const spans = found.map((s) => tidy(text, s)).filter((s) => s.end > s.start);
+  if (!spans.length) return { field: p.field, quote: p.quote, why: "These words are not in the message" };
+
+  const said = spans.map((s) => slice(text, s)).join(" ");
+  const point = (label: Point["label"], why: string, over: Partial<Point> = {}): Point => {
+    const at = over.spans ?? spans;
+    return { id: `${p.field}-${at[0].start}`, field: p.field, title: titleOf(p.field, kind), label, spans: at, quotes: at.map((s) => slice(text, s)), why, by: p.by, ...over };
+  };
+
+  // 2 and 3. Read the whole clause around the quote for a hidden "maybe" or a lost "not".
+  const whole = clauseOf(text, spans[0], all);
+  const clause = slice(text, whole).replace(NOT_A_NO, (m) => "_".repeat(m.length));
+  const from = spans[0].start - whole.start, to = spans[0].end - whole.start;
+  const hedge = reach(HEDGE, clause, from, to, "any");
+  if (hedge && !(p.field === "budget" && APPROX.test(hedge)) && p.field !== "project")
+    return point("unclear", `The client is not sure (“${hedge.toLowerCase()}”)`, { spans: [tidy(text, { start: Math.min(spans[0].start, whole.start + clause.toLowerCase().indexOf(hedge.toLowerCase())), end: Math.max(spans[0].end, whole.start + clause.toLowerCase().indexOf(hedge.toLowerCase()) + hedge.length) })] });
+  if (reach(HAVE_NOT, clause, from, to, /^$/) && !/\bneed|\bwant/i.test(clause)) return point("unclear", "The client does not have this yet", { spans: [tidy(text, whole)] });
+  if (reach(REFUSE, clause, from, to, AFTER_ONLY) && p.field !== "project")
+    return point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: [tidy(text, whole)] });
+  if (p.field !== "project" && reach(NEGATE, clause, from, to, /^$/)) return point("unclear", "The sentence around it says “not”", { spans: [tidy(text, whole)] });
+
+  // 4. The words must answer the decision they are filed under, and not only with a vague word.
+  const gap = gapIn(p.field, said, kind);
+  if (gap) return point("unclear", gap);
+
+  // 5. No number may be added. The AI's own wording is never shown, but a wrong number means it misread the phrase.
+  const added = numbersIn(p.value ?? "").find((n) => !numbersIn(said).includes(n));
+  return added ? point("unclear", `The AI read “${added}” here, but the client did not write it`) : point("confirmed", "The client’s exact words");
+}
+
+export const isPoint = (x: Point | Rejected): x is Point => "label" in x;
