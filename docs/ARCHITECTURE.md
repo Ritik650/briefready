@@ -55,10 +55,10 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 |---|---|
 | No key or a wrong key | Keyword rules, with a notice |
 | The quota of one Gemini model is used up | The other model reads the message. If both are used up, keyword rules with a notice |
-| Gemini has not answered after 2.5 seconds | The other model starts too, and the first good answer wins |
+| Gemini has not answered after 1.8 seconds | The other model starts too, and the first good answer wins |
 | Gemini takes over 14 seconds, is down, or answers in the wrong shape three times | Keyword rules with a notice, and "Try the AI again" |
-| Our server does not answer | The same rules run in the browser, with a notice |
-| The connection went idle while the person was typing | The page wakes the server as they type, so the review does not wait for a dead connection |
+| The connection died without the browser knowing, as on weak mobile networks | The page sends a ping along with the message. No ping back in 1.5 seconds, and it asks again over a new connection |
+| Our server does not answer in 8 seconds | The same rules run in the browser, with a notice |
 | More than 60 AI reviews in 10 minutes from one visitor | Keyword rules, with a notice |
 | Text over 8,000 characters | How many characters to trim |
 | The message gives orders to the AI | It is read as ordinary text. Even if the AI obeys, the check still needs the client's words |
