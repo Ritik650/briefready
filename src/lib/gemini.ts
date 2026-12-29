@@ -86,7 +86,7 @@ async function call(name: string, message: string, signal: AbortSignal, newer: b
 type Answered = { kind: Kind; proposals: Proposal[] };
 /** A wrong key fails everywhere. A used-up quota or an unknown name rules out one model only. */
 const WRONG_KEY = /^http 40[13]$/, NOT_THIS_MODEL = /^http (?:404|429)$/;
-const MAX_TRIES = 3, SECOND_RUNNER_MS = 2500;
+const MAX_TRIES = 3, SECOND_RUNNER_MS = 1800;
 
 /** One request. Throws AiError with a short reason. */
 async function once(name: string, message: string, signal: AbortSignal, newer: boolean): Promise<Answered> {

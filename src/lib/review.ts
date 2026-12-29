@@ -61,12 +61,15 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
     return p;
   };
   ai?.proposals.map(refile).flatMap(halves).forEach((p) => take(p));
-  const seen = new Set(points.map((p) => p.field)), dates = points.filter((p) => p.field === "deadline").flatMap((p) => p.spans);
+  const seen = new Set(points.map((p) => p.field)), read = points.filter((p) => p.field !== "project").flatMap((p) => p.spans);
   for (const p of propose(text)) {
     if (!ai) take(p);
     else if (!seen.has(p.field)) take(p, true);
     // The AI gave one date and the message has another one: a clash that nobody should miss.
-    else if (p.field === "deadline" && DATE.test(p.quote) && !dates.some((s) => overlaps(s, p.at!))) take(p, "Another date in the message");
+    else if (read.some((s) => overlaps(s, p.at!))) continue;
+    else if (p.field === "deadline" && DATE.test(p.quote)) take(p, "Another date in the message");
+    // "Maybe an app later" must not vanish because the AI did not list it.
+    else if (/\b(?:maybe|perhaps|might)\b/i.test(p.quote)) take(p);
   }
 
   // Vague words and a site to copy are found by code every time, whoever read the message.
