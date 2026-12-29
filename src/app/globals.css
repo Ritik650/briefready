@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/* Our words are set in Schibsted Grotesk. The client's words are always set in Source Serif. */
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+  --color-ink: #1c2333;
+  --color-soft: #556075;
+  --color-line: #d5dbe8;
+  --color-panel: #f3f5fb;
+  --color-blue: #2743c4;
+  --color-tint: #e4e9fb;
+  --color-yes: #c8eed5;
+  --color-yes-ink: #0f5d36;
+  --color-yes-line: #3f9a68;
+  --color-ask: #ffe294;
+  --color-ask-ink: #744900;
+  --color-ask-line: #a86b00;
+  --color-gap: #7d879d;
+}
+
+@layer base {
+  html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+  body { font-family: var(--font-sans); color: var(--color-ink); background: #fff; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-blue); outline-offset: 2px; border-radius: 3px; }
+}
+
+@layer components {
+  /* Highlighter marks. Colour is never the only sign: Confirmed is underlined, Unclear is dotted. */
+  .hl { color: inherit; padding-block: 0.12em; box-decoration-break: clone; -webkit-box-decoration-break: clone; text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 0.26em; text-decoration-skip-ink: none; }
+  .hl-confirmed { background: var(--color-yes); text-decoration-color: var(--color-yes-line); }
+  .hl-unclear { background: var(--color-ask); text-decoration-color: var(--color-ask-line); text-decoration-style: dotted; }
+  .hl-on { background: var(--color-ink); color: #fff; }
+
+  .gap-tag { border: 1.5px dashed var(--color-gap); border-radius: 4px; padding: 0.2rem 0.6rem; }
+
+  .btn { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.5rem 1.1rem; border-radius: 6px; font-weight: 600; border: 1px solid transparent; }
+  .btn-main { background: var(--color-blue); color: #fff; }
+  .btn-main:hover { background: #1f36a3; }
+  .btn-main:disabled { background: #8492d8; cursor: progress; }
+  .btn-side { background: #fff; border-color: #b9c2d6; color: var(--color-ink); }
+  .btn-side:hover { border-color: var(--color-ink); }
+  .link { color: var(--color-blue); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+  .link:hover { text-decoration-thickness: 2px; }
+
+  .field { display: block; width: 100%; resize: none; border: 1px solid var(--color-line); border-radius: 4px; background: #fff; padding: 0.45rem 0.65rem; line-height: 1.5; overflow: hidden; field-sizing: content; }
+  .field:hover { border-color: #aab4ca; }
+  .field:focus { outline: 2px solid var(--color-blue); outline-offset: -1px; }
+  .field::placeholder { color: #69748c; font-family: var(--font-sans); }
+}
+
+/* Small phones: two buttons and four tabs must fit side by side. */
+@media (max-width: 26rem) { .btn { padding-inline: 0.75rem; font-size: 0.95rem; } [role="tab"] { font-size: 0.95rem; } }
+@media (prefers-reduced-motion: no-preference) { .btn, .field { transition: background-color 0.12s, border-color 0.12s; } }
+@media (forced-colors: active) { .hl { outline: 1px solid; } .hl-on { outline-width: 3px; } }
