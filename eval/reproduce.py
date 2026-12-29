@@ -59,5 +59,8 @@ for c, p in CUES.items():
 
 spans = {}
 for r in csv.DictReader(open('phrase_positions.csv')): spans.setdefault(int(r['no']), {})[r['decision']] = [int(r['start']), int(r['end'])]
-json.dump([{'no': int(a['no']), 'text': T[int(a['no']) - 1], 'stated': spans.get(int(a['no']), {})} for a in used], open('posts.json', 'w'))
+# The second sample: posts 1001 to 1059 of the same shuffled list, labelled in Round 2 before the app read them.
+for r in csv.DictReader(open('second_positions.csv')): spans.setdefault(int(r['no']), {})[r['decision']] = [int(r['start']), int(r['end'])]
+both = [int(a['no']) for a in used + [a for a in csv.DictReader(open('second_audit.csv')) if a['used'] == 'yes']]
+json.dump([{'no': n, 'text': T[n - 1], 'stated': spans.get(n, {})} for n in both], open('posts.json', 'w'))
 if len(sys.argv) > 2: print('\n' + '\n'.join(pool[int(sys.argv[2]) - 1]))

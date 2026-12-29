@@ -1,9 +1,9 @@
 /**
- * Scores BriefReady on 100 real client requests that were labelled by hand.
+ * Scores BriefReady on real client requests that were labelled before it read them.
  *   python eval/reproduce.py upwork-jobs.csv    (once, inside eval/, writes posts.json)
  *   npm run eval                                 keyword rules only, no key needed
  *   npm run eval -- --ai                         with Gemini, needs GEMINI_API_KEY in .env.local (about 10 minutes on the free tier)
- *   add --limit 10 for a quick try, or -v to see every miss
+ *   add --second for the 50 newer requests, --limit 10 for a quick try, or -v to see every miss
  */
 import fs from "node:fs";
 import { model, readWithGemini } from "../src/lib/gemini";
@@ -26,7 +26,7 @@ async function ask(text: string, tries = 6): Promise<Awaited<ReturnType<typeof r
 }
 
 const args = process.argv, useAi = args.includes("--ai"), limit = args.includes("--limit") ? Number(args[args.indexOf("--limit") + 1]) : Infinity;
-const posts: Post[] = JSON.parse(fs.readFileSync(new URL("./posts.json", import.meta.url), "utf8")).slice(0, limit);
+const posts: Post[] = JSON.parse(fs.readFileSync(new URL("./posts.json", import.meta.url), "utf8")).filter((p: Post) => p.no > 1000 === args.includes("--second")).slice(0, limit);
 const done = new Map<number, Review>();
 for (const { no, text } of posts) {
   const safe = hideContacts(text);
