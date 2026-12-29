@@ -1,21 +1,30 @@
-import { EVENT_DAY, gapIn, titleOf } from "./decisions";
-import { clauseOf, clauses, locate, locateParts, slice, tidy } from "./text";
+import { DATE, EVENT_DAY, gapIn, HINDI_EVENT, titleOf } from "./decisions";
+import { gloss, plain } from "./hindi";
+import { clauseOf, clauses, locate, locateParts, sentences, slice, tidy } from "./text";
 import type { Field, Kind, Point, Proposal, Rejected, Span } from "./types";
-import { HAVE_NOT, HEDGE, NEGATE, NOT_A_NO, notEnglish, numbersIn, REFUSE, VAGUE } from "./words";
+import { HAVE_NOT, HEDGE, languageOf, NEGATE, NOT_A_NO, numberForms, numbersIn, REFUSE, REMOVE, VAGUE } from "./words";
 
-export const NOT_READ = "Not in English, so please check this one yourself";
+export const NOT_READ = "Not in English or Hindi, so please check this one yourself";
 /** Decisions where the sentence around a short quote may hold the answer. */
 const WIDEN = new Set<Field>(["content", "deadline", "done", "payments", "budget", "hosting", "aftercare"]);
 const AFTER_ONLY = /^(?:not (?:\w+ )?(?:need|want|requir|necess|import|includ)|isn'?t|is not|aren'?t|are not)/i;
 const APPROX = /^(?:around|about|roughly|approx\w*|or so)$/i;
+/** "Not now, maybe later": the client has decided about now. */
+const LATER = /^(?:maybe|perhaps|possibly|probably|might|later|eventually|someday|in (?:the )?future|not decided)/i;
+/** Fields where a bare word in a list may still be refused at the end of it: "login, blog kuch nahi chahiye". */
+const REFUSABLE = new Set<Field>(["functions", "payments", "platform", "look", "content", "aftercare", "hosting"]);
 
+/** Words that may stand between a thing and its "nahi": "login ka option bhi abhi nahi chahiye". */
+const LINK = /^(?:of|also|now|some|only|for|to|the|a|it|that|option|system|feature|features?|button|page|section|and|such|very|is|all|sab|dono|both|type|jais[aie]|part|thing|jhanjhat|chakkar|tension|must|be|have|can|do|on|in|with|must)$/i;
+
+interface Hit { word: string; start: number; end: number }
 /** Does a "not" or "maybe" in the clause reach the quote? Before it: yes. After it: only "X is not needed". */
-function reach(re: RegExp, clause: string, from: number, to: number, after: RegExp | "any"): string | null {
+function reach(re: RegExp, clause: string, from: number, to: number, after: RegExp | "any", far = 3): Hit | null {
   for (const m of clause.matchAll(new RegExp(re.source, "gi"))) {
-    const a = m.index, b = a + m[0].length;
+    const a = m.index, b = a + m[0].length, hit = { word: m[0], start: a, end: b };
     const gap = (x: number, y: number) => clause.slice(x, y).split(/\s+/).filter(Boolean).length;
-    if (a < to && (b > from || gap(b, from) <= 7)) return m[0];
-    if (a >= to && gap(to, a) <= 3 && !/[,;:]/.test(clause.slice(to, a)) && (after === "any" || after.test(m[0]))) return m[0];
+    if (a < to && (b > from || gap(b, from) <= 7)) return hit;
+    if (a >= to && gap(to, a) <= far && !/[,;:]/.test(clause.slice(to, a)) && (after === "any" || after.test(m[0]))) return hit;
   }
   return null;
 }
@@ -50,7 +59,6 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   const whole = clauseOf(text, spans[0], all);
   // "link it" means nothing on its own, so show the thought it belongs to.
   if (spans.length === 1 && /^(?:[\w']+ ){0,2}(?:it|this|that|them|these|those)$/i.test(slice(text, spans[0]))) spans[0] = tidy(text, whole);
-  let said = spans.map((s) => slice(text, s)).join(" ");
   const point = (label: Point["label"], why: string, over: Partial<Point> = {}): Point => {
     const at = over.spans ?? spans;
     return { id: `${p.field}-${at[0].start}`, field: p.field, title: titleOf(p.field, kind), label, spans: at, quotes: at.map((s) => slice(text, s)), why, by: p.by, ...over };
@@ -58,36 +66,84 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
 
   if (joined.length) return point("unclear", "Put together from separate lines, so please check");
 
+  // Hindi is read through the phrase book: "login nahi chahiye" is checked as "login not needed".
+  const own = slice(text, whole), language = languageOf(own, text), hindi = language === "hi", book = hindi ? gloss(own) : plain(own);
+  const words = (at: Span[]) => at.map((x) => (x.start < whole.start || x.end > whole.end ? slice(text, x) : book.out.slice(book.to(x.start - whole.start), book.to(x.end - whole.start, true)))).join(" ");
+  const theirs = (h: Hit): Span => { const x = book.back(h.start, h.end); return { start: whole.start + x.start, end: whole.start + x.end }; };
+
   // 2 and 3. Read the whole clause around the quote for a hidden "maybe" or a lost "not".
-  const clause = slice(text, whole).replace(NOT_A_NO, (m) => "_".repeat(m.length));
-  const from = spans[0].start - whole.start, to = spans[0].end - whole.start;
-  const hedge = reach(HEDGE, clause, from, to, "any");
-  if (hedge && !(p.field === "budget" && APPROX.test(hedge)) && p.field !== "project")
-    return point("unclear", `The client is not sure (“${hedge.toLowerCase()}”)`, { spans: [tidy(text, { start: Math.min(spans[0].start, whole.start + clause.toLowerCase().indexOf(hedge.toLowerCase())), end: Math.max(spans[0].end, whole.start + clause.toLowerCase().indexOf(hedge.toLowerCase()) + hedge.length) })] });
-  if (reach(HAVE_NOT, clause, from, to, /^$/) && !/\bneed|\bwant/i.test(clause)) return point("unclear", "The client does not have this yet", { spans: [tidy(text, whole)] });
-  if (reach(REFUSE, clause, from, to, AFTER_ONLY) && p.field !== "project")
-    return point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: [tidy(text, whole)] });
-  if (p.field !== "project" && reach(NEGATE, clause, from, to, /^$/)) return point("unclear", gapIn(p.field, said, kind) ?? "The sentence around it says “not”", { spans: [tidy(text, whole)] });
+  const clause = book.out.replace(NOT_A_NO, (m) => "_".repeat(m.length));
+  const from = book.to(spans[0].start - whole.start), to = book.to(spans[0].end - whole.start, true);
+  // In Hindi the "no" stands at the end: "login aur payment nahi chahiye".
+  const far = hindi ? 6 : 3, hedge = p.field === "project" ? null : reach(HEDGE, clause, from, to, "any", far);
+  const refused = p.field === "project" ? null : reach(REFUSE, clause, from, to, hindi ? "any" : AFTER_ONLY, far);
+  // "5 page ki login nahi chahiye": the "nahi" is about the login, the word right before it. Then the pages are not refused, but not safe either.
+  const near = !hindi || !refused || refused.start < to || clause.slice(to, refused.start).split(/\s+/).every((w, i) => !w || LINK.test(w) || (i < 4 && /^\s*(?:,|and\b|or\b)/i.test(clause.slice(to))));
+  const no = near ? refused : null;
+  if (no && LATER.test(clause.slice(no.end).match(HEDGE)?.[0] ?? "")) return point("confirmed", "Not now, maybe later", { excluded: true, title: "Not now", spans: [tidy(text, whole)] });
+  if (hedge && !(p.field === "budget" && APPROX.test(hedge.word))) {
+    const at = theirs(hedge);
+    return point("unclear", `The client is not sure (“${slice(text, at).toLowerCase()}”)`, { spans: [tidy(text, { start: Math.min(spans[0].start, at.start), end: Math.max(spans[0].end, at.end) })] });
+  }
+  if (p.field !== "platform" && p.field !== "project" && /\byou decide\b/i.test(clause)) return point("unclear", "The client leaves this to you, so agree on it first", { spans: [tidy(text, whole)] });
+  if (reach(HAVE_NOT, clause, from, to, hindi ? "any" : /^$/, far) && !/\bneed|\bwant/i.test(clause)) return point("unclear", "The client does not have this yet", { spans: [tidy(text, whole)] });
+  if (no && hindi && !REFUSABLE.has(p.field) && p.field !== "pages") return point("unclear", gapIn(p.field, words(spans), kind, hindi) ?? "This may be a no, so please check", { spans: [tidy(text, whole)] });
+  if (no) return hindi && p.stance === "wants"
+    ? point("unclear", "This may be a no, so please check", { spans: [tidy(text, whole)] })
+    : point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: [tidy(text, whole)] });
+  const not = p.field === "project" ? null : refused ?? reach(NEGATE, clause, from, to, hindi ? "any" : /^$/, far);
+  if (not) return point("unclear", gapIn(p.field, words(spans), kind, hindi) ?? `The sentence around it says “${hindi ? slice(text, theirs(not)).toLowerCase() : "not"}”`, { spans: [tidy(text, whole)] });
+  // "The blog" from "Remove the blog" would say the opposite, so the whole thought is shown.
+  const gone = p.field === "project" ? null : reach(REMOVE, clause, from, to, hindi ? "any" : /^$/, far);
+  if (gone && hindi && kind !== "other") return point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: [tidy(text, whole)] });
+  if (gone && (gone.end <= from || gone.start >= to)) return check({ ...p, quote: own, at: tidy(text, whole), value: "" }, text, kind, readable, all);
+  if (REFUSABLE.has(p.field) && refusedAfter(text, whole)) return point("unclear", "The “no” after it may mean this too");
 
-  // The checks above read English. In another language a "no" could hide in plain sight.
-  if (p.field !== "project" && notEnglish(clause)) return point("unclear", NOT_READ, slice(text, whole).split(/\s+/).length <= 8 ? { spans: [tidy(text, whole)] } : {});
+  // The checks above read English and Hindi. In another language a "no" could hide in plain sight.
+  if (p.field !== "project" && language === "other") return point("unclear", NOT_READ, own.split(/\s+/).length <= 8 ? { spans: [tidy(text, whole)] } : {});
 
-  if (p.field === "deadline" && EVENT_DAY.test(clause)) return point("unclear", "The day of the event, not the day you need this", { spans: [tidy(text, whole)] });
+  if (p.field === "deadline" && (EVENT_DAY.test(clause) || (hindi && eventDay(clause, from, to)))) return point("unclear", "The day of the event, not the day you need this", { spans: [tidy(text, whole)] });
 
   // 4. The words must answer the decision they are filed under, and not only with a vague word.
-  const gap = gapIn(p.field, said, kind);
+  let said = words(spans);
+  // "WordPress pe hai abhi" is where the site is now.
+  const gap = gapIn(p.field, said, kind, hindi) ?? (hindi && p.field === "platform" && /\bon is\b/i.test(clause) ? "Says what is there now, not what to use" : null);
   if (gap) {
     // The quote may be too short: "product photos" from "I will send product photos". Then show the whole thought.
-    const wider = tidy(text, whole), sentence = slice(text, wider);
-    if (!WIDEN.has(p.field) || sentence.split(/\s+/).length > 20 || gapIn(p.field, sentence, kind)) return point("unclear", gap);
+    const wider = tidy(text, whole), sentence = words([wider]);
+    if (!WIDEN.has(p.field) || sentence.split(/\s+/).length > 20 || gapIn(p.field, sentence, kind, hindi)) return point("unclear", gap);
     spans.splice(0, spans.length, wider);
     said = sentence;
   }
 
   // 5. No number may be added. The AI's own wording is never shown, but a wrong number means it misread the phrase.
   // A year from another line is fine: "1 February" in a message that also says "10 February 2027".
-  const added = numbersIn(p.value ?? "").find((n) => !numbersIn(said).includes(n) && !(/^20\d\d$/.test(n) && numbersIn(text).includes(n)));
-  return added ? point("unclear", `The AI read “${added}” here, but the client did not write it`) : point("confirmed", "The client’s exact words");
+  const known = numberForms(`${said} ; ${spans.map((x) => slice(text, x)).join(" ")}`).flat();
+  const added = numberForms(p.value ?? "").find((forms) => !forms.some((n) => known.includes(n) || (/^20\d\d$/.test(n) && numbersIn(text).includes(n))));
+  if (added) return point("unclear", `The AI read “${added[0]}” here, but the client did not write it`);
+
+  // 6. The AI also says if the client wants this, refuses it or is unsure. When the two readings differ, a person decides.
+  if (p.field !== "project" && p.stance === "refuses") return point("unclear", "This may be a no, so please check");
+  if (p.field !== "project" && p.stance === "unsure") return point("unclear", "The client may not be sure, so please check");
+  return point("confirmed", "The client’s exact words");
+}
+
+/** "Shaadi 20 February ko hai": the date right after an event is the day of the event. */
+function eventDay(clause: string, from: number, to: number): boolean {
+  const date = clause.slice(from, to).match(DATE);
+  if (!date) return false;
+  const at = from + date.index!;
+  return HINDI_EVENT.test(clause.slice(0, at)) && /^\s*(?:to |of |on )?is\b/i.test(clause.slice(at + date[0].length));
+}
+
+/** "Login, blog kuch nahi chahiye": the bare word before the comma may be refused as well. */
+function refusedAfter(text: string, whole: Span): boolean {
+  const own = slice(text, whole), all = sentences(text).find((x) => x.start <= whole.start && x.end >= whole.end);
+  const rest = all ? text.slice(whole.end, all.end) : "";
+  if (!/^\s*,/.test(rest) || own.trim().split(/\s+/).length > 3 || /\d/.test(own) || languageOf(slice(text, all!), text) !== "hi") return false;
+  if (/\b(?:must|have|needed|can|is|make|want|will)\b/i.test(gloss(own).out)) return false; // it has a verb of its own
+  const next = gloss(rest).out;
+  return new RegExp(REFUSE.source, "i").test(next) && next.trim().split(/\s+/).length <= 7;
 }
 
 export const isPoint = (x: Point | Rejected): x is Point => "label" in x;

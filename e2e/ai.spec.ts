@@ -48,3 +48,26 @@ test("a message that gives orders to the AI changes nothing", async ({ page }) =
   await expect(group(page, "Unclear")).toContainText("Does not say when");
   await expect(group(page, "Unclear")).toContainText("Does not say which pages");
 });
+
+test("a reply is checked like the first message, and the AI is told the questions", async ({ page, request }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bakery website" }).click();
+  await page.getByRole("button", { name: "Paste their reply" }).click();
+  await page.getByLabel("Client’s reply").fill("It must be live by 5 March 2027. Please add a login for staff also.");
+  await page.getByRole("button", { name: "Update the brief" }).click();
+  const changes = page.getByRole("region", { name: "What the reply changed" });
+  await expect(changes).toContainText("SettledDeadline: “by 5 March 2027”");
+  await expect(changes).toContainText("Before: “We don't need a login”");
+  await expect(page.getByText("50,000")).toBeHidden();
+  const sent = await (await request.get("http://127.0.0.1:4010/last")).text();
+  expect(sent).toContain("On which date must the site be live?");
+  expect(sent).not.toContain("festival rush starts soon. We"); // the first message is not sent a second time
+});
+
+test("in a chat, the AI cannot pass your words off as the client's", async ({ page }) => {
+  await review(page, "Client: need a website for my gym with a class timetable\nMe: ok, I will make 9 pages\nClient: let me think");
+  await expect(group(page, "Confirmed")).toContainText("“website for my gym”");
+  await expect(group(page, "Missing")).toContainText("Pages");
+  await page.getByText("How the AI was checked").click();
+  await expect(page.getByText("“9 pages”: the client did not write this")).toBeVisible();
+});

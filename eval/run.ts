@@ -17,7 +17,7 @@ const wait = (s: number) => new Promise((ok) => setTimeout(ok, s * 1000));
 let failed = 0;
 /** The free tier allows a few requests a minute, so wait and try again when it says stop. */
 async function ask(text: string, tries = 6): Promise<Awaited<ReturnType<typeof readWithGemini>> | null> {
-  try { await wait(4); return await readWithGemini(text, 40_000); }
+  try { await wait(4); return await readWithGemini(text, {}, 40_000); }
   catch (e) {
     if (tries && /429|503/.test(String(e))) { await wait(20); return ask(text, tries - 1); }
     failed++; console.log(`AI failed: ${e}`);

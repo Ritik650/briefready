@@ -52,9 +52,9 @@ describe("the quote check: the AI proposes, code decides", () => {
     expect(point("look", "modern").label).toBe("unclear");
     expect(point("budget", "ASAP").label).toBe("unclear");
   });
-  it("never confirms what it cannot read: “login nahi chahiye” means no login", () => {
-    const text = "Ek website chahiye, login nahi chahiye. Shayad baad me blog bhi. वेबसाइट में गैलरी चाहिए";
-    for (const quote of ["login nahi chahiye", "blog", "गैलरी चाहिए"]) expect(point("functions", quote, text), quote).toMatchObject({ label: "unclear", why: "Not in English, so please check this one yourself" });
+  it("never confirms what it cannot read: Marathi, Tamil and others", () => {
+    for (const quote of ["मला गॅलरी पाहिजे", "எனக்கு வலைத்தளம் வேண்டும்", "login vendam", "ലോഗിൻ വേണ്ട"])
+      expect(point("functions", quote, `Website. ${quote}. Thanks`), quote).toMatchObject({ label: "unclear", why: "Not in English or Hindi, so please check this one yourself" });
     expect(point("functions", "online booking", "Hai, I need online booking for my hotel").label).toBe("confirmed");
   });
   it("keeps the thing itself in the project line when the word before it is vague", () => {

@@ -13,7 +13,9 @@ export type Kind = "site" | "app" | "other";
 export interface Span { start: number; end: number }
 
 /** Something the AI or the keyword rules think the client said. It has no label yet. */
-export interface Proposal { field: Field; quote: string; value?: string; at?: Span; by: "ai" | "rules" }
+export interface Proposal { field: Field; quote: string; value?: string; at?: Span; by: "ai" | "rules"; stance?: Stance }
+/** The AI's own view of what the client says about a point. Our code has a view too, and Confirmed needs both to agree. */
+export type Stance = "wants" | "refuses" | "unsure";
 
 export interface Point {
   id: string;
@@ -27,7 +29,16 @@ export interface Point {
   /** The client said they do not want this. */
   excluded?: boolean;
   by: "ai" | "rules" | "gap";
+  /** The question these words answer. "Me" says little without it. */
+  asked?: string;
+  /** In a chat: the freelancer wrote the first words and the client said yes to them. */
+  agreed?: boolean;
+  /** What the client said about this before, when a later message settled or changed it. */
+  was?: string[];
 }
+
+/** What a client's reply did to the brief. */
+export interface Change { id: string; kind: "settled" | "changed" | "new" | "dropped" | "reopened"; title: string; now: string; was?: string; asked?: string }
 
 export interface Rejected { field: Field; quote: string; why: string }
 export interface Question { id: string; field: Field; text: string; because?: string }

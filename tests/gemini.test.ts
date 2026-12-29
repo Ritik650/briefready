@@ -60,7 +60,7 @@ it.each([
   ["silence", () => {}, "too slow"],
 ])("gives up cleanly on %s", async (_, act, why) => {
   reply = (_n, res) => act(res);
-  await expect(readWithGemini("We need 5 pages", 400)).rejects.toThrow(why);
+  await expect(readWithGemini("We need 5 pages", {}, 400)).rejects.toThrow(why);
 });
 it("does not call anyone without a key", async () => {
   delete process.env.GEMINI_API_KEY;

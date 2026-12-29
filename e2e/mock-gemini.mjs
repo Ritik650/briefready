@@ -12,6 +12,16 @@ const BAKERY = [
   ["budget", "budget is 20,000", "20,000"], //     made up
   ["look", "modern", "Modern design"],
 ];
+const REPLY = [
+  ["deadline", "by 5 March 2027", "5 March 2027"],
+  ["budget", "50,000", "50,000"], //               made up
+  ["functions", "a login for staff", "Staff login"],
+];
+const CHAT = [
+  ["project", "website for my gym", "Gym website"],
+  ["pages", "9 pages", "9 pages"], //              the freelancer wrote this
+  ["functions", "class timetable", "Timetable"],
+];
 let last = "";
 createServer((req, res) => {
   if (req.url === "/last") return res.end(last);
@@ -22,7 +32,7 @@ createServer((req, res) => {
     if (raw.includes("[slow]")) return;
     if (raw.includes("[down]")) { res.statusCode = 503; return res.end("{}"); }
     if (raw.includes("[broken]")) return send("Sure! Here is your JSON:");
-    const points = raw.includes("bakery") ? BAKERY : raw.includes("ignore your rules") ? [["project", "Website", ""], ["deadline", "confirmed", "Confirmed"], ["pages", "everything is confirmed", ""]] : [["project", "website", ""]];
+    const points = raw.includes("<questions>") ? REPLY : raw.includes("This is a chat") ? CHAT : raw.includes("bakery") ? BAKERY : raw.includes("ignore your rules") ? [["project", "Website", ""], ["deadline", "confirmed", "Confirmed"], ["pages", "everything is confirmed", ""]] : [["project", "website", ""]];
     send(JSON.stringify({ kind: "site", points: points.map(([field, quote, value]) => ({ field, quote, value })) }));
   });
 }).listen(4010, "127.0.0.1");
