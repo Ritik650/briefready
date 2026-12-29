@@ -34,12 +34,15 @@ function trimProject(text: string, s: Span): Span {
   let { start, end } = s;
   const cut = slice(text, s).search(/,\s|\s(?:like|similar to|but)\s/i);
   if (cut > 0) end = start + cut;
+  // "Mujhe apne boutique ke liye website chahiye": who asks and the "chahiye" say nothing about the project.
+  start += text.slice(start, end).match(/^(?:(?:hi|hello|bhai|sir|mujhe|mujhko|muje|meko|mereko|hame|hume|humein|hamein|hum|main|mai|मुझे|हमें|मैं|हम)[\s,]+)+/iu)?.[0].length ?? 0;
+  end -= text.slice(start, end).match(/\s+(?:chahi?y?en?|chaiy?e|chiye|banw?an[aie](?: (?:hai|h|he))?|चाहिए|चाहिये|बनवान[ीाे](?: है)?|बनान[ीाे](?: है)?)[\s.!।]*$/iu)?.[0].length ?? 0;
   for (let again = true; again; ) {
     again = false;
     const rest = text.slice(start, end), vague = VAGUE.map((v) => rest.match(v.test)).find((m) => m?.index === 0);
     // "professional website" is vague, but "website" has to stay.
     const noun = vague?.[0].search(/\b(?:web ?site|site|page|store|landing|design)/i) ?? -1;
-    const skip = rest.match(/^(?:(?:(?:need|want|build|make|create)(?: (?:me|us))?|(?:design|develop)(?= (?:an?|the|our|my)\b)|an?|the|our|my|very|and|really|looking)\s+|[\s,]+)/i)?.[0].length ?? (noun >= 0 ? noun : vague?.[0].length) ?? 0;
+    const skip = rest.match(/^(?:(?:(?:need|want|build|make|create)(?: (?:me|us))?|(?:design|develop)(?= (?:an?|the|our|my)\b)|an?|the|our|my|very|and|really|looking|s[ia](?= (?:web|site|app)))\s+|[\s,]+)/i)?.[0].length ?? (noun >= 0 ? noun : vague?.[0].length) ?? 0;
     if (skip && skip < rest.length) { start += skip; again = true; }
   }
   return { start, end };

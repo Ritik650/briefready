@@ -1,10 +1,10 @@
-import { answerPoint, type Asked, chatAnswers, splitAnswers } from "./answers";
+import { answerPoint, type Asked, chatAnswers, speaksOf, splitAnswers } from "./answers";
 import { type Chat, clientIn, clientOnly, readChat } from "./chat";
-import { IMAGE_PART, TEXT_PART } from "./decisions";
+import { IMAGE_PART, pageNames, TEXT_PART } from "./decisions";
 import { gloss } from "./hindi";
 import { CLASH, complete, review, valueOf } from "./review";
 import { clauseOf, hideContacts, locate, overlaps, slice } from "./text";
-import type { Change, Field, Kind, Point, Proposal, Question, Review } from "./types";
+import type { Change, Field, Kind, Point, Proposal, Question, Rejected, Review, Span } from "./types";
 import { languageOf } from "./words";
 
 /** Decisions with one answer. A newer answer replaces the older one. */
@@ -31,7 +31,9 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
   };
   // Two lines of one reply never replace each other: "make it 6 pages, add an FAQ page".
   const same = points.filter((p) => p.field === n.field && !p.excluded && !fresh.has(p.id)), sure = same.filter((p) => p.label === "confirmed"), open = same.filter((p) => p.label === "unclear");
-  if (about && points.includes(about) && n.label === "confirmed") return drop([about], n.excluded ? "dropped" : "settled");
+  // "1 Feb is right" answers a question about two dates, so both of them are history now.
+  const both = about?.why === CLASH ? points.filter((p) => p.field === about.field && p.why === CLASH) : about ? [about] : [];
+  if (about && points.includes(about) && n.label === "confirmed") return drop(both, n.excluded ? "dropped" : "settled");
 
   if (n.excluded) {
     if (points.some((p) => p.excluded && alike(p, n))) return points;
@@ -47,10 +49,12 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
     const now = valueOf(n.field, n.quotes, text), before = sure.length ? valueOf(n.field, words(sure), text) : "";
     // "Add an FAQ page" comes on top of the pages that are already agreed.
     const agreed = points.filter((p) => p.field === n.field && !p.excluded && p.label === "confirmed");
-    if (n.field === "pages" && !now && valueOf("pages", words(agreed), text) !== "" && /\b(?:add|also|extra|plus|another|more|bhi)\b/i.test(clauseAround(text, n))) return drop([], "new");
+    if (n.field === "pages" && !now && agreed.length && /\b(?:add|also|extra|plus|another|more|bhi)\b/i.test(clauseAround(text, n))) return drop([], "new");
     // "5 pages" and then "Home, Menu, About…" belong together.
-    if (n.field === "pages" && sure.length && (!now || !before || now === before)) return drop(open, "settled");
-    if (sure.length) return now === before ? points : drop([...sure, ...open], "changed");
+    const names = (p: Point[]) => [...new Set(p.flatMap((x) => x.quotes.flatMap(pageNames)).map((x) => x.toLowerCase()))].sort();
+    const lists = n.field === "pages" && names(sure).length > 1 && names([n]).length > 1; // two lists of names
+    if (n.field === "pages" && sure.length && (!now || !before || now === before) && !lists) return drop(open, "settled");
+    if (sure.length) return now === before && (!lists || names(sure).join() === names([n]).join()) ? points : drop([...sure, ...open], "changed");
     return drop(open, "settled");
   }
   const back = points.filter((p) => p.excluded && alike(p, n)); // "no login" and then "add a login for staff"
@@ -67,7 +71,7 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
 }
 
 export interface Talk { text: string; words: string; kind: Kind; points: Point[] }
-export interface Updated { text: string; words: string; points: Point[]; questions: Question[]; changes: Change[]; start: number }
+export interface Updated { text: string; words: string; points: Point[]; questions: Question[]; changes: Change[]; start: number; rejected: Rejected[]; downgraded: number }
 
 /**
  * The client answered. Every answer is checked like the first message: only words from the reply count,
@@ -83,27 +87,38 @@ export function followUp(before: Talk, pasted: string, asked: Asked[], ai: Propo
 
   const fresh = new Set<string>();
   const add = (p: Point, about?: Point) => { points = settle(points, p, all, changes, about, fresh); fresh.add(p.id); };
-  const answers = splitAnswers(reply, asked.map((a) => a.text)).filter(({ n, at }) => {
-    const q = asked[n];
-    if (q.field === "project" && !q.about) return false;
-    const p = answerPoint(q, all, { start: at.start + start, end: at.end + start }, before.kind, reply);
-    if (p) add(p, q.about && points.find((x) => x.id === q.about!.id));
-    return p;
-  });
+  const given = splitAnswers(reply, asked.map((a) => a.text)).filter(({ n }) => asked[n].field !== "project" || asked[n].about);
+  const read = (n: number, at: Span) => answerPoint(asked[n], all, { start: at.start + start, end: at.end + start }, before.kind, reply);
+  // By number first. But people skip a question or lose count, so words that clearly speak of another question go there.
+  const fits = given.flatMap(({ n: own, at, sure }) => asked.flatMap((q, n) => {
+    const p = q.field === "project" && n !== own ? null : read(n, at), clear = !!p && speaksOf(q.field, slice(reply, at), before.kind, reply);
+    if (p?.label !== "confirmed" || (n !== own && (!clear || p.excluded))) return [];
+    return [{ own, n, at, p, score: (clear ? 4 : 2) + (n !== own ? 0 : sure ? 3 : 1) }];
+  })).sort((a, b) => b.score - a.score);
+  const answers: { n: number; at: Span; p: Point }[] = [];
+  for (const f of fits) if (!answers.some((a) => a.n === f.n || a.at === f.at)) answers.push(f);
+  // The whole reply, read the same way as a first message.
+  const { points: seen, rejected, downgraded } = review(reply, ai && { kind: before.kind, proposals: ai }, hideContacts(reply), before.kind);
+  const rest = seen.filter((p) => p.label !== "missing" && p.field !== "project");
+  for (const { n, at, sure } of given) if (!answers.some((a) => a.n === n || a.at === at)) {
+    const p = read(n, at), off = p && /^(?:Does not|Names a site|Not clear if|No figure|Too general)/.test(p.why);
+    // "We'll see" is an answer, only an open one. "Ramesh" is shown for a person to judge. "Blue" behind the wrong number is read below.
+    if (p && (!off || (sure && !asked[n].about && !rest.some((r) => r.spans.some((s) => overlaps(s, at)))))) answers.push({ n, at, p });
+  }
+  answers.sort((a, b) => a.at.start - b.at.start);
+  for (const { n, p } of answers) add(p, asked[n].about && points.find((x) => x.id === asked[n].about!.id));
 
   if (chat) for (const a of chatAnswers(pasted, reply, chat, who, before.kind)) if (a.label === "confirmed" && !answers.some((x) => overlaps(x.at, a.spans.at(-1)!))) add(move(a));
 
-  // Everything else the reply says, read the same way as a first message.
-  const rest = review(reply, ai && { kind: before.kind, proposals: ai }, hideContacts(reply), before.kind);
-  for (const r of rest.points) {
-    if (r.label === "missing" || r.field === "project") continue;
+  // Everything else the reply says.
+  for (const r of rest) {
     const p = move(r), inside = answers.find((a) => r.spans.some((s) => overlaps(s, a.at)));
     // An answer was already read together with its question. Only something extra in it still counts.
     if (inside && (asked[inside.n].field === p.field || slice(reply, inside.at).split(/\s+/).length <= 4 || p.label !== "confirmed")) continue;
     add(p);
   }
   const done = complete(points, all, before.kind);
-  return { text, words: all, start, changes: changes.filter((c) => done.points.some((p) => p.id === c.id)), ...done };
+  return { text, words: all, start, rejected, downgraded, changes: changes.filter((c) => done.points.some((p) => p.id === c.id)), ...done };
 }
 
 /** A chat: the client's own words are read as one message, then the short answers are matched with what was asked. */
@@ -117,6 +132,9 @@ export function reviewChat(text: string, chat: Chat, client: string, ai: { kind?
     points = points.filter((x) => x !== p);
   }
   for (const a of chatAnswers(text, own, chat, client, r.kind)) {
+    // "Not now" was read on its own first. Next to its question it says more, so the lonely one goes.
+    const last = a.spans.at(-1)!;
+    if (a.spans.length > 1) points = points.filter((p) => p.asked || p.field === "project" || !(p.excluded || p.label === "unclear") || !p.spans.every((s) => s.start >= last.start && s.end <= last.end));
     const same = points.filter((p) => p.field === a.field && !p.excluded);
     if (points.some((p) => p.field === a.field && p.excluded === a.excluded && p.spans.some((s) => a.spans.some((t) => overlaps(s, t))) && p.label === "confirmed")) continue;
     if (a.label === "unclear") { if (!same.length) points.push(a); continue; }
@@ -126,9 +144,6 @@ export function reviewChat(text: string, chat: Chat, client: string, ai: { kind?
       for (const p of [...other, a]) { p.label = "unclear"; p.why = CLASH; }
       points.push(a);
     } else if (!other.some((p) => now && valueOf(p.field, p.quotes, text) === now)) points = settle(points, a, text, []);
-    // "Not now" was read on its own first. Next to its question it says more, so the lonely one goes.
-    const last = a.spans.at(-1)!;
-    if (a.excluded) points = points.filter((p) => p === a || p.id === a.id || p.asked || !p.excluded || !p.spans.every((s) => s.start >= last.start && s.end <= last.end));
   }
   // The AI saw both sides of the chat. If it quoted the wrong one, say so.
   const rejected = r.rejected.map((x) => (locate(x.quote, text) ? { ...x, why: "The client did not write this" } : x));

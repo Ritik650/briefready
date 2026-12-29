@@ -1,11 +1,11 @@
 import { check, isPoint } from "./check";
 import type { Chat } from "./chat";
-import { DATE, DURATION, IMAGE_PART, MONEY, pageNames, PAY, PLATFORM, SUPPLY, TEXT_PART, titleOf } from "./decisions";
+import { DATE, DURATION, gapIn, IMAGE_PART, MONEY, pageNames, PAY, PLATFORM, SUPPLY, TEXT_PART, titleOf } from "./decisions";
 import { gloss } from "./hindi";
 import { propose } from "./rules";
 import { clauses, locate, sentences, slice, tidy, view } from "./text";
 import type { Field, Kind, Point, Span } from "./types";
-import { languageOf } from "./words";
+import { HEDGE, languageOf, NEGATE, REFUSE } from "./words";
 
 /** What was asked, and the point in the brief that the question is about. */
 export interface Asked { field: Field; text: string; title?: string; about?: Point }
@@ -16,6 +16,11 @@ const YES = new RegExp(`^\\W*(?:yes|yeah|yep|yup|ya|sure|ok(?:ay)?|correct|right
 const NO = /^\W*(?:no|nope|nah|nahi+n?|nhi|na|not (?:needed|required|now|at all)|no need|nahi chahiye|नहीं|नही|ना)(?:\s*(?:thanks?(?: you)?|please|sir|ji|bhai|need|abhi nahi|chahiye|चाहिए))*[\s.!,]*$/iu;
 const LATER = /^\W*(?:(?:not now|no|nahi|abhi nahi)[\s,]*)?(?:(?:maybe|shaa?yad|sayad|शायद)\s*)?(?:later(?: on)?|in (?:the )?future|next (?:year|phase|version|time)|baad (?:me|mein)|phase 2|बाद में)\b[^.!?\n]{0,30}[\s.!]*$/iu;
 const NOW = /^\W*(?:(?:yes|haan?|ji)[\s,]*)?(?:now|right now|from (?:the )?(?:start|beginning)|in (?:the )?(?:first|this) version|abhi(?: chahiye)?|अभी)[\s.!]*$/iu;
+/** "Me and my partner" is not a list of pages. */
+const PERSON = /\b(?:me|i|my|you|he|she|main|hum)\b/i;
+/** "App next year": decided, but not for now. */
+const PUT_OFF = /\b(?:later|next (?:year|month|phase|version|time)|(?:in (?:the )?)?future|phase (?:2|two)|after (?:the )?launch|not now|not needed for now)\b/i;
+const NOW_OR_LATER = /now, later, or not at all|abhi chahiye, baad me/i;
 const WHO = /\b(?:i|me|we|us|you|my|our|he|she|they|myself|ourselves|yourself|designer|writer|photographer|developer|team|staff|manager|partner|sister|brother|wife|husband|son|daughter|friend|cousin|father|mother|boss|office|agency)\b/i;
 const FREE = /\b(?:you (?:can )?(?:choose|decide|pick|suggest|tell|say|know)|your (?:choice|call|wish)|up to you|as you (?:like|wish|think|want|feel)|whatever you|anything (?:is fine|works|ok)|no preference|not particular|any(?: is)? (?:fine|ok))\b|^\W*any(?: one)?\W*$/i;
 const FREE_HINDI = /\b(?:(?:koi|kuch|kuchh) bhi|jo (?:bhi|aap\w*)|aapki marzi|aapke hisa+b)\b|(?:कोई|कुछ) भी|जो आप/iu;
@@ -23,9 +28,12 @@ const FREE_HINDI = /\b(?:(?:koi|kuch|kuchh) bhi|jo (?:bhi|aap\w*)|aapki marzi|aa
 const OPEN = /\b(?:(?:will|'ll|let'?s|let us) see|depends?|not (?:sure|decided|fixed|final\w*|yet)|tb[dc]|no idea|(?:don'?t|dont|do not) know|idk|(?:will|'ll|let me|need to|have to) (?:check|discuss|think|ask|confirm|decide|tell|let you know|get back)|get back to you|dekhte|dekhenge|dekhege|sochte|sochenge|puch ?k[ae]r?|pooch ?k[ae]r?)\b/i;
 /** "Everything" and "the usual" name nothing. */
 const GENERAL = /^\W*(?:(?:just|only|the|all|very) )*(?:everything|all|anything|something(?: \w+)?|normal|basic|standard|usual|regular|general|simple|nothing (?:special|much|extra|fancy)|same(?: (?:as|like) (?:before|usual|always|(?:the |our |my )?(?:old|last|current) \w+))?|whatever|sab|sab kuch)(?: (?:ones?|things?|stuff|features?|pages?|people|site|website))*\W*$/i;
+const HOW_TO_PAY = /\b(?:online|cash|cod|upi|cards?|both|counter|delivery|deliver|pick ?up|in person|store|shop|when (?:they|customers?) (?:receive|collect|get|come|pick))\b/i;
 const COLOUR = /\b(?:red|blue|green|yellow|orange|pink|purple|violet|black|white|gr[ae]y|brown|gold(?:en)?|silver|cream|beige|maroon|navy|teal|turquoise|peach|mint)\b/i;
 /** Decisions that a "no" does not settle: a site has pages, a date and a reader anyway. */
 const NEEDED = new Set<Field>(["pages", "deadline", "done", "budget", "look", "audience"]);
+/** "Yes with date and time" agrees and adds a detail. A number or a doubt behind the yes is not a detail. */
+const YES_AND = /^\W*(?:yes|yeah|yep|haa?n|ji|sure|ok(?:ay)?)[\s,]+(?:with|for|using|via|through|only|and|also|ke saath|including)\s[^\d?]*$/i;
 /** "But make it 6" takes the yes back. */
 const BUT = /^\W*(?:but|except|only if|lekin|magar|par|bas|instead|actually|लेकिन|मगर)\b/i;
 
@@ -33,13 +41,17 @@ const BUT = /^\W*(?:but|except|only if|lekin|magar|par|bas|instead|actually|ल�
 function elsewhere(field: Field, said: string): boolean {
   const is: Partial<Record<Field, boolean>> = {
     deadline: DATE.test(said) || DURATION.test(said), budget: MONEY.test(said), platform: PLATFORM.test(said),
-    content: SUPPLY.test(said), payments: PAY.test(said),
+    content: SUPPLY.test(said) || SENDS.test(said), payments: PAY.test(said), functions: CAN.test(said),
   };
   if (is[field] || ["project", "functions", "content"].includes(field) && (is.payments || is.platform)) return false;
   if (field === "content" && is.deadline) return false; // "I will send the photos by Monday"
+  if (field === "look" && /\b(?:logos?|brand|examples?|colou?rs?)\b/i.test(said)) return false; // "I will send the logo"
   if (["content", "aftercare"].includes(field) && /\b(?:check|test|approve|review)\b/i.test(said)) return true;
   return Object.values(is).some(Boolean);
 }
+/** "My sister will send both" is about the text and photos, "they can book a table" is about what the site must do. */
+const SENDS = /\b(?:i|we|you|he|she|(?:my|our) \w+)(?:'ll| will| can) (?:send|give|write|provide|share|supply|arrange)\b/i;
+const CAN = /\b(?:they|people|(?:my |our |the )?(?:customers?|users?|visitors?|clients?|patients?|students?|members?|guests?|parents?)) (?:can|could|should|must|need to|want to|will be able to)\b(?! (?:check|approve|pay))/i;
 
 /**
  * An answer to a question. "Me" says nothing alone, but it settles "Who will write the text?".
@@ -68,10 +80,13 @@ function answerOnce(asked: Asked, text: string, at: Span, kind: Kind, message: s
   if (elsewhere(field, said)) return null;
 
   // "Do you want this now, later, or not at all?"
-  if (about && about.label === "unclear" && ["functions", "payments", "platform", "pages", "content", "aftercare", "look"].includes(field) && (yes || no || LATER.test(own) || NOW.test(own)))
-    return LATER.test(own) ? point("confirmed", "Not now, maybe later", { excluded: true, title: "Not now", spans: [...about.spans, place], quotes: [...about.quotes, own] })
-      : no ? point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: [...about.spans, place], quotes: [...about.quotes, own] })
-      : point("confirmed", "The client’s exact words", { title: about.title, spans: [...about.spans, place], quotes: [...about.quotes, own] });
+  if (about && about.label === "unclear" && NOW_OR_LATER.test(asked.text)) {
+    const one = { title: about.title, spans: [...about.spans, place], quotes: [...about.quotes, own] };
+    if (no || (LATER.test(own) || PUT_OFF.test(said)) && !NOW.test(own)) return LATER.test(own) || PUT_OFF.test(said)
+      ? point("confirmed", "Not now, maybe later", { ...one, excluded: true, title: "Not now" }) : point("confirmed", "The client said no to this", { ...one, excluded: true, title: "Not needed" });
+    if (yes || NOW.test(own)) return point("confirmed", "The client’s exact words", one);
+    if (!new RegExp(REFUSE.source, "i").test(said) && !/\b(?:yes|haa?n|now|abhi|want|need|chahiye)\b/i.test(own)) return point("unclear", "Does not say if you want it now");
+  }
   if (field === "platform" && no || FREE.test(said) || FREE_HINDI.test(own) || /\byou decide\b/.test(said))
     return field === "platform" ? point("confirmed", "The client leaves this to you") : point("unclear", "The client leaves this to you, so agree on it first");
   const checks = field === "done" && /\b(?:will|'ll) (?:check|confirm|approve|test|review)\b/i.test(said); // "I will check it" is who approves
@@ -84,18 +99,19 @@ function answerOnce(asked: Asked, text: string, at: Span, kind: Kind, message: s
     ? point("confirmed", "The client said no to this", { excluded: true, title: field === "payments" ? "Payments and logins" : "Not needed" })
     : point("unclear", "A no, so this is still open");
 
+  if (field === "pages" && PERSON.test(said) && !/\d|\b(?:pages?|home|contact)\b/i.test(said)) return point("unclear", "Does not say which pages");
   const r = check({ field, quote: own, at: place, by: "rules" }, text, kind);
   if (isPoint(r) && r.excluded && (NEEDED.has(field) || (field === "content" && !/\b(?:need|want)/i.test(said)))) return point("unclear", "A no, so this is still open");
   if (isPoint(r) && (r.label === "confirmed" || /not sure|leaves this|^Two /.test(r.why))) return { ...r, asked: asked.text, title: r.excluded ? r.title : asked.title ?? r.title };
   const short = said.split(/\s+/).length <= 12;
   const ok = {
     project: true,
-    pages: /^\W*(?:(?:only|just|around|about|maybe|max|yes|make it|it is)\s+){0,2}\d{1,2}(?:\s*(?:pages?|screens?|only|max|enough|is|of|are|hi|fine|ok))*\W*$/i.test(said) || (short && pageNames(`Pages: ${said.replace(/^\W*(?:only|just)\s+/i, "")}`).length > 1),
+    pages: /^\W*(?:(?:only|just|around|about|maybe|max|yes|make it|it is)\s+){0,2}\d{1,2}(?:\s*(?:pages?|screens?|only|max|enough|is|of|are|hi|fine|ok))*\W*$/i.test(said) || (short && !/\b(?:now|later|next|app|website|site|year|month|not?|will|is|are|should|can)\b/i.test(said) && pageNames(`Pages: ${said.replace(/^\W*(?:only|just)\s+/i, "")}`).length > 1),
     functions: false,
     content: short && WHO.test(said),
     deadline: false,
     done: short && WHO.test(said) && !/\b(?:happy|satisfied|like|love|good|nice|great|perfect)\b/i.test(said),
-    payments: /\b(?:online|cash|cod|upi|cards?|both|counter|delivery|pick ?up|in person|store|shop)\b/i.test(said),
+    payments: HOW_TO_PAY.test(said),
     look: COLOUR.test(said),
     audience: said.split(/\s+/).length <= 7 && /[\p{L}\p{M}]{4,}/u.test(said) && !/^\W*(?:(?:all|the|general|any|sab|sabhi)\s+)*(?:everyone|everybody|anyone|anybody|all|public|people|sab|sabhi)\W*$|\b(?:layout|colou?rs?|design|will|should|make|is|think|know)\b/i.test(said),
     platform: false,
@@ -108,6 +124,15 @@ function answerOnce(asked: Asked, text: string, at: Span, kind: Kind, message: s
 }
 
 const HAVE_IT = /\b(?:do|did) you (?:\w+ )?have\b|\bhave you (?:got|already)\b|\b(?:aapke|apke) paa?s\b|आपके पास/i;
+/** Do these words belong to the decision by themselves, without the question? "10 Feb" does, "me" does not. */
+export function speaksOf(field: Field, words: string, kind: Kind, message: string): boolean {
+  const hindi = languageOf(words, message) === "hi", said = hindi ? gloss(words).out : words;
+  if (field === "functions") return CAN.test(said);
+  if (field === "content" && SENDS.test(said) || field === "done" && /\b(?:changes?|revisions?|rounds?)\b/i.test(said)) return true;
+  if (field === "pages" && PERSON.test(said)) return false;
+  return gapIn(field, said, kind, hindi) === null || (field === "look" && COLOUR.test(said)) || (field === "payments" && HOW_TO_PAY.test(said));
+}
+
 /** What a question in a chat is about: "How many pages?", "Kab tak chahiye?" */
 const TOPICS: [Field, RegExp][] = [
   ["budget", /\b(?:budget|how much (?:can|will|do) you|kitna (?:paisa|budget)|price range)\b|बजट/i],
@@ -139,7 +164,7 @@ export function chatAnswers(text: string, own: string, chat: Chat, client: strin
     if (/^\s*\?/.test(answer.slice(head.end)) && answer.split(/\s+/).length < 4) return; // "ok?" asks, it does not agree
     const lead = slice(answer, head), after = rest.length ? answer.slice(head.end) : "";
     // "Yes, but not online payment" agrees to something. We cannot be sure to what, so all of it stays open.
-    const but = BUT.test(after) && YES.test(lead), later = LATER.test(lead) || LATER.test(answer), yes = YES.test(lead), no = later || (NO.test(lead) && !BUT.test(after));
+    const but = BUT.test(after) && YES.test(lead), later = LATER.test(lead) || LATER.test(answer), yes = YES.test(lead) || (YES_AND.test(lead) && !new RegExp(`${HEDGE.source}|${NEGATE.source}`, "i").test(lead) && !OPEN.test(lead)), no = later || (NO.test(lead) && !BUT.test(after));
     // The last thing that was asked is what the answer is about.
     const asked = chat.turns.slice(first, i).flatMap((t) => sentences(slice(text, t)).map((s) => ({ start: t.start + s.start, end: t.start + s.end + (text[t.start + s.end] === "?" ? 1 : 0) })));
     let last = asked.length - 1;
@@ -184,8 +209,8 @@ export function chatAnswers(text: string, own: string, chat: Chat, client: strin
 
 const GREETING = /^\W*(?:yes|haa?n|hi+|hello|hey|dear .*|good (?:morning|evening|afternoon)|thanks?(?: you)?|thank you.*|regards|namaste|here (?:are|is) .{0,30}|sure|ok(?:ay)?)[\s,.!:]*$/i;
 
-/** Match a reply with the questions that were sent: by number, by the repeated question, or line by line. */
-export function splitAnswers(reply: string, asked: string[]): { n: number; at: Span }[] {
+/** Match a reply with the questions that were sent: by number, by the repeated question, or line by line, which is less sure. */
+export function splitAnswers(reply: string, asked: string[]): { n: number; at: Span; sure: boolean }[] {
   const starts: { n: number; from: number; at: number }[] = [];
   asked.forEach((q, n) => {
     const s = q.length > 12 ? locate(q, reply) : null; // the client copied the question above the answer
@@ -209,10 +234,10 @@ export function splitAnswers(reply: string, asked: string[]): { n: number; at: S
       const at = tidy(reply, { start: s.at, end: starts[i + 1]?.from ?? reply.length });
       // "3. me", and on the next line "And please make it 6 pages": the answer ends where a new sentence starts.
       const next = slice(reply, at).search(/\n\s*\n|\n(?=(?:\S+[ \t]+){4,}\S)/);
-      return { n: s.n, at: next > 0 ? { start: at.start, end: at.start + next } : at };
+      return { n: s.n, at: next > 0 ? { start: at.start, end: at.start + next } : at, sure: true };
     }).filter((x) => x.at.end > x.at.start);
   }
   const lines = [...reply.matchAll(/[^\n]+/g)].map((m) => ({ start: m.index, end: m.index + m[0].length })).filter((s) => !GREETING.test(slice(reply, s)));
-  if (lines.length === asked.length && (lines.length > 1 || slice(reply, lines[0]).split(/\s+/).length <= 14)) return lines.map((at, n) => ({ n, at: tidy(reply, at) }));
+  if (lines.length === asked.length && (lines.length > 1 || slice(reply, lines[0]).split(/\s+/).length <= 14)) return lines.map((at, n) => ({ n, at: tidy(reply, at), sure: false }));
   return [];
 }
