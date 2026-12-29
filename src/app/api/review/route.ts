@@ -31,6 +31,7 @@ export async function POST(req: Request) {
 
   const readable = hideContacts(text);
   let ai = null, reason = "";
+  const started = Date.now();
   if (mayUseAi(req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local")) {
     try { ai = await readWithGemini(readable); }
     catch (e) {
@@ -40,7 +41,8 @@ export async function POST(req: Request) {
     }
   } else reason = "busy";
 
+  const waited = Date.now() - started;
   const result = review(text, ai, readable);
   if (!ai) result.notice = WHY[reason] ?? `The AI reader is not answering right now. ${RULES}`;
-  return NextResponse.json(result, { headers: { "cache-control": "no-store" } });
+  return NextResponse.json(result, { headers: { "cache-control": "no-store", "server-timing": `ai;dur=${waited};desc="${ai ? `try ${ai.tries}` : reason || "off"}"` } });
 }
