@@ -4,6 +4,7 @@ import { type Draft, loadDraft, newDraft, saveDraft } from "@/lib/draft";
 import { review as readWithRules } from "@/lib/review";
 import { titleOf } from "@/lib/decisions";
 import type { Review } from "@/lib/types";
+import { ask } from "./ask";
 import { Message } from "./Message";
 import { PasteScreen } from "./PasteScreen";
 import { BriefTab, ChecklistTab, QuestionsTab, ReviewTab, type Tab, TabBar } from "./Tabs";
@@ -12,7 +13,7 @@ import { Icon } from "./ui";
 /** Ask the server. If it cannot answer, the same rules run here in the browser, so there is always a result. */
 async function read(text: string): Promise<{ result: Review } | { error: string }> {
   try {
-    const res = await fetch("/api/review", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(28_000) });
+    const res = await ask(text);
     if (res.status === 400 || res.status === 413) return { error: (await res.json()).error };
     if (!res.ok) throw new Error(String(res.status));
     return { result: await res.json() };
