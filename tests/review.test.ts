@@ -100,10 +100,10 @@ describe("with the AI", () => {
     expect(find(r, "done").map((p) => [p.label, p.quotes.join()])).toEqual([["unclear", "load fast"], ["unclear", "be secure"]]);
     expect(quotes(review("It must load in under 3 seconds", ai(["done", "load in under 3 seconds"])), "done", "confirmed")).toEqual(["load in under 3 seconds"]);
   });
-  it("asks a neutral question about words it cannot read, after the real gaps", () => {
-    const r = review("Website banani hai. Online payment nahi chahiye", ai(["project", "website"], ["payments", "Online payment nahi chahiye"]));
-    expect(r.questions.find((q) => q.field === "payments")!.text).toBe("You wrote “Online payment nahi chahiye”. Could you confirm this point for me?");
-    expect(r.questions.slice(0, 5).map((q) => q.field)).not.toContain("payments");
+  it("asks a neutral question about words it cannot read, once, after the real gaps", () => {
+    const r = review("We need an app. Vehicle booking venum, login vendam", ai(["project", "app"], ["payments", "login vendam"], ["functions", "Vehicle booking venum"]));
+    expect(r.questions.filter((q) => /venum/.test(q.text)).map((q) => q.text)).toEqual(["You wrote “Vehicle booking venum, login vendam”. Could you confirm this point for me?"]);
+    expect(r.questions.slice(0, 5).some((q) => /venum/.test(q.text))).toBe(false);
   });
   it("knows who the audience is only when the words say so", () => {
     const label = (text: string) => find(review(text, ai(["audience", text])), "audience")[0];
