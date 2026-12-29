@@ -22,7 +22,7 @@ afterAll(() => { server.closeAllConnections(); server.close(); });
 it("asks for JSON in a fixed shape and keeps the key out of the address", async () => {
   reply = (_, res) => answer(res, good);
   const r = await readWithGemini("We need 5 pages");
-  expect(r).toEqual({ kind: "site", proposals: [{ field: "pages", quote: "5 pages", value: "5", by: "ai" }], note: "try 1 of 1" });
+  expect(r).toEqual({ kind: "site", proposals: [{ field: "pages", quote: "5 pages", value: "5", by: "ai" }], note: "gemini-3.5-flash-lite, try 1 of 1" });
   expect(seen[0].url).toBe("/v1beta/models/gemini-3.5-flash-lite:generateContent");
   expect(seen[0].key).toBe("test-key");
   expect(JSON.stringify(seen[0].body)).not.toContain("test-key");
@@ -40,13 +40,17 @@ it("uses the other documented spelling when the first is refused", async () => {
 it("sends a second runner when the first is slow, and takes the first good answer", async () => {
   reply = (n, res) => { if (n > 1) answer(res, good); };
   const started = Date.now();
-  await expect(readWithGemini("We need 5 pages")).resolves.toMatchObject({ kind: "site", note: "try 2 of 2" });
+  await expect(readWithGemini("We need 5 pages")).resolves.toMatchObject({ kind: "site", note: "gemini-3.1-flash-lite, try 2 of 2" });
   expect(Date.now() - started).toBeLessThan(4000);
 });
-it("does not keep asking when the quota is used up", async () => {
-  reply = (_, res) => { res.statusCode = 429; res.end("{}"); };
-  await expect(readWithGemini("We need 5 pages")).rejects.toThrow("http 429");
-  expect(seen).toHaveLength(1);
+it("moves to the other model when the quota of the first is used up", async () => {
+  reply = (n, res) => { if (n > 1) return answer(res, good); res.statusCode = 429; res.end("{}"); };
+  await expect(readWithGemini("We need 5 pages")).resolves.toMatchObject({ note: "gemini-3.1-flash-lite, try 2 of 2 after http 429" });
+});
+it.each([[429, 2], [403, 1]])("does not keep asking after http %i", async (status, asked) => {
+  reply = (_, res) => { res.statusCode = status; res.end("{}"); };
+  await expect(readWithGemini("We need 5 pages")).rejects.toThrow(`http ${status}`);
+  expect(seen).toHaveLength(asked);
 });
 it.each([
   ["broken JSON", (res: ServerResponse) => answer(res, "Sure! Here is"), "not JSON"],

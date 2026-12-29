@@ -24,7 +24,7 @@ export function normalise(text: string) {
 function inside(text: string, at: number): boolean {
   const before = text[at - 1] ?? " ", next = text.slice(at, at + 6);
   if (!/[a-z0-9]/i.test(before) || !/^[a-z0-9]/i.test(next)) return false;
-  return !(/[a-z0-9]/.test(before) && /^[A-Z]/.test(next)) && !/^(?:[A-Z][a-z]|\d{1,2}[.)]\s?[A-Z]|https?:)/.test(next);
+  return !(/[a-z0-9]/.test(before) && /^[A-Z]/.test(next)) && !/^(?:[A-Z][a-z]|\d{1,2}[.)-](?:\s|[A-Z])|https?:)/.test(next);
 }
 
 /** The same words in the same order, whatever stands between them. For quotes where the AI tidied the punctuation. */
@@ -51,6 +51,17 @@ export function locate(quote: string, text: string): Span | null {
     if (!inside(text, start) && !inside(text, end)) return { start, end };
   }
   return locateWords(q, text);
+}
+
+/** A list the AI joined from separate lines. Every part must be in the message, in the same order. */
+export function locateParts(quote: string, text: string): Span[] {
+  const parts = quote.split(/\s*[,;•\n]\s*|\s?[-–]\s/).filter((p) => p.replace(/[^\p{L}]/gu, "").length > 3), out: Span[] = [];
+  for (const part of parts) {
+    const from = out.at(-1)?.end ?? 0, s = locate(part, text.slice(from));
+    if (!s) return [];
+    out.push({ start: from + s.start, end: from + s.end });
+  }
+  return out.length > 2 ? out : [];
 }
 
 export const slice = (text: string, s: Span) => text.slice(s.start, s.end);

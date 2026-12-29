@@ -32,7 +32,7 @@ const PROMPT = `You read one message from a client who wants something built. Li
 
 Another program looks up every quote in the message and decides what is confirmed. So:
 - Copy the words exactly as written, including spelling mistakes. Never paraphrase, correct, translate or join separate phrases.
-- Use the shortest phrase that keeps the full meaning. Keep words such as "not", "don't", "maybe", "around" and "later" inside the quote.
+- Use the shortest phrase that keeps the full meaning. Keep words such as "not", "don't", "maybe", "around" and "later" inside the quote. Keep who does it: "I will send the photos", not "photos".
 - Go through the message sentence by sentence to the end.
 - One entry per fact. If the client lists five functions, return five entries. Keep a list of page names together in one entry.
 - If the same words settle two fields, list them under both. "A cart with a checkout page" is a function and a payment.
@@ -58,14 +58,16 @@ hosting: domain name and hosting
 aftercare: updates, training or support after launch`;
 
 export const model = () => process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+/** Google counts the free quota per model, so a second model keeps us going when the first is slow or used up. */
+export const backup = () => process.env.GEMINI_BACKUP_MODEL || "gemini-3.1-flash-lite";
 export const aiIsOn = () => Boolean(process.env.GEMINI_API_KEY);
 /** Google may use text sent on its free tier to improve its products. The page says so unless this is set. */
 export const isPaid = () => process.env.GEMINI_PAID === "true";
 export class AiError extends Error {}
 
-async function call(message: string, signal: AbortSignal, newer: boolean): Promise<Response> {
+async function call(name: string, message: string, signal: AbortSignal, newer: boolean): Promise<Response> {
   const base = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com";
-  return fetch(`${base}/v1beta/models/${model()}:generateContent`, {
+  return fetch(`${base}/v1beta/models/${name}:generateContent`, {
     method: "POST",
     signal,
     headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
@@ -82,13 +84,13 @@ async function call(message: string, signal: AbortSignal, newer: boolean): Promi
 }
 
 type Answered = { kind: Kind; proposals: Proposal[] };
-/** Asking again will not help with these. */
-const FINAL = new Set(["http 401", "http 403", "http 404", "http 429"]);
+/** A wrong key fails everywhere. A used-up quota or an unknown name rules out one model only. */
+const WRONG_KEY = /^http 40[13]$/, NOT_THIS_MODEL = /^http (?:404|429)$/;
 const MAX_TRIES = 3, SECOND_RUNNER_MS = 2500;
 
 /** One request. Throws AiError with a short reason. */
-async function once(message: string, signal: AbortSignal, newer: boolean): Promise<Answered> {
-  const res = await call(message, signal, newer).catch(() => { throw new AiError("network"); });
+async function once(name: string, message: string, signal: AbortSignal, newer: boolean): Promise<Answered> {
+  const res = await call(name, message, signal, newer).catch(() => { throw new AiError("network"); });
   if (!res.ok) throw new AiError(`http ${res.status}`);
   const body = await res.json().catch(() => null);
   const text = (body?.candidates?.[0]?.content?.parts ?? []).filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text ?? "").join("");
@@ -100,13 +102,14 @@ async function once(message: string, signal: AbortSignal, newer: boolean): Promi
 }
 
 /**
- * Ask Gemini to read the message. A failed try is repeated. A slow one gets a second runner, and the first good answer wins.
- * Throws AiError when the AI is off, too slow, down, or keeps answering in the wrong shape.
+ * Ask Gemini to read the message. When the first model fails or is slow, a second runner starts on the other model,
+ * and the first good answer wins. Throws AiError when the AI is off, too slow, down, or keeps answering in the wrong shape.
  */
 export function readWithGemini(message: string, timeoutMs = Number(process.env.GEMINI_TIMEOUT_MS) || 14_000): Promise<Answered & { note: string }> {
   if (!aiIsOn()) return Promise.reject(new AiError("off"));
   return new Promise((resolve, reject) => {
     const stop = new AbortController();
+    let models = [...new Set([model(), backup()])];
     let started = 0, running = 0, newer = false, last = "";
     let runner: ReturnType<typeof setTimeout>;
     const end = (settle: () => void) => { clearTimeout(runner); clearTimeout(limit); settle(); stop.abort(); };
@@ -114,15 +117,17 @@ export function readWithGemini(message: string, timeoutMs = Number(process.env.G
 
     const start = () => {
       clearTimeout(runner);
-      if (started === MAX_TRIES || FINAL.has(last)) return;
-      const n = ++started;
+      if (started === MAX_TRIES || !models.length) return;
+      const name = models[started % models.length], n = ++started;
       running++;
       runner = setTimeout(start, SECOND_RUNNER_MS);
-      once(message, stop.signal, newer).then(
-        (answer) => end(() => resolve({ ...answer, note: `try ${n} of ${started}${last && ` after ${last}`}` })),
+      once(name, message, stop.signal, newer).then(
+        (answer) => end(() => resolve({ ...answer, note: `${name}, try ${n} of ${started}${last && ` after ${last}`}` })),
         (e: Error) => {
           running--;
           last = e.message;
+          if (WRONG_KEY.test(last)) models = [];
+          if (NOT_THIS_MODEL.test(last)) models = models.filter((m) => m !== name);
           if (last === "http 400") newer = true; // the other documented spelling
           start();
           if (!running) end(() => reject(new AiError(last)));

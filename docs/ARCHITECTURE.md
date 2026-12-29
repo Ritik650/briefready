@@ -7,7 +7,7 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 1. **Browser** posts the text to `/api/review`. The limit is 8,000 characters. Longer text is refused with the exact overshoot, never cut.
 2. **`hideContacts`** masks phone numbers and emails with the same number of characters, so every position in the text stays true.
 3. **`readWithGemini`** sends the masked text and a fixed JSON shape. Gemini returns a list of `{ field, quote, value }`. Zod checks the shape again.
-4. **`check`** finds each quote in the original and decides the label. This is the core of the product.
+4. **`check`** finds each quote in the original and decides the label. This is the core of the product. When a quote is too short to settle anything, it reads the sentence around it.
 5. **`propose`** runs keyword rules on every message, not only when the AI fails. What the AI missed comes back as Unclear, not Missing.
 6. **`gaps`** walks through the 12 decisions. Any with no point becomes Missing.
 7. **`askAll`** fills fixed question templates with the client's phrase and ranks them by what a wrong guess costs.
@@ -21,7 +21,7 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 | `src/lib/review.ts` | Joins AI and rules, finds clashes and gaps |
 | `src/lib/rules.ts` | The keyword reader |
 | `src/lib/decisions.ts` | The 12 decisions, and when a phrase settles one |
-| `src/lib/vague.ts` | Finds words that settle nothing: "modern", "fast", "ASAP" |
+| `src/lib/vague.ts` | Finds words that settle nothing: "modern", "fast", "ASAP", "attract customers" |
 | `src/lib/words.ts` | The word lists: vague words, doubt, refusals |
 | `src/lib/text.ts` | Finding quotes, clauses, hiding contacts |
 | `src/lib/questions.ts` | Question templates and their order |
@@ -42,6 +42,8 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 
 **Questions are templates.** They are predictable, quick, and cannot contain a guess. The price is less variety.
 
+**Two Gemini models.** Google counts the free quota for each model on its own. When the first model is slow, down or out of quota, the second one gets the same message, and the first good answer wins. `GEMINI_MODEL` and `GEMINI_BACKUP_MODEL` change them.
+
 **Rules and AI together.** Rules alone miss indirect wording. AI alone skips things and sometimes breaks. Together, a gap has to get past both.
 
 **No database.** Client messages are private, and nothing in Round 2 needs one. The price is no sharing link and no sync between devices.
@@ -50,8 +52,9 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 
 | What happens | What the user sees |
 |---|---|
-| No key, wrong key, quota used up | Keyword rules, with a notice |
-| Gemini has not answered after 2.5 seconds | A second request starts, and the first good answer wins |
+| No key or a wrong key | Keyword rules, with a notice |
+| The quota of one Gemini model is used up | The other model reads the message. If both are used up, keyword rules with a notice |
+| Gemini has not answered after 2.5 seconds | The other model starts too, and the first good answer wins |
 | Gemini takes over 14 seconds, is down, or answers in the wrong shape three times | Keyword rules with a notice, and "Try the AI again" |
 | Our server does not answer | The same rules run in the browser, with a notice |
 | The connection went idle while the person was typing | The page wakes the server as they type, so the review does not wait for a dead connection |
@@ -66,7 +69,7 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 - The page says where the text goes before it is sent.
 - Phone numbers and emails are masked before the AI call. Names and addresses are not.
 - Messages are not stored or logged. Only the reason for an AI failure is logged.
-- Each answer carries a `server-timing` header with the AI's time and number of tries, so slow reviews can be traced without seeing the text.
+- Each answer carries a `server-timing` header with the AI's time, the model and the number of tries, so slow reviews can be traced without seeing the text.
 - The key stays on the server and travels in a header, not in the address.
 - On Gemini's free tier, Google may use the text to improve its products. The page says so, unless `GEMINI_PAID=true` is set for a paid key.
 

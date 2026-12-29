@@ -1,5 +1,7 @@
 # BriefReady
 
+**Try it:** https://briefready-alpha-red.vercel.app (no login, four examples ready to press)
+
 Paste a client's message. BriefReady shows what is **confirmed**, what is **unclear** and what is **missing**, each with the client's exact words. It then drafts a brief you can edit, a deliverables checklist, and the questions to send back.
 
 "Build a modern website quickly" confirms one thing: it is a website. BriefReady says so, instead of inventing the pages, the features and the date.
@@ -43,6 +45,7 @@ flowchart LR
 | Did the quote hide a "not"? | AI quotes "need a login" from "We don't need a login" | Not needed |
 | Do the words settle the decision? | "ASAP" as a deadline | Unclear: no date given |
 | Was a number added? | AI reads "Five pages" as 8 | Unclear |
+| Can we read the language? | "login nahi chahiye" (no login wanted) | Unclear: please check this one yourself |
 | Did the AI skip something? | AI says nothing about pages, a keyword search finds "5 pages" | Unclear, never Missing |
 
 If the AI is off, slow, down or answers nonsense, the same rules read the message alone and the page says so. If our server is down, they run in the browser.
@@ -63,23 +66,28 @@ npm run dev                  # http://localhost:3000
 |---|---|
 | `npm test` | Unit tests. One of them feeds the check 4,000 answers from an AI that lies |
 | `npm run build && npm run e2e` | Browser tests on desktop and phone sizes, with the AI lying, silent, down and broken |
-| `npm run eval` | Scores the reader on 100 real client requests. See [eval/README.md](eval/README.md) |
+| `npm run eval` | Scores the reader on 150 real client requests. See [eval/README.md](eval/README.md) |
 
 ## Results so far
 
-100 real requests from Upwork, labelled before the app was built. The first run, before any tuning on them, using **keyword rules only**:
+Real requests from Upwork, labelled before BriefReady read them. These are first runs, on the live site when Gemini is on:
 
-| Measure | Target | Result |
-|---|---|---|
-| Points shown without the client's words | 0 | **0** of 576 |
-| Stated points found | 90% | 65% (83 of 128) |
-| Stated points wrongly called Missing | 5% or less | 24% (31 of 128) |
+| Measure | Target | Keyword rules only, 100 requests | With Gemini, the same 100 | With Gemini, 50 new ones |
+|---|---|---|---|---|
+| Points shown without the client's words | 0 | **0** of 576 | **0** of 664 | **0** of 386 |
+| Stated points found | 90% | 65% | 81% | 78% |
+| Stated points wrongly called Missing | 5% or less | 24% | 6% | 9% |
 
-These rules are the safety net, so the last two are the floor. The score with Gemini on is not measured yet.
+The first target is met. The other two are not, even with the AI on. The 50 new requests are the fairest test, because we had fixed a few keyword rules with the first 100 before Gemini read them.
+
+We then fixed what the misses showed. On the same answers from Gemini, today's version finds 86% of the stated points and calls 4% Missing. We know these requests now, so that is not a fair test.
+
+A review took Gemini 2.7 seconds in the middle case and 7.5 seconds at most, over the 50.
 
 ## What does not work yet
 
-- Hindi and Hindi-English messages. The keyword rules and the "maybe" and "not" checks know English only.
+- Indirect wording. About one stated point in five is not found in the same words, even with the AI on.
+- Hindi and Hindi-English messages. The "maybe" and "not" checks know English only, so points in another language are marked Unclear and never Confirmed.
 - Chat threads. It reads one message, and cannot tell who said what.
 - "By Friday" is flagged as unclear. It is not turned into a date.
 - Vague words come from a list, so an unusual one can slip through.
@@ -91,7 +99,7 @@ These rules are the safety net, so the last two are the floor. The score with Ge
 | Part | Used |
 |---|---|
 | App | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Zod 4 |
-| AI model | Google Gemini 3.5 Flash-Lite, through the Gemini API |
+| AI model | Google Gemini 3.5 Flash-Lite, with 3.1 Flash-Lite as the second runner, through the Gemini API |
 | Tests | Vitest, Playwright, axe-core |
 | Hosting | Vercel |
 | Fonts | Schibsted Grotesk and Source Serif 4 (SIL Open Font License) |

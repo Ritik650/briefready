@@ -21,6 +21,7 @@ const RULES = "Keyword rules read this message, so check anything marked Missing
 const WHY: Record<string, string> = {
   off: `The AI reader is switched off. ${RULES}`,
   busy: `You have used the AI reader a lot in the last ten minutes. ${RULES}`,
+  "http 429": `Too many people are using the AI reader right now. ${RULES}`,
 };
 
 export async function POST(req: Request) {

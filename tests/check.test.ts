@@ -69,6 +69,23 @@ describe("the quote check: the AI proposes, code decides", () => {
     expect(point("payments", "Need payment", "Need payment and delivery tracking").why).toBe("Does not say how customers will pay");
     expect(point("payments", "pay fees online", "Students pay fees online").label).toBe("confirmed");
   });
+  it("reads the whole thought when the quote is too short to settle anything", () => {
+    const text = "I will send product photos. Payment through Razorpay please. Can you do 5 pages?";
+    expect(point("content", "product photos", text)).toMatchObject({ label: "confirmed", quotes: ["I will send product photos"] });
+    expect(point("payments", "Payment", text)).toMatchObject({ label: "confirmed", quotes: ["Payment through Razorpay"] });
+    expect(point("content", "photos", "The site needs photos of our work")).toMatchObject({ label: "unclear", why: "Does not say who supplies it" });
+  });
+  it("keeps a list that the AI joined from separate lines, as Unclear", () => {
+    const text = "Pages to include:\n1. Browse paintings (murals)\n2. Special orders: with a form\n3. About me";
+    expect(point("pages", "Browse paintings, Special orders, About me", text)).toMatchObject({ label: "unclear", why: "Put together from separate lines, so please check", quotes: ["Browse paintings", "Special orders", "About me"] });
+    // One invented part, or the wrong order, and the whole quote is refused.
+    expect(isPoint(run("pages", "Browse paintings, Special orders, Blog posts", text))).toBe(false);
+    expect(isPoint(run("pages", "About me, Special orders, Browse paintings", text))).toBe(false);
+  });
+  it("“add other features” and a platform name do not say what the site must do", () => {
+    for (const q of ["add other features", "Integrate necessary Shopify apps", "e-commerce", "showcase our products and services"]) expect(point("functions", q, `We want to ${q}.`).label).toBe("unclear");
+    for (const q of ["show our menu", "integrate Google Maps", "add a booking form"]) expect(point("functions", q, `We want to ${q}.`).label).toBe("confirmed");
+  });
   it("shows the whole thought when a quote only points at something", () => {
     expect(point("functions", "link it", "We already have an instagram page, link it.").quotes).toEqual(["We already have an instagram page, link it"]);
   });
