@@ -1,5 +1,7 @@
+import { unstable_cache } from "next/cache";
 import { NextResponse } from "next/server";
-import { AiError, readWithGemini } from "@/lib/gemini";
+import { EXAMPLES } from "@/lib/examples";
+import { AiError, aiIsOn, readWithGemini } from "@/lib/gemini";
 import { MAX_CHARS } from "@/lib/limits";
 import { review } from "@/lib/review";
 import { hideContacts } from "@/lib/text";
@@ -17,6 +19,9 @@ function mayUseAi(ip: string): boolean {
   return recent.length < LIMIT;
 }
 
+/** The four examples never change, so Gemini reads each of them once a day and the answer is kept. Real messages are never kept. */
+const readExample = unstable_cache((text: string) => readWithGemini(text), ["example"], { revalidate: 86_400 });
+
 const RULES = "Keyword rules read this message, so check anything marked Missing against the message itself.";
 const WHY: Record<string, string> = {
   off: `The AI reader is switched off. ${RULES}`,
@@ -32,9 +37,9 @@ export async function POST(req: Request) {
 
   const readable = hideContacts(text);
   let ai = null, reason = "";
-  const started = Date.now();
-  if (mayUseAi(req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local")) {
-    try { ai = await readWithGemini(readable); }
+  const started = Date.now(), example = aiIsOn() && EXAMPLES.some((x) => x.text === text);
+  if (example || mayUseAi(req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local")) {
+    try { ai = await (example ? readExample : readWithGemini)(readable); }
     catch (e) {
       reason = e instanceof AiError ? e.message : "unknown";
       // The reason only. Messages are never logged.
