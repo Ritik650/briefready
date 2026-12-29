@@ -65,6 +65,12 @@ describe("reading a chat", () => {
     const r = read(talk("Client: website by 1 March 2027", "Me: Live by 10 March 2027, ok?", "Client: yes"));
     expect(find(r, "deadline").map((p) => p.label)).toEqual(["unclear", "unclear"]);
   });
+  it("puts “not now” next to its question, also when the AI quoted it alone", () => {
+    const r = read(CHAT, undefined, [["project", "mujhe apne boutique ke liye ek modern website chahiye"], ["payments", "abhi nahi, shayad baad me"], ["functions", "WhatsApp pe order aa jaye"]]);
+    expect(r.points.filter((p) => p.title === "Not now").map((p) => p.quotes)).toEqual([["Customers online payment karenge", "abhi nahi, shayad baad me"]]);
+    expect(find(r, "payments", "missing")).toEqual([]);
+    expect(quotes(r, "project")).toEqual(["apne boutique ke liye ek modern website"]);
+  });
   it("reads the Hinglish example", () => {
     const r = read(CHAT);
     expect(quotes(r, "pages", "confirmed")).toEqual(["Home, Collection, About aur Contact"]);

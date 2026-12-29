@@ -100,6 +100,23 @@ describe("with the AI", () => {
     expect(find(r, "done").map((p) => [p.label, p.quotes.join()])).toEqual([["unclear", "load fast"], ["unclear", "be secure"]]);
     expect(quotes(review("It must load in under 3 seconds", ai(["done", "load in under 3 seconds"])), "done", "confirmed")).toEqual(["load in under 3 seconds"]);
   });
+  it("does not take a hope, a comparison or a passing word for a requirement", () => {
+    const why = (field: "functions" | "pages", text: string) => { const p = find(review(`Website for my shop. ${text}`, ai([field, text])), field)[0]; return p.label === "confirmed" ? "confirmed" : p.why; };
+    expect(why("functions", "convert leads to bookings")).toBe("Says the aim or the work, not what the site must do");
+    expect(why("functions", "generate leads through a contact form")).toBe("confirmed");
+    expect(why("functions", "provide a user-friendly experience")).toBe("Cannot be checked as written");
+    expect(why("functions", "replicate my site exactly")).toBe("Names a site to follow, not what to copy");
+    expect(why("pages", "showcasing our events")).toBe("Not clear if this is a page of its own");
+    expect(why("pages", "an events page")).toBe("confirmed");
+  });
+  it("knows that “Create custom graphics” is the freelancer's job", () => {
+    expect(quotes(review("Website for my shop.\nCreate custom graphics and illustrations", null), "content", "confirmed").join()).toContain("Create custom graphics");
+    expect(find(review("Create a website with images of our food", null), "content", "confirmed")).toEqual([]);
+  });
+  it("shows “load fast on phones” once, whatever the AI files it under", () => {
+    const r = review("New website for my clinic. Should load fast on phones.", ai(["look", "Should load fast on phones"]));
+    expect(r.points.filter((p) => /fast/.test(p.quotes.join())).map((p) => [p.field, p.label, p.quotes.join()])).toEqual([["done", "unclear", "Should load fast on phones"]]);
+  });
   it("asks a neutral question about words it cannot read, once, after the real gaps", () => {
     const r = review("We need an app. Vehicle booking venum, login vendam", ai(["project", "app"], ["payments", "login vendam"], ["functions", "Vehicle booking venum"]));
     expect(r.questions.filter((q) => /venum/.test(q.text)).map((q) => q.text)).toEqual(["You wrote “Vehicle booking venum, login vendam”. Could you confirm this point for me?"]);
