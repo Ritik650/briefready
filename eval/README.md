@@ -1,70 +1,94 @@
-# Scoring BriefReady on real client requests
+# How BriefReady was tested
 
-`npm run eval` reads real website requests and compares the result with labels made before BriefReady read them. There are two samples: 100 requests from Round 1 and 50 newer ones.
+Two questions: does it find what the client said, and does it ever claim something the client did not say? We checked with 200 real requests in English and 50 messages in Hindi and Hinglish. Every request was labelled before BriefReady read it.
 
-## Set up
+## Run it yourself
 
 1. Download `upwork-jobs.csv` from [Kaggle](https://www.kaggle.com/datasets/asaniczka/upwork-job-postings-dataset-2024-50k-records) into this folder.
-2. `cd eval && python reproduce.py upwork-jobs.csv` redraws the sample, prints the audit figures and writes `posts.json`. That file holds other people's posts, so it is not in the repo.
-3. `npm run eval` scores the keyword rules. `npm run eval -- --ai` scores Gemini with the quote check. Add `--second` for the 50 newer requests, or `--limit 10` for a quick try.
+2. `cd eval && python reproduce.py upwork-jobs.csv` redraws the samples, prints the audit figures and writes `posts.json`. That file holds other people's posts, so it is not in the repo.
+3. `npm run eval` scores the keyword rules on the first 100 requests. Add `--ai` for Gemini, `--second` or `--third` for the 50 newer requests in each, or `--limit 10` for a quick try.
 
-## What is counted
+## What is counted in the English requests
 
-The labels cover five decisions: pages, functions, content, deadline and definition of done. The first sample has 128 phrases that settle one, the second has 81.
+The labels cover five decisions: pages, functions, content, deadline and definition of done. The three samples hold 128, 81 and 79 phrases that settle one.
 
 - **Found:** the app shows a point on that decision with the same words, as Confirmed or Unclear.
 - **Wrongly Missing:** the app says nothing was said, but something was.
 - **Wrongly Confirmed:** the app confirms something on a decision that the labels call open.
 
-## Results with Gemini
-
-First runs, through the live site on 29 December 2026.
-
-| Decision | Stated, first 100 | Found | Wrongly Missing | Stated, new 50 | Found | Wrongly Missing |
-|---|---|---|---|---|---|---|
-| Pages | 27 | 85% | 11% | 20 | 90% | 5% |
-| Functions | 43 | 72% | 5% | 33 | 73% | 0% |
-| Content | 20 | 90% | 0% | 11 | 73% | 27% |
-| Deadline | 20 | 100% | 0% | 9 | 89% | 11% |
-| Definition of done | 18 | 67% | 17% | 8 | 63% | 25% |
-| **All** | **128** | **81%** | **6%** | **81** | **78%** | **9%** |
-
-Wrongly Confirmed: 24 of 372 and 5 of 169. Points shown without the client's words: 0 of 664 and 0 of 386.
-
-**The 50 new requests are the fairest test.** We had fixed a few keyword rules with the first 100 before Gemini read them. The 50 were labelled first, then read once. Four of them hit the free limit on requests per minute and were read a minute later.
-
-**What we fixed afterwards.** Quotes in text that lost its line breaks, lists the AI joined from separate lines, quotes too short to settle anything ("product photos" from "I will send product photos"), and words filed under the wrong decision ("attract customers" as a function). With the same answers from Gemini, today's version finds 178 of 209 (85%), calls 10 Missing (5%) and wrongly confirms 17 of 541 (3%). We know these requests now, so this shows that the fixes work, not how good the app is on new ones.
-
 "Found" is strict. "Business Directory" does not count when the label is "Implement a directory for businesses", although both say the same thing.
 
-## Results: keyword rules only
+## First runs with Gemini
 
-| Decision | Stated | Found, first run | Wrongly Missing, first run | Found, now | Wrongly Missing, now |
-|---|---|---|---|---|---|
-| Pages | 27 | 78% | 15% | 81% | 11% |
-| Functions | 43 | 65% | 16% | 63% | 19% |
-| Content | 20 | 45% | 50% | 50% | 45% |
-| Deadline | 20 | 70% | 20% | 70% | 20% |
-| Definition of done | 18 | 61% | 33% | 83% | 6% |
-| **All** | **128** | **65%** | **24%** | **69%** | **20%** |
+Each sample was read once, through the live site, on 29 and 30 December 2026.
 
-Wrongly Confirmed: 34 of 372 on the first run, 33 now. On the 50 new requests the rules found 64% on their first run and wrongly called 20% Missing. Points shown without the client's words: 0 every time.
+| Decision | First 100: stated | Found | Missing | Next 50: stated | Found | Missing | Newest 50: stated | Found | Missing |
+|---|---|---|---|---|---|---|---|---|---|
+| Pages | 27 | 85% | 11% | 20 | 90% | 5% | 16 | 88% | 6% |
+| Functions | 43 | 72% | 5% | 33 | 73% | 0% | 33 | 88% | 6% |
+| Content | 20 | 90% | 0% | 11 | 73% | 27% | 14 | 79% | 21% |
+| Deadline | 20 | 100% | 0% | 9 | 89% | 11% | 5 | 100% | 0% |
+| Definition of done | 18 | 67% | 17% | 8 | 63% | 25% | 11 | 27% | 55% |
+| **All** | **128** | **81%** | **6%** | **81** | **78%** | **9%** | **79** | **78%** | **15%** |
 
-**Only the first run is a fair test.** The rules were tuned on other posts from the same dataset, then scored once on these 100. We then looked at the misses and fixed some, so the "now" columns are no longer unseen data. After the first run we also corrected the scorer: "landing page" in the title and "landing page" in the text now count as the same words. The first-run figures above use the corrected scorer.
+Wrongly Confirmed: 24 of 372, 5 of 169 and 5 of 171. Points shown without the client's words: 0 of 664, 0 of 386 and 0 of 388.
+
+**The newest 50 are the fairest test.** We labelled them after the Hindi, chat and reply features were built, and committed the labels first. Calls that timed out or hit the free limit were sent again: four in the second sample, two in the third.
+
+**What the newest 50 showed.** Nine of the 12 wrongly Missing points were about content or the definition of done. Five of these nine came from clients with a finished design ("from Figma to Webflow"). The app asked them for the text and the finish line as if they had said nothing.
+
+## After the fixes
+
+| Sample | Found | Wrongly Missing | Wrongly Confirmed |
+|---|---|---|---|
+| First 100 | 81% → 89% | 6% → 2% | 6% → 5% |
+| Next 50 | 78% → 90% | 9% → 1% | 3% → 1% |
+| Newest 50 | 78% → 84% | 15% → 9% | 3% → 1% |
+| **All 200** | **80% → 88%** | **9% → 4%** | **5% → 3%** |
+
+The two older samples were read again by Gemini with today's prompt. For the newest 50 we used the answers from the first run. **We know all these requests now, so this table shows that the fixes work. It does not show how the app does on new requests.** For that, use the first runs.
+
+What we fixed: finished designs, quotes in text that lost its line breaks, lists the AI joined from separate lines, quotes too short to settle anything ("product photos" from "I will send product photos"), hopes and empty phrases filed as functions ("attract customers", "clear navigation"), pages named by what they are for, and "I want to update it myself".
+
+## Keyword rules only
+
+This is what a user gets when the AI is down.
+
+| Sample | Found, first run | Found, now | Wrongly Missing, first run | Wrongly Missing, now |
+|---|---|---|---|---|
+| First 100 | 65% | 70% | 24% | 18% |
+| Next 50 | 64% | 75% | 20% | 10% |
+| Newest 50 | 57% | 63% | 28% | 19% |
+
+Points shown without the client's words: 0 every time.
+
+## Hindi and Hinglish
+
+`hindi.json` holds 50 messages with 213 facts. Each fact has the client's words and what they mean: a yes, a no or a maybe. We wrote and labelled them before BriefReady could read Hindi, used 20 to build it, and kept 30 aside. Those 30 were read once, through the live site, on 30 December 2026.
+
+| 30 messages, 127 facts | Before | Now |
+|---|---|---|
+| Right: shown as the yes, no or maybe it is | 37 (29%) | 117 (92%) |
+| Too careful: Unclear although it was clear, or not found | 88 | 10 |
+| Wrong: a no shown as a yes, or the other way round | 2 | 0 |
+
+Points shown without the client's words: 0 of 178. `hindi-score.mjs` does the counting. It is plain JavaScript, so it also runs in a browser console.
 
 ## What to keep in mind
 
-- The dataset lost its line breaks, so sentences are glued together ("SmallDuration: Under 1 month"). Keyword rules suffer from that more than they would on a pasted message.
+- All labels were made with an AI assistant and checked by script for exact wording. No second person has checked them.
+- The Hindi messages were written with the assistant too. They are not from real clients, so real ones will score lower.
+- The English posts are job ads from February 2024. The dataset lost its line breaks, so sentences are glued together ("SmallDuration: Under 1 month").
 - Most of the wrongly Confirmed points are "responsive" and "SEO". The client did write them, but the labels do not count them as something the site must do.
-- The labels were made with an AI assistant and checked by script for exact wording. A second person has not checked them.
-- The posts are English job ads from February 2024. Chat messages from clients in India will differ.
+- In the first sample we had fixed a few keyword rules before Gemini read it. After the first run of the rules we also corrected the scorer: "landing page" in the title and "landing page" in the text now count as the same words. All figures here use the corrected scorer.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `audit_127_posts.csv` | The 127 posts we went through: 100 used, 27 left out with the reason |
-| `phrase_positions.csv` | Where each of the 128 phrases sits |
-| `second_audit.csv`, `second_positions.csv` | The same for the 50 newer requests. 59 posts read, 9 left out |
-| `reproduce.py` | Redraws both samples from the public dataset |
+| `audit_127_posts.csv`, `phrase_positions.csv` | First sample: 127 posts read, 100 used, and where each of the 128 phrases sits |
+| `second_audit.csv`, `second_positions.csv` | Second sample: 59 posts read, 50 used |
+| `third_audit.csv`, `third_positions.csv` | Third sample: 67 posts read, 50 used |
+| `reproduce.py` | Redraws all three from the public dataset |
 | `run.ts`, `score.ts` | Reads the posts, and scores the result |
+| `hindi.json`, `hindi-score.mjs` | The Hindi and Hinglish messages with their labels, and their scorer |
