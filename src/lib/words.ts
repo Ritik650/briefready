@@ -16,10 +16,10 @@ export const VAGUE: { name: string; share: number; test: RegExp; why: string }[]
 ];
 
 /** Promises about quality that nobody can test: how fast, how secure? */
-export const QUALITY = /\b(?:(?<!\b(?:it|this|done|ready|finished|very|as|super|really|cheap and|cheap &|quick and|good and) )fast(?:er|est)?(?:[- ](?:loading|website|site|app|performance))?(?! (?:turn|deliver|food|track|as|project|job|please|pls))|high[- ]performance|robust|scalable|secured?(?! (?:payment|checkout))|reliable|lightweight|bug[- ]free|error[- ]free)\b/i;
+export const QUALITY = /\b(?:(?:(?<!\b(?:it|this|done|ready|finished|very|as|super|really|cheap and|cheap &|quick and|good and) )fast|faster|fastest)(?:[- ](?:loading|website|site|app|performance))?(?! (?:turn|deliver|food|track|as|project|job|please|pls))|high[- ]performance|robust|scalable|secured?(?! (?:payment|checkout))|reliable|lightweight|bug[- ]free|error[- ]free)\b/i;
 
 /** Time words that name no date. */
-export const HURRY = /\b(?:asap|a\.s\.a\.p|(?:as|very|really|pretty|quite) (?:soon|fast|quick(?:ly)?|early)(?: as (?:possible|you can))?|urgent(?:ly)?|(?<!\b(?:loads?|loading|open|opens|run|runs|respond|responds|reply|navigate|find)\s)quickly|(?:quick|fast) (?:turn ?around|delivery|job|project|completion|start)|(?:done|finished|ready|completed?|it|this|deliver(?:ed|y)?) (?:super |very |really |cheap (?:and|&) )?(?:fast|quick)|(?<!\b(?:from you|you|reply|respond|talk|speak|coming|back|chat|touch|discuss)\s)soon|immediately|right away|straight ?away|at the earliest|in a hurry|promptly|swiftly|(?:tight|short|strict) (?:deadline|timeline)|no rush|yesterday)\b/i;
+export const HURRY = /\b(?:asap|a\.s\.a\.p|(?:as|very|really|pretty|quite) (?:soon|fast|quick(?:ly)?|early)(?: as (?:possible|you can))?|urgent(?:ly)?|(?<!\b(?:loads?|loading|open|opens|run|runs|respond|responds|reply|navigate|find)\s)quickly|(?:quick|fast) (?:turn ?around|delivery|job|project|completion|start)|(?:done|finished|ready|completed?|it|this|deliver(?:ed|y)?) (?:super |very |really |cheap (?:and|&) )?(?:fast|quick)|(?<!\b(?:from you|you|reply|respond|talk|speak|coming|back|chat|touch|discuss)\s)soon|immediately|right away|straight ?away|at the earliest|in a hurry|promptly|swiftly|(?:tight|short|strict|flexible) (?:deadline|timeline)|(?:date|deadline|timeline) (?:is |are )?(?:flexible|open|negotiable|not (?:fixed|decided))|no rush|yesterday)\b/i;
 
 export const HEDGE = /\b(?:maybe|may be|may (?:also )?(?:want|need|add|like)|perhaps|possibly|probably|might|if possible|if you can|ideally|preferably|not (?:yet )?(?:sure|decided|certain|finali[sz]ed)|unsure|undecided|don'?t know|do not know|either|kind of|sort of|something like|some sort of|or so|later(?: on)?|eventually|in (?:the )?future|someday|open to|would be nice|nice to have|good to have|optional(?:ly)?|thinking (?:of|about)|considering|i guess|i think|we think|roughly|approx(?:imately)?|around|about(?= \d)|tbd|tbc|to be (?:decided|confirmed))\b/i;
 
@@ -39,7 +39,7 @@ export const HAVE_NOT = /\b(?:don'?t|do not|doesn'?t|does not|haven'?t|have not)
 /** Names people say after "like". */
 export const BRANDS = "amazon|flipkart|airbnb|uber|ola|zomato|swiggy|blinkit|facebook|instagram|netflix|youtube|tinder|myntra|apple|unacademy|linkedin|whatsapp|upwork|fiverr|meesho|paytm|bookmyshow|oyo|nykaa|udemy|spotify|zepto|bigbasket|jiomart|snapdeal|ajio|etsy|ebay|alibaba|walmart|ikea|zoho|salesforce|trello|asana|slack|canva|pinterest|tik ?tok|snapchat|reddit|quora|telegram|discord|makemytrip|goibibo|cleartrip|booking\\.com|practo|urban ?(?:company|clap)|lenskart|byju'?s|vedantu|physics ?wallah|coursera|duolingo|khan academy|olx|quikr|99acres|magicbricks|naukri|indeed|shaadi\\.com|hotstar|cred|zerodha|groww|phonepe|rapido|dominos|starbucks|nike|tesla";
 const LIKE = /\blike (?:(?:here|this|that|these|the one|it is here)\s*)?[:(]?\s*(?:https?:\/\/|www\.)\S{1,160}|\blike (?!(?:an?|any|most|other|some|all|the|this|that|my|our|your) )[\w&.-]+(?:['’]s)? (?:web ?site|site|app|store|page|platform)\b|(?:(?<=\b(?:website|websites|site|app|apps|application|store|shop|platform|portal|something|design|page|marketplace|look|looks|looking|work|works|exactly|just|be|feel|feels|functionality|it)\s)like|\b(?:similar(?: functionality)? to|same as|(?:a )?clone of|inspired by|in the style of))\s+(?:the |our competitor )?((?:https?:\/\/|www\.)\S{1,160}|[\w-]+\.(?:com|in|co|org|net|io|app|ai)\b\S*|[A-Z][\w&'-]+(?:\s[A-Z][\w&'-]+)?|this (?:one|site|website|page|link)|these (?:sites|websites|pages))/;
-export const COMPARE = new RegExp(`${LIKE.source}|\\blike\\s+(?:${BRANDS})\\b`, "i");
+export const COMPARE = new RegExp(`${LIKE.source}|\\b(?:an? )?similar (?:web ?site|site|app|page|one|store|shop|design|platform)\\b(?! (?:to|like)\\b)|\\blike\\s+(?:${BRANDS})\\b`, "i");
 
 // Which language a clause is in. Hindi and Hinglish go through the phrase book in hindi.ts, anything else is left to a person.
 const MARATHI = /(?<![\p{L}\p{M}])(?:आहे|आहेत|नाही|पाहिजे|नको|नकोय|आणि|साठी|हवी|हवा|हवे|करायच[\p{L}\p{M}]*|माझ[\p{L}\p{M}]*|आमच[\p{L}\p{M}]*)(?![\p{L}\p{M}])/u;
@@ -64,6 +64,12 @@ export const NUM = `(?:\\d+(?:[.,]\\d+)*|${Object.keys(NUMBER_WORDS).join("|")})
 export const numbersIn = (s: string) =>
   (s.toLowerCase().match(new RegExp(`\\d+(?:[.,]\\d+)*|\\b(?:${Object.keys(NUMBER_WORDS).join("|")})\\b`, "g")) ?? [])
     .map((n) => String(NUMBER_WORDS[n] ?? n.replace(/,/g, "")));
+
+/** "In a week" is 1 week and 7 days, "2 months" is 60 days or 8 weeks. None of these is a new number. */
+export const daysIn = (s: string): string[] => [...s.matchAll(new RegExp(`\\b(an?|the|couple of|${NUM})[\\s-]+(?:\\w+ )?(day|week|fortnight|month|year)s?\\b`, "gi"))].flatMap((m) => {
+  const n = /^(?:an?|the)$/i.test(m[1]) ? 1 : /^couple/i.test(m[1]) ? 2 : Number(numbersIn(m[1])[0]);
+  return ({ day: [1], week: [1, 7], fortnight: [1, 2, 14], month: [1, 4, 30], year: [1, 12, 365] } as Record<string, number[]>)[m[2].toLowerCase()].map((x) => String(x * n));
+});
 
 const TIMES: [RegExp, number][] = [[/^(?:k|thousand)$/i, 1e3], [/^(?:lakhs?|lacs?)$/i, 1e5], [/^(?:million|m)$/i, 1e6], [/^crores?$/i, 1e7]];
 /** Each number in every way it can be written: "25k" is 25 and 25000. So "25,000" for "25 thousand" is not a new number. */

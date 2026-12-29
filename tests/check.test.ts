@@ -63,6 +63,10 @@ describe("the quote check: the AI proposes, code decides", () => {
     expect(point("project", "Redesign our school website", "Redesign our school website").quotes).toEqual(["Redesign our school website"]);
     expect(point("project", "nice looking website for my salon", "Need nice looking website for my salon").quotes).toEqual(["website for my salon"]);
   });
+  it("starts the project line with the thing itself", () => {
+    for (const said of ["I need to create a website for my shop", "We would like a website for my shop", "I want to have a website for my shop", "Turn it into a website for my shop"])
+      expect(point("project", said, `${said}.`).quotes[0], said).toBe("website for my shop");
+  });
   it("keeps vague words and comparisons out of the project line", () => {
     expect(point("project", "a modern website for our bakery in Pune").quotes).toEqual(["website for our bakery in Pune"]);
     expect(point("project", "an app where people can rent bikes, like Uber", "I want an app where people can rent bikes, like Uber but bikes").quotes).toEqual(["app where people can rent bikes"]);
