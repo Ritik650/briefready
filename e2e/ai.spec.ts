@@ -18,7 +18,7 @@ test("the AI lies four times and each lie is caught", async ({ page }) => {
   await expect(page.getByText("20,000")).toBeHidden();
   await expect(page.getByText("7 days")).toBeHidden();
   await page.getByText("How the AI was checked").click();
-  await expect(page.getByText("“budget is 20,000”: these words are not in the message.")).toBeVisible();
+  await expect(page.getByText("“budget is 20,000”: these words are not in the message")).toBeVisible();
 });
 
 test("the page says where the text goes before it is sent", async ({ page }) => {
