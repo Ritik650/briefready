@@ -54,3 +54,4 @@
 @media (max-width: 26rem) { .btn { padding-inline: 0.75rem; font-size: 0.95rem; } [role="tab"] { font-size: 0.95rem; } }
 @media (prefers-reduced-motion: no-preference) { .btn, .field { transition: background-color 0.12s, border-color 0.12s; } }
 @media (forced-colors: active) { .hl { outline: 1px solid; } .hl-on { outline-width: 3px; } }
+@media print { @page { margin: 18mm 16mm; } }
