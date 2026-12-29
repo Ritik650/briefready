@@ -78,6 +78,30 @@ describe("with the AI", () => {
     expect(find(r, "payments")[0].label).toBe("confirmed");
     expect(quotes(r, "functions", "confirmed").filter((q) => q !== "No login")).toEqual(["see the timetable"]);
   });
+  it("does not call an aim or a task for the builder a function, and lists them as one point", () => {
+    const text = "Website for our gym. It should attract new members, optimize for search engines, convert visitors through a contact form.";
+    const r = review(text, ai(["functions", "attract new members"], ["functions", "optimize for search engines"], ["functions", "convert visitors through a contact form"]));
+    expect(quotes(r, "functions", "unclear")).toEqual(["attract new members", "optimize for search engines"]);
+    expect(find(r, "functions", "unclear")).toHaveLength(1);
+    expect(quotes(r, "functions", "confirmed")).toEqual(["convert visitors through a contact form"]);
+    expect(review(text, ai(["functions", "attract new members"])).questions.find((q) => q.field === "functions")!.text).toBe("You wrote “attract new members”. What should people be able to do on the site? For example contact you, book or buy.");
+  });
+  it("files a platform name under platform", () => {
+    const r = review("Online shop for candles on WooCommerce", ai(["functions", "WooCommerce"]));
+    expect(quotes(r, "platform", "confirmed")).toEqual(["WooCommerce"]);
+    expect(quotes(r, "functions", "confirmed")).toEqual([]);
+  });
+  it("asks if a webpage is one page or a whole site", () => {
+    const r = review("I need a simple bio webpage", ai(["project", "a simple bio webpage"]));
+    expect(find(r, "pages", "unclear")[0].why).toBe("Could mean one page or a whole site");
+    expect(r.questions.find((q) => q.field === "pages")!.text).toBe("You wrote “a simple bio webpage”. Is that one page, or a site with several pages?");
+  });
+  it("a keyword rule never confirms a whole sentence because the AI read a part of it", () => {
+    const text = "I am looking to have the website finished in 2 weeks so hopefully you can help out with this. You will not be required to travel.";
+    const r = review(text, ai(["deadline", "in 2 weeks"]));
+    expect(r.points.filter((p) => p.label === "confirmed").map((p) => p.field)).toEqual(["project", "deadline"].filter((f) => r.points.some((p) => p.field === f && p.label === "confirmed")));
+    expect(find(r, "functions").every((p) => p.label === "missing")).toBe(true);
+  });
   it("flags “like Uber” even when the AI leaves it out", () => {
     const r = review("I want an app where people rent bikes, like Uber but bikes", ai(["project", "an app where people rent bikes, like Uber but bikes"], ["functions", "rent bikes"]));
     expect(quotes(r, "functions", "unclear")).toEqual(["like Uber"]);
@@ -102,6 +126,19 @@ describe("locate", () => {
     const s = locate("I can provide the pictures", text)!;
     expect(text.slice(s.start, s.end)).toBe("I can provide the pictures");
     expect(locate("log", "a blog and a catalog")).toBeNull();
+  });
+  it("copes with text whose line breaks were lost", () => {
+    const text = "Top Menu lines, search circle, cart option2. Below banner we can try WIXBut we love https://a.co/https://b.co/Please";
+    for (const [quote, want] of [["Top Menu lines, search circle, cart option", "Top Menu lines, search circle, cart option"], ["try WIX", "try WIX"], ["https://a.co/ https://b.co/", "https://a.co/https://b.co"]]) {
+      const s = locate(quote, text)!;
+      expect(text.slice(s.start, s.end)).toBe(want);
+    }
+  });
+  it("allows tidied punctuation, but never joins two sentences", () => {
+    const at = (q: string, t: string) => { const s = locate(q, t); return s && t.slice(s.start, s.end); };
+    expect(at("home about and contact", "Pages: home, about - and contact.")).toBe("home, about - and contact");
+    expect(at("we want no blog", "Is that all we want? No. Blog is needed")).toBeNull();
+    expect(at("we need no login", "This is what we need. No login screens yet")).toBeNull();
   });
   it("points at the right place after emoji and Hindi text", () => {
     const text = "🎉 नमस्ते! We need 5 pages";

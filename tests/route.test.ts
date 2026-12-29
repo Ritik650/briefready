@@ -18,7 +18,7 @@ it.each([[{}, 400], [{ text: "" }, 400], [{ text: " ?! " }, 400], [{ text: 5 }, 
   expect((await res.json()).error).toBeTruthy();
 });
 it("keeps working past the limit, on keyword rules", async () => {
-  for (let i = 0; i < 30; i++) await post({ text: "website" }, "2.2.2.2");
+  for (let i = 0; i < 60; i++) await post({ text: "website" }, "2.2.2.2");
   const res = await post({ text: "website" }, "2.2.2.2");
   expect(res.status).toBe(200);
   expect((await res.json()).notice).toContain("a lot in the last ten minutes");
