@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { check, isPoint } from "@/lib/check";
+import type { Field, Point } from "@/lib/types";
+import { BAKERY } from "./helpers";
+
+const run = (field: Field, quote: string, text = BAKERY, value?: string) => check({ field, quote, value, by: "ai" }, text);
+const point = (...a: Parameters<typeof run>) => { const r = run(...a); if (!isPoint(r)) throw new Error(`rejected: ${r.why}`); return r as Point; };
+
+describe("the quote check: the AI proposes, code decides", () => {
+  it("confirms the client's exact words and marks where they are", () => {
+    const p = point("pages", "Five pages: Home, Menu, About, Gallery and Contact");
+    expect(p.label).toBe("confirmed");
+    expect(BAKERY.slice(p.spans[0].start, p.spans[0].end)).toBe(p.quotes[0]);
+  });
+  it("ignores differences in case, spacing and curly quotes", () => {
+    expect(point("functions", "we   DON’T need a login", BAKERY).quotes[0]).toBe("We don't need a login");
+  });
+
+  it("1. refuses a quote that is not in the message", () => {
+    expect(run("functions", "customers can track their orders")).toMatchObject({ why: "These words are not in the message" });
+    expect(run("pages", "Six pages: Home, Menu, About, Gallery and Contact")).not.toHaveProperty("label");
+  });
+  it("1. refuses a match inside a longer word", () => {
+    expect(run("functions", "log", "Write a blog and a catalog")).not.toHaveProperty("label");
+  });
+  it("5. catches a number the client never said", () => {
+    expect(point("pages", "Five pages", BAKERY, "5 pages").label).toBe("confirmed");
+    expect(point("pages", "Five pages", BAKERY, "8 pages")).toMatchObject({ label: "unclear", why: "The AI read “8” here, but the client did not write it" });
+  });
+  it("3. puts back a “not” that the quote left out", () => {
+    const p = point("payments", "need a login");
+    expect(p).toMatchObject({ label: "confirmed", excluded: true, title: "Not needed", quotes: ["We don't need a login"] });
+  });
+  it("3. does not let a “not” spread to the next thought", () => {
+    expect(point("functions", "a gallery", "No blog, but we want a gallery").excluded).toBeUndefined();
+    expect(point("functions", "online booking", "We don't want ads. Add online booking").label).toBe("confirmed");
+  });
+  it.each(["not only", "no later than", "don't hesitate to"])("3. does not read “%s” as a refusal", (words) => {
+    expect(point("functions", "online booking", `It is ${words} online booking for guests`).excluded).toBeUndefined();
+  });
+  it("2. finds doubt around the quote, before or after it", () => {
+    expect(point("functions", "a blog")).toMatchObject({ label: "unclear", quotes: ["Maybe a blog"] });
+    expect(point("platform", "iOS", "Android first, iOS maybe later").label).toBe("unclear");
+    expect(point("platform", "Android", "Android first, iOS maybe later").label).toBe("confirmed");
+  });
+  it("4. a phrase must answer the decision it is filed under", () => {
+    expect(point("deadline", "Need it ASAP").why).toBe("No date given");
+    expect(point("deadline", "by Friday", "We need it by Friday").why).toBe("Depends on the day it was sent");
+    expect(point("pages", "a few pages", "Just a few pages").label).toBe("unclear");
+    expect(point("pages", "5-7 pages", "We need 5-7 pages").why).toBe("A range, not a number");
+    expect(point("pages", "five pages: Home, Menu and Contact", "five pages: Home, Menu and Contact").why).toBe("Says 5 pages but names 3");
+    expect(point("look", "modern").label).toBe("unclear");
+    expect(point("budget", "ASAP").label).toBe("unclear");
+  });
+  it("does not have it yet is not the same as does not want it", () => {
+    expect(point("content", "text", "We have photos but no text yet")).toMatchObject({ label: "unclear", why: "The client does not have this yet" });
+    expect(point("look", "a logo", "We don't have a logo")).toMatchObject({ label: "unclear", why: "The client does not have this yet" });
+  });
+});
