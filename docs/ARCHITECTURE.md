@@ -70,6 +70,7 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 - The page says where the text goes before it is sent.
 - Phone numbers and emails are masked before the AI call. Names and addresses are not.
 - Messages are not stored or logged. Only the reason for an AI failure is logged.
+- The four examples are our own text. Gemini reads each of them once a day and that answer is kept, so an example opens fast.
 - Each answer carries a `server-timing` header with the AI's time, the model and the number of tries, so slow reviews can be traced without seeing the text.
 - The key stays on the server and travels in a header, not in the address.
 - On Gemini's free tier, Google may use the text to improve its products. The page says so, unless `GEMINI_PAID=true` is set for a paid key.
