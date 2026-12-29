@@ -1,8 +1,10 @@
 "use client";
 import { type KeyboardEvent, type ReactNode, useMemo, useState } from "react";
-import { briefText, checklistText, draftQuestions, editLine, type Ask, type Item, type Line, questionsText, SHOWN } from "@/lib/brief";
-import type { Draft } from "@/lib/draft";
-import type { Point, Review } from "@/lib/types";
+import { bare, because, briefText, checklistText, confirmText, editLine, type Ask, type Item, type Line, questionsText, SHOWN } from "@/lib/brief";
+import { type Draft, inLanguage } from "@/lib/draft";
+import type { Lang } from "@/lib/questions";
+import { questionsFor } from "@/lib/review";
+import type { Change, Point, Review } from "@/lib/types";
 import { CopyButton, Field, Icon, Remove } from "./ui";
 
 export const TABS = ["Review", "Draft brief", "Checklist", "Questions"] as const;
@@ -31,7 +33,37 @@ const Said = ({ children }: { children: string }) => <span className="font-serif
 const Actions = ({ children }: { children: ReactNode }) => <div className="sticky bottom-0 mt-8 flex items-center gap-2 border-t sm:gap-3 border-line bg-white py-3 sm:py-4">{children}</div>;
 
 // ---------- Review
-export function ReviewTab({ review, active, onPick, asks, onTab, notice }: { review: Review; active: string; onPick: (id: string) => void; asks: Ask[]; onTab: (t: Tab) => void; notice: ReactNode }) {
+const HOW: Record<Change["kind"], string> = { settled: "Settled", changed: "Changed", new: "New", dropped: "Dropped", reopened: "Open again" };
+/** What the reply did, before anything else: this is what a freelancer needs to see first. */
+function Changes({ changes, onPick, onUndo }: { changes: Change[]; onPick: (id: string) => void; onUndo?: () => void }) {
+  const price = changes.some((c) => c.kind === "changed" || c.kind === "new" || c.kind === "dropped");
+  return (
+    <section aria-label="What the reply changed" className="mt-5 rounded-lg bg-panel p-4 sm:p-5">
+      <div className="flex items-baseline justify-between gap-4">
+        <h3 className="text-lg font-bold">{changes.length ? "What the reply changed" : "The reply settled nothing new"}</h3>
+        {onUndo && <button type="button" className="link shrink-0 text-sm" onClick={onUndo}>Undo the reply</button>}
+      </div>
+      {changes.length === 0 && <p className="mt-1 text-soft">Nothing in it answers an open question. It is kept below the message.</p>}
+      <ul className="-mx-2 mt-2">
+        {changes.map((c, i) => (
+          <li key={i}>
+            <button type="button" onClick={() => onPick(c.id)} className="grid w-full gap-x-4 rounded-md px-2 py-2 text-left hover:bg-white sm:grid-cols-[6.5rem_1fr]">
+              <span className={`font-semibold ${c.kind === "settled" ? "text-yes-ink" : "text-ask-ink"}`}>{HOW[c.kind]}</span>
+              <span>
+                {c.title}: <Said>{c.now}</Said>
+                {c.was && <span className="block text-sm text-soft">Before: <Said>{c.was}</Said></span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {price && <p className="mt-2 text-sm">Something was added or changed. Check your price and your date before you agree.</p>}
+    </section>
+  );
+}
+
+interface ReviewProps { review: Review; active: string; onPick: (id: string) => void; asks: Ask[]; lang: Lang; onTab: (t: Tab) => void; notice: ReactNode; changes: Change[]; onUndo?: () => void }
+export function ReviewTab({ review, active, onPick, asks, lang, onTab, notice, changes, onUndo }: ReviewProps) {
   const by = (l: Point["label"]) => review.points.filter((p) => p.label === l);
   const [yes, ask, gap] = [by("confirmed"), by("unclear"), by("missing")];
   const n = asks.filter((a) => a.on && a.text.trim()).length;
@@ -42,6 +74,8 @@ export function ReviewTab({ review, active, onPick, asks, onTab, notice }: { rev
         <span>
           <span className="font-serif text-[1.08rem]">{p.quotes.map((x) => `“${x}”`).join(", ")}</span>
           {p.label === "unclear" && <span className="block text-sm text-ask-ink">{p.why}</span>}
+          {p.asked && <span className="block text-sm text-soft">{p.agreed ? "You asked" : "Answer to"}: {bare(p.asked)}</span>}
+          {p.was && <span className="block text-sm text-soft">Before: “{p.was.join("”, “")}”</span>}
         </span>
       </button>
     </li>
@@ -58,13 +92,14 @@ export function ReviewTab({ review, active, onPick, asks, onTab, notice }: { rev
     <>
       <ul className="mt-5 flex flex-wrap gap-x-3.5 gap-y-1 sm:gap-x-6">{jump("confirmed", yes.length)}{jump("unclear", ask.length)}{jump("missing", gap.length)}</ul>
       {notice}
+      {onUndo && <Changes changes={changes} onPick={onPick} onUndo={onUndo} />}
       {group("confirmed", "Confirmed", yes.length ? "The client’s exact words. Select one to see where they said it." : "Nothing in the message is clear enough to build from yet.", yes.length, <ul className="-mx-3">{yes.map(row)}</ul>)}
       {ask.length > 0 && group("unclear", "Unclear", "Mentioned, but not settled. Do not build from these yet.", ask.length, <ul className="-mx-3">{ask.map(row)}</ul>)}
       {gap.length > 0 && group("missing", "Missing", review.engine === "ai" ? "The message does not mention these." : "Not found by the keyword rules. Please check the message yourself.", gap.length,
         <ul className="mt-3 flex flex-wrap gap-2">{gap.map((p) => <li key={p.id} className="gap-tag">{p.title}</li>)}</ul>)}
       <Actions>
-        <CopyButton main label={n === 1 ? "Copy 1 question" : `Copy ${n} questions`} text={() => questionsText(asks, "chat")} disabled={!n} />
-        <button type="button" className="btn btn-side" onClick={() => onTab("Draft brief")}>Open draft brief</button>
+        {n > 0 && <CopyButton main label={n === 1 ? "Copy 1 question" : `Copy ${n} questions`} text={() => questionsText(asks, "chat", lang)} />}
+        <button type="button" className={`btn ${n ? "btn-side" : "btn-main"}`} onClick={() => onTab("Draft brief")}>Open draft brief</button>
       </Actions>
     </>
   );
@@ -77,7 +112,7 @@ const newId = () => `new-${Date.now()}-${count++}`;
 
 // ---------- Draft brief
 export function BriefTab({ draft, set, onRemove, onLine }: { draft: Draft; set: Set; onRemove: (what: string, undo: Partial<Draft>) => void; onLine: (id: string) => void }) {
-  const { lines, text } = draft;
+  const { lines, words } = draft;
   const [fresh, setFresh] = useState(""); // a new line takes the cursor as soon as it appears
   const put = (id: string, f: (l: Line) => Line) => set({ lines: lines.map((l) => (l.id === id ? f(l) : l)) });
   const remove = (l: Line) => { set({ lines: lines.filter((x) => x !== l) }); onRemove(l.title || "Line", { lines }); };
@@ -97,9 +132,10 @@ export function BriefTab({ draft, set, onRemove, onLine }: { draft: Draft; set: 
         <div className="min-w-0">
           <div className="flex gap-1.5">
             <Field id={l.id} onFocus={() => onLine(l.id)} aria-label={l.title || "New line"} value={l.text} placeholder={l.field === "extra" ? "What was agreed" : "To be confirmed"} className={l.from === "client" ? "font-serif text-[1.08rem]" : ""}
-              onChange={(e) => put(l.id, (x) => editLine(x, e.target.value, text))} />
+              onChange={(e) => put(l.id, (x) => editLine(x, e.target.value, words))} />
             <Remove name={l.title || "this line"} onClick={() => remove(l)} />
           </div>
+          {l.from === "client" && because(l) && <p className="mt-1 mr-11 text-sm text-soft">{because(l).replace(/^./, (c) => c.toUpperCase())}</p>}
           {(mine || (l.quote && l.from !== "client")) && (
             <div className="mt-1.5 mr-11 text-sm">
               {mine && <Field aria-label={`How you know: ${l.title}`} placeholder="How do you know? For example: client said it on a call" value={l.note} className="mb-1.5 text-sm" onChange={(e) => put(l.id, (x) => ({ ...x, note: e.target.value }))} />}
@@ -120,14 +156,17 @@ export function BriefTab({ draft, set, onRemove, onLine }: { draft: Draft; set: 
   };
   return (
     <>
-      <p className="mt-6 max-w-[38rem] text-soft">Edit anything. A line you change is marked “Added by you”, so your words never pass as the client’s.</p>
+      <p className="mt-6 max-w-[38rem] text-soft">Edit anything. A line you change is marked “Added by you”, so your words never pass as the client’s. “Copy for the client” is a short summary with the open questions, so they can answer in one go.</p>
       {part("Confirmed by the client", "Word for word from the message.", "client")}
       {part("To be confirmed", "Fill these in as answers arrive.", "open")}
       {part("Your own lines", "Not in the client’s message.", "you")}
-      <button type="button" className="btn btn-side mt-4" onClick={add}>Add a line</button>
+      <div className="mt-4 flex gap-2 sm:gap-3">
+        <button type="button" className="btn btn-side" onClick={add}>Add a line</button>
+        <button type="button" className="btn btn-side" onClick={() => window.print()}>Print or save as PDF</button>
+      </div>
       <Actions>
         <CopyButton main label="Copy the full brief" text={() => briefText(draft)} />
-        <span className="hidden text-sm text-soft sm:inline">With the checklist, the questions and the original message.</span>
+        <CopyButton label="Copy for the client" text={() => confirmText(draft, draft.lang)} />
       </Actions>
     </>
   );
@@ -181,10 +220,10 @@ export function ChecklistTab({ draft, set, onRemove }: { draft: Draft; set: Set;
 
 // ---------- Questions
 export function QuestionsTab({ draft, set }: { draft: Draft; set: Set }) {
-  const { asks, review } = draft;
+  const { asks, review, lang } = draft;
   const [fresh, setFresh] = useState("");
   const put = (id: string, change: Partial<Ask>) => set({ asks: asks.map((a) => (a.id === id ? { ...a, ...change } : a)) });
-  const original = useMemo(() => new Map(draftQuestions(review).map((a) => [a.id, a.text])), [review]);
+  const original = useMemo(() => new Map(questionsFor(review.points, draft.words, review.kind, lang).map((a) => [a.id, a.text])), [review, draft.words, lang]);
   const on = asks.filter((a) => a.on && a.text.trim()).length;
   const row = (a: Ask) => (
     <li key={a.id} className="flex items-start gap-3 py-1.5">
@@ -204,7 +243,14 @@ export function QuestionsTab({ draft, set }: { draft: Draft; set: Set }) {
   if (!asks.length) return <p className="mt-7">Every decision is settled. There is nothing to ask.</p>;
   return (
     <>
-      <section className="mt-7" aria-label="Ask first">
+      <fieldset className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1">
+        <legend className="sr-only">Language of the questions</legend>
+        <span aria-hidden className="text-soft">Ask in</span>
+        {([["en", "English"], ["hi", "Hinglish"]] as const).map(([l, name]) => (
+          <label key={l} className="flex min-h-8 items-center gap-2"><input type="radio" name="lang" checked={lang === l} onChange={() => set(inLanguage(draft, l))} className="size-4.5 accent-blue" />{name}</label>
+        ))}
+      </fieldset>
+      <section className="mt-6" aria-label="Ask first">
         <h3 className="text-lg font-bold">Ask first</h3>
         <p className="text-soft">The five gaps that cost most if you guess. Untick any you do not want to send.</p>
         <ul className="mt-2">{first.map(row)}</ul>
@@ -218,8 +264,8 @@ export function QuestionsTab({ draft, set }: { draft: Draft; set: Set }) {
         </section>
       )}
       <Actions>
-        <CopyButton main label={on === 1 ? "Copy 1 question" : `Copy ${on} questions`} text={() => questionsText(asks, "chat")} disabled={!on} />
-        <CopyButton label="Copy as email" text={() => questionsText(asks, "email")} disabled={!on} />
+        <CopyButton main label={on === 1 ? "Copy 1 question" : `Copy ${on} questions`} text={() => questionsText(asks, "chat", lang)} disabled={!on} />
+        <CopyButton label="Copy as email" text={() => questionsText(asks, "email", lang)} disabled={!on} />
       </Actions>
     </>
   );
