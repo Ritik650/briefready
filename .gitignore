@@ -1,0 +1,12 @@
+node_modules
+.next
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+test-results
+playwright-report
+
+# Other people's job posts. eval/reproduce.py rebuilds this file from the public dataset.
+eval/posts.json
+upwork-jobs.csv
