@@ -5,14 +5,25 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 ## One message, start to finish
 
 1. **Browser** posts the text to `/api/review`. The limit is 8,000 characters. Longer text is refused with the exact overshoot, never cut.
-2. **`hideContacts`** masks phone numbers and emails with the same number of characters, so every position in the text stays true.
-3. **`readWithGemini`** sends the masked text and a fixed JSON shape. Gemini returns a list of `{ field, quote, value }`. Zod checks the shape again.
-4. **`check`** finds each quote in the original and decides the label. This is the core of the product. When a quote is too short to settle anything, it reads the sentence around it.
-5. **`review`** moves words that the AI filed under the wrong decision. "WooCommerce" goes from functions to platform, "load fast" to the finish line.
-6. **`propose`** runs keyword rules on every message, not only when the AI fails. What the AI missed comes back as Unclear, not Missing.
-7. **`gaps`** walks through the 12 decisions. Any with no point becomes Missing.
-8. **`askAll`** fills fixed question templates with the client's phrase and ranks them by what a wrong guess costs.
+2. **`readChat`** looks for a chat: WhatsApp on Android, iPhone and the web, Telegram, or "Name: text" on every line. The user confirms who the client is. All other lines are blanked with spaces, so every position in the text stays true.
+3. **`hideContacts`** masks phone numbers and emails with the same number of characters, for the same reason.
+4. **`readWithGemini`** sends the masked text and a fixed JSON shape. Gemini returns a list of `{ field, quote, value, stance }`. Zod checks the shape again.
+5. **`check`** finds each quote in the original and decides the label. This is the core of the product. When a quote is too short to settle anything, it reads the sentence around it. Hindi goes through the phrase book first.
+6. **`review`** moves words that the AI filed under the wrong decision. "WooCommerce" goes from functions to platform, "load fast" to the finish line.
+7. **`propose`** runs keyword rules on every message, not only when the AI fails. What the AI missed comes back as Unclear, not Missing.
+8. **`complete`** walks through the 12 decisions. Any with no point becomes Missing. Then `askAll` fills fixed question templates with the client's phrase and ranks them by what a wrong guess costs.
 9. **Browser** turns the result into an editable brief, checklist and questions, and saves them in `localStorage`.
+
+## The reply
+
+The browser sends the reply to the same route, with the questions that were asked. `followUp` then runs in the browser:
+
+1. **`splitAnswers`** matches answers with questions: by number, by the copied question, or line by line.
+2. **`answerPoint`** reads each answer together with its question. "me" is a full answer to "Who will write the text?", "ok" is none. Words that clearly speak of another question go there, because people skip a number.
+3. Everything else in the reply is read like a first message.
+4. **`settle`** puts each new point into the brief. The newest words win, and the old ones stay visible beside them. The user's own edits, ticks and added lines are kept. One Undo brings the old brief back.
+
+A chat uses the same `answerPoint` for "How many pages?" and "5". A "yes" confirms the freelancer's words, and the screen shows both sides.
 
 ## Files
 
@@ -20,13 +31,18 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 |---|---|
 | `src/lib/check.ts` | The quote check. Start here |
 | `src/lib/review.ts` | Joins AI and rules, finds clashes and gaps |
+| `src/lib/hindi.ts` | The phrase book: Hindi and Hinglish to rough English, with positions mapped back |
+| `src/lib/chat.ts` | Finds the messages and the people in a pasted chat |
+| `src/lib/answers.ts` | Reads a short answer together with its question |
+| `src/lib/reply.ts` | Brings a reply or a chat into the review |
 | `src/lib/rules.ts` | The keyword reader |
 | `src/lib/decisions.ts` | The 12 decisions, and when a phrase settles one |
 | `src/lib/vague.ts` | Finds words that settle nothing: "modern", "fast", "ASAP", "attract customers" |
-| `src/lib/words.ts` | The word lists: vague words, doubt, refusals |
+| `src/lib/words.ts` | The word lists: vague words, doubt, refusals, and which language a line is in |
 | `src/lib/text.ts` | Finding quotes, clauses, hiding contacts |
-| `src/lib/questions.ts` | Question templates and their order |
+| `src/lib/questions.ts` | Question templates in English and Hinglish, and their order |
 | `src/lib/brief.ts` | Brief, checklist, edit rule, copied text |
+| `src/lib/draft.ts` | Everything on screen, saved in the browser |
 | `src/lib/gemini.ts` | The only file that talks to the AI |
 | `src/app/api` | `review` does the work, `status` says which reader is on |
 | `src/components` | The screens |
@@ -39,7 +55,11 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 
 **"Not" and "maybe" are read from the clause, not the quote.** AI quotes are often too short: "a blog" from "Maybe a blog later". The check reads up to seven words back and three forward, inside the same clause, and widens the quote when it finds one.
 
-**What we cannot read, we do not confirm.** The first live test showed "login nahi chahiye" (no login wanted) as Confirmed, because the "not" check knows English only. Now any phrase with Hindi or other non-English words is Unclear, with a note to check it.
+**Hindi gets the same checks, not a second set.** The checks know English, so a Hindi clause is first turned into rough English: "login nahi chahiye" becomes "login not needed". Nobody sees that English. It only feeds the checks, and every position maps back to the client's own words. In Hindi the "no" stands at the end of the clause, so the check looks further ahead there and ties it to the words before it.
+
+**Two readers must agree on a yes.** Gemini also says if the client wants something, refuses it or is unsure. When our code reads a yes and the AI heard anything else, the point is Unclear.
+
+**What we cannot read, we do not confirm.** The first live test showed "login nahi chahiye" as Confirmed, because the "not" check knew English only. Hindi now has its phrase book. Marathi, Tamil and other languages stay Unclear, with a note to check them.
 
 **Questions are templates.** They are predictable, quick, and cannot contain a guess. The price is less variety.
 
@@ -58,7 +78,8 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 | Gemini has not answered after 1.8 seconds | The other model starts too, and the first good answer wins |
 | Gemini takes over 14 seconds, is down, or answers in the wrong shape three times | Keyword rules with a notice, and "Try the AI again" |
 | The connection died without the browser knowing, as on weak mobile networks | The page sends a ping along with the message. No ping back in 1.5 seconds, and it asks again over a new connection |
-| Our server does not answer in 8 seconds | The same rules run in the browser, with a notice |
+| Our server does not answer in 8 seconds | The same rules run in the browser, with a notice. The same goes for a reply |
+| We guess the wrong person as the client | The page asks "Who is the client?" before the review, and the answer can be changed |
 | More than 60 AI reviews in 10 minutes from one visitor | Keyword rules, with a notice |
 | Text over 8,000 characters | How many characters to trim |
 | The message gives orders to the AI | It is read as ordinary text. Even if the AI obeys, the check still needs the client's words |
@@ -70,11 +91,11 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 - The page says where the text goes before it is sent.
 - Phone numbers and emails are masked before the AI call. Names and addresses are not.
 - Messages are not stored or logged. Only the reason for an AI failure is logged.
-- The four examples are our own text. Gemini reads each of them once a day and that answer is kept, so an example opens fast.
+- The five examples are our own text. Gemini reads each of them once a day and that answer is kept, so an example opens fast.
 - Each answer carries a `server-timing` header with the AI's time, the model and the number of tries, so slow reviews can be traced without seeing the text.
 - The key stays on the server and travels in a header, not in the address.
 - On Gemini's free tier, Google may use the text to improve its products. The page says so, unless `GEMINI_PAID=true` is set for a paid key.
 
 ## Accessibility
 
-Each label has a word, a sign and a colour. Highlights differ by underline as well as colour. Everything works by keyboard. axe-core reports no problems on any of the five screens, on desktop and phone sizes. We have not tested with a screen reader yet.
+Each label has a word, a sign and a colour. Highlights differ by underline as well as colour. Everything works by keyboard. axe-core reports no problems on the paste screen, the chat, the reply box, the result of a reply and all four tabs, on desktop and phone sizes. We have not tested with a screen reader yet.
