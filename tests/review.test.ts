@@ -169,6 +169,19 @@ describe("with the AI", () => {
     expect(quotes(review("I have the design. Turn it into a Webflow site.", ai(["project", "Turn it into a Webflow site"])), "project")).toEqual(["Webflow site"]);
     expect(quotes(review("I need a portfolio.", ai(["project", "I need a portfolio"])), "project")).toEqual(["portfolio"]);
   });
+  it("asks what kind of thing it is when the client never says so", () => {
+    const text = "Please make something nice for our restaurant so people can see the menu.";
+    const r = review(text, { kind: "site", ...ai(["project", "something nice for our restaurant"], ["functions", "people can see the menu"]) });
+    expect(find(r, "project").map((p) => [p.label, p.why])).toEqual([["unclear", "Does not say if it is a website, an app or something else"]]);
+    expect(r.questions[0]).toMatchObject({ field: "project", text: "You wrote “something nice for our restaurant”. Should it be a website, an app or something else?" });
+    expect(find(review("Translate my book into Hindi.", { kind: "other", ...ai(["project", "Translate my book into Hindi"]) }), "project").map((p) => p.label)).toEqual(["confirmed"]);
+  });
+  it("does not take a part of the site for the project", () => {
+    const yoga = "I run a yoga studio. Want class timetable, online booking and a members area with videos.";
+    expect(find(review(yoga, { kind: "site", ...ai(["project", "yoga studio"]) }), "project").map((p) => [p.label, ...p.quotes])).toEqual([["unclear", "yoga studio"]]);
+    expect(review(yoga, null)).toMatchObject({ kind: "site" });
+    expect(find(review(yoga, null), "project").map((p) => p.label)).toEqual(["missing"]);
+  });
   it("counts a landing page as one page when the AI files it as the project only", () => {
     const r = review("I need a landing page for my gym.", ai(["project", "landing page for my gym"]));
     expect(quotes(r, "pages", "confirmed")).toEqual(["landing page"]);

@@ -32,6 +32,41 @@ describe("matching answers with questions", () => {
   ])("%s", (_, reply, want) => expect(parts(reply)).toEqual(want));
 });
 
+describe("the client first forgot to say what they need", () => {
+  const nice = (reply: string) => {
+    const text = "Please make something nice for our restaurant so people can see the menu.";
+    const d = newDraft(text, review(text, { kind: "site", proposals: suggest(["project", "something nice for our restaurant"], ["functions", "people can see the menu"]) }));
+    return applyReply(d, reply, null);
+  };
+  it("settles the project, and keeps the old words beside it", () => {
+    const next = nice("1. A website please\n2. Home, Menu and Contact");
+    expect(points(next, "project").map((p) => [p.quotes, p.was])).toEqual([[["website"], ["something nice for our restaurant"]]]);
+    expect(moves(next)).toContain("settled Project");
+    expect(next.review.kind).toBe("site");
+    expect(next.asks.some((a) => a.field === "project")).toBe(false);
+  });
+  it("switches to the app questions when it turns out to be an app", () => {
+    const next = nice("1. An app for Android");
+    expect(next.review.kind).toBe("app");
+    expect(next.review.points.find((p) => p.field === "pages")?.title).toBe("Screens");
+    expect(next.review.points.some((p) => p.field === "hosting")).toBe(false);
+  });
+  it("stays open when the answer names nothing either", () => {
+    expect(points(nice("1. You are the expert, suggest something"), "project")).toEqual([]);
+    expect(points(nice("1. For my family restaurant"), "project")).toEqual([]);
+  });
+  it("works when nothing at all was said about the project", () => {
+    const d = draft("Hello, please call me. Budget is 20,000."), next = applyReply(d, "1. A website for my bakery", null);
+    expect(d.asks[0].text).toBe("What do you need me to make, and who is it for?");
+    expect(said(next, "project")).toEqual(["website for my bakery"]);
+    expect(next.review.kind).toBe("site");
+  });
+  it("does not read the answer to a question that the user added as the project", () => {
+    const d = draft(ONE_LINE), next = applyReply({ ...d, asks: [{ id: "new-1", field: "project", text: "Do you know my friend Ravi?", on: true }, ...d.asks] }, "1. He built an app for us\n2. 10 March 2027", null);
+    expect(said(next, "project")).toEqual(["website"]);
+  });
+});
+
 describe("a reply updates the brief", () => {
   it("settles open points with the client's words, and shows which question they answer", () => {
     const d = draft(ONE_LINE), next = applyReply(d, answer(d, { pages: "Home, Services and Contact", deadline: "10 March 2027", content: "I will send both", done: "me", functions: "People can book a visit" }), null);
