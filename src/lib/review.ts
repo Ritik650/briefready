@@ -1,15 +1,17 @@
 import { check, isPoint } from "./check";
-import { IMAGE_PART, INFO, LOGIN, ONE_PAGE, PAGE_COUNT, pageNames, PAY, SELLS, TEXT_PART, titleOf } from "./decisions";
+import { IMAGE_PART, INFO, LOGIN, ONE_PAGE, PAGE_COUNT, pageNames, PAY, PLATFORM, SELLS, TEXT_PART, titleOf } from "./decisions";
 import { askAll } from "./questions";
 import { ATTRIBUTE, comparisons, findProject, guessKind, propose } from "./rules";
-import { clauseOf, clauses, locate, overlaps, slice, tidy } from "./text";
+import { clauses, locate, overlaps, slice, tidy } from "./text";
 import { DECISIONS, type Decision, type Field, type Kind, type Point, type Proposal, type Rejected, type Review, type Span } from "./types";
-import { HURRY, numbersIn, QUALITY, VAGUE } from "./words";
+import { aims, hurry, untestable, vagueStyle } from "./vague";
+import { numbersIn } from "./words";
 
 /** Decisions where a client can say several things at once. */
 const MANY = new Set<Field>(["functions", "content", "payments", "look", "platform", "done", "audience"]);
 const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
-const covers = (a: Span[], b: Span[]) => a.some((x) => b.some((y) => Math.min(x.end, y.end) - Math.max(x.start, y.start) >= 0.6 * Math.min(x.end - x.start, y.end - y.start)));
+/** The same phrase, give or take a word. */
+const covers = (a: Span[], b: Span[]) => a.some((x) => b.some((y) => Math.min(x.end, y.end) - Math.max(x.start, y.start) >= 0.6 * Math.max(x.end - x.start, y.end - y.start)));
 
 const has = (p: Point, re: RegExp) => p.quotes.some((x) => re.test(x));
 
@@ -35,11 +37,11 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
     const r = check(p, text, kind, readable, all);
     if (!isPoint(r)) return void rejected.push(r);
     if (onlyIfNew && r.field !== "project" && !r.excluded) {
-      const read = points.find((q) => q.by === "ai" && q.label === "confirmed" && !q.excluded && q.field !== "project" && covers(q.spans, r.spans));
-      if (read && r.label === "confirmed") {
-        // The AI did read this phrase, but filed "pay fees online" as a function. It is about payment.
-        if (read.field === "functions" && r.field === "payments") { read.field = r.field; read.title = r.title; return; }
-      } else {
+      const read = points.find((q) => q.by === "ai" && q.label === "confirmed" && !q.excluded && q.field !== "project" && q.spans.some((a) => r.spans.some((b) => overlaps(a, b))));
+      const same = read && covers(read.spans, r.spans);
+      // The AI did read this phrase, but filed "pay fees online" as a function. It is about payment.
+      if (same && read.field === "functions" && r.field === "payments") { read.field = r.field; read.title = r.title; return; }
+      if (r.label === "confirmed" && !same) {
         // The AI read the message and did not see this. Never call it Missing, and never call it settled.
         r.label = "unclear";
         r.why = "Found by keyword search. Please check";
@@ -49,7 +51,9 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
     points = join(points, r);
   };
 
-  ai?.proposals.flatMap(halves).forEach((p) => take(p));
+  // "WooCommerce" is a platform, even when the AI files it as something the site must do.
+  const refile = (p: Proposal): Proposal => (p.field === "functions" && new RegExp(`^\\W*(?:${PLATFORM.source})\\W*$`, "i").test(p.quote) ? { ...p, field: "platform" } : p);
+  ai?.proposals.map(refile).flatMap(halves).forEach((p) => take(p));
   const seen = new Set(points.map((p) => p.field));
   for (const p of propose(text)) if (!ai) take(p); else if (!seen.has(p.field)) take(p, true);
 
@@ -57,33 +61,8 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
   for (const s of comparisons(text)) if (!points.some((p) => p.field !== "project" && p.spans.some((x) => overlaps(x, s))))
     take({ field: kind === "app" ? "functions" : "look", quote: slice(text, s), at: s, by: "rules" });
 
-  const refused = points.filter((p) => p.excluded).flatMap((p) => p.spans);
-  const free = (s: Span) => !refused.some((r) => overlaps(r, s));
-  const style: { span: Span; why: string }[] = [];
-  for (const v of VAGUE) for (const m of text.matchAll(new RegExp(v.test.source, "gi"))) {
-    const span = { start: m.index, end: m.index + m[0].length };
-    if (free(span) && !style.some((x) => overlaps(x.span, span) || slice(text, x.span).toLowerCase() === m[0].toLowerCase())) style.push({ span, why: v.why });
-  }
-  if (style.length) {
-    const top = style.slice(0, 6).sort((a, b) => a.span.start - b.span.start);
-    const old = points.find((p) => p.field === "look" && p.label === "unclear" && top.some((t) => p.spans.some((s) => overlaps(s, t.span))));
-    if (old) points = points.filter((p) => p !== old);
-    points.push({ id: `look-v${top[0].span.start}`, field: "look", title: titleOf("look", kind), label: "unclear", spans: top.map((t) => t.span), quotes: top.map((t) => slice(text, t.span)), why: style[0].why, by: old?.by ?? "rules" });
-  }
-  const tested: Span[] = [...text.matchAll(new RegExp(QUALITY.source, "gi"))].map((m) => ({ start: m.index, end: m.index + m[0].length })).filter(free).slice(0, 3);
-  if (tested.length && !points.some((p) => p.field === "done" && p.label !== "missing"))
-    points.push({ id: `done-v${tested[0].start}`, field: "done", title: titleOf("done", kind), label: "unclear", spans: tested, quotes: tested.map((s) => slice(text, s)), why: "Cannot be checked as written", by: "rules" });
-  if (!points.some((p) => p.field === "deadline" && p.label === "confirmed")) {
-    const rush: Span[] = [];
-    for (const m of text.matchAll(new RegExp(HURRY.source, "gi"))) {
-      const at = { start: m.index, end: m.index + m[0].length }, c = clauseOf(text, at, all);
-      // Show the whole thought when it is short: "Need it ASAP, the festival rush starts soon".
-      const span = tidy(text, slice(text, c).split(/\s+/).length <= 9 && !points.some((p) => p.label === "confirmed" && p.spans.some((s) => overlaps(s, c))) ? c : at);
-      if (/\b(?:hire|hiring|start|join|apply|grab|catch|available|availability)\b/i.test(slice(text, c))) continue;
-      if (free(at) && !rush.some((r) => overlaps(r, span))) rush.push(span);
-    }
-    if (rush.length && !points.some((p) => p.field === "deadline")) points.push({ id: `deadline-v${rush[0].start}`, field: "deadline", title: titleOf("deadline", kind), label: "unclear", spans: rush.slice(0, 3), quotes: rush.slice(0, 3).map((s) => slice(text, s)), why: "No date given", by: "rules" });
-  }
+  points = vagueStyle(text, aims(points), kind);
+  points.push(...untestable(text, points, kind), ...hurry(text, points, kind, all));
 
   conflicts(points);
 
