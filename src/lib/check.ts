@@ -1,8 +1,10 @@
-import { gapIn, titleOf } from "./decisions";
-import { clauseOf, clauses, locate, slice, tidy } from "./text";
-import type { Kind, Point, Proposal, Rejected, Span } from "./types";
+import { EVENT_DAY, gapIn, titleOf } from "./decisions";
+import { clauseOf, clauses, locate, locateParts, slice, tidy } from "./text";
+import type { Field, Kind, Point, Proposal, Rejected, Span } from "./types";
 import { HAVE_NOT, HEDGE, NEGATE, NOT_A_NO, notEnglish, numbersIn, REFUSE, VAGUE } from "./words";
 
+/** Decisions where the sentence around a short quote may hold the answer. */
+const WIDEN = new Set<Field>(["content", "deadline", "done", "payments", "budget", "hosting", "aftercare"]);
 const AFTER_ONLY = /^(?:not (?:\w+ )?(?:need|want|requir|necess|import|includ)|isn'?t|is not|aren'?t|are not)/i;
 const APPROX = /^(?:around|about|roughly|approx\w*|or so)$/i;
 
@@ -38,17 +40,20 @@ function trimProject(text: string, s: Span): Span {
 export function check(p: Proposal, text: string, kind: Kind = "site", readable = text, all = clauses(text)): Point | Rejected {
   // 1. The words must be in the message.
   const found: Span[] = p.at ? [p.at] : p.quote.split(/\s*(?:\.\.\.|…)\s*/).filter(Boolean).map((q) => locate(q, readable)).filter((s) => s !== null);
-  const spans = found.map((s) => tidy(text, p.field === "project" ? trimProject(text, s) : s)).filter((s) => s.end > s.start);
+  const joined = found.length || p.field === "project" ? [] : locateParts(p.quote, readable);
+  const spans = (found.length ? found : joined).map((s) => tidy(text, p.field === "project" ? trimProject(text, s) : s)).filter((s) => s.end > s.start);
   if (!spans.length) return { field: p.field, quote: p.quote, why: "These words are not in the message" };
 
   const whole = clauseOf(text, spans[0], all);
   // "link it" means nothing on its own, so show the thought it belongs to.
   if (spans.length === 1 && /^(?:[\w']+ ){0,2}(?:it|this|that|them|these|those)$/i.test(slice(text, spans[0]))) spans[0] = tidy(text, whole);
-  const said = spans.map((s) => slice(text, s)).join(" ");
+  let said = spans.map((s) => slice(text, s)).join(" ");
   const point = (label: Point["label"], why: string, over: Partial<Point> = {}): Point => {
     const at = over.spans ?? spans;
     return { id: `${p.field}-${at[0].start}`, field: p.field, title: titleOf(p.field, kind), label, spans: at, quotes: at.map((s) => slice(text, s)), why, by: p.by, ...over };
   };
+
+  if (joined.length) return point("unclear", "Put together from separate lines, so please check");
 
   // 2 and 3. Read the whole clause around the quote for a hidden "maybe" or a lost "not".
   const clause = slice(text, whole).replace(NOT_A_NO, (m) => "_".repeat(m.length));
@@ -64,9 +69,17 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   // The checks above read English. In another language a "no" could hide in plain sight.
   if (p.field !== "project" && notEnglish(clause)) return point("unclear", "Not in English, so please check this one yourself", slice(text, whole).split(/\s+/).length <= 8 ? { spans: [tidy(text, whole)] } : {});
 
+  if (p.field === "deadline" && EVENT_DAY.test(clause)) return point("unclear", "The day of the event, not the day you need this", { spans: [tidy(text, whole)] });
+
   // 4. The words must answer the decision they are filed under, and not only with a vague word.
   const gap = gapIn(p.field, said, kind);
-  if (gap) return point("unclear", gap);
+  if (gap) {
+    // The quote may be too short: "product photos" from "I will send product photos". Then show the whole thought.
+    const wider = tidy(text, whole), sentence = slice(text, wider);
+    if (!WIDEN.has(p.field) || sentence.split(/\s+/).length > 20 || gapIn(p.field, sentence, kind)) return point("unclear", gap);
+    spans.splice(0, spans.length, wider);
+    said = sentence;
+  }
 
   // 5. No number may be added. The AI's own wording is never shown, but a wrong number means it misread the phrase.
   const added = numbersIn(p.value ?? "").find((n) => !numbersIn(said).includes(n));
