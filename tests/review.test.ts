@@ -138,6 +138,48 @@ describe("with the AI", () => {
     expect(find(r, "done").map((p) => [p.label, p.quotes.join()])).toEqual([["unclear", "load fast"], ["unclear", "be secure"]]);
     expect(quotes(review("It must load in under 3 seconds", ai(["done", "load in under 3 seconds"])), "done", "confirmed")).toEqual(["load in under 3 seconds"]);
   });
+  it("takes the last word when the client corrects a number, and keeps the old one beside it", () => {
+    const r = review("Site should have 5 pages. Actually make it 7 pages.", ai(["pages", "5 pages"], ["pages", "make it 7 pages"]));
+    expect(find(r, "pages").filter((p) => p.label !== "missing").map((p) => [p.label, p.quotes, p.was])).toEqual([["confirmed", ["make it 7 pages"], ["5 pages"]]]);
+    expect(find(review("We need 5 pages. The site has 7 pages today.", null), "pages").map((p) => p.label)).toEqual(["unclear", "unclear"]);
+  });
+  it("counts the names in a list, so the AI may say how many there are", () => {
+    const list = "Home, About, Services, Gallery, Team, Blog, Contact";
+    expect(quotes(review(`I need a website. Pages: ${list}.`, ai(["pages", list, "7 pages"])), "pages", "confirmed")).toEqual([list]);
+  });
+  it("keeps the rest of a feature list out of the payments", () => {
+    const said = "user login, product listing, cart, checkout, coupon codes, reviews and wishlist";
+    expect(quotes(review(`I want a website with ${said}.`, ai(["payments", said])), "payments")).toEqual(["user login", "checkout"]);
+  });
+  it("a “no” ends where the next thing starts", () => {
+    const r = review("I need a quiz app. No ads, works offline.", ai(["project", "quiz app"], ["functions", "No ads, works offline"]));
+    expect(find(r, "functions").map((p) => [!!p.excluded, ...p.quotes])).toEqual([[false, "works offline"], [true, "No ads"]]);
+  });
+  it("knows that a week is seven days, and that two weeks are not ten", () => {
+    const of = (said: string, value: string) => find(review(`I need a website ${said}.`, ai(["deadline", said, value])), "deadline").map((p) => p.label);
+    expect(of("in a week", "Due in 1 week")).toEqual(["confirmed"]);
+    expect(of("within 2 weeks", "14 days")).toEqual(["confirmed"]);
+    expect(of("in a month", "30 days")).toEqual(["confirmed"]);
+    expect(of("within 2 weeks", "10 days")).toEqual(["unclear"]);
+  });
+  it("puts the thing to build in the project line, not the reason for it", () => {
+    const podcast = "We're launching a podcast next month and want a landing page.";
+    expect(quotes(review(podcast, ai(["project", "launching a podcast"])), "project")).toEqual(["landing page"]);
+    expect(find(review("Something like Airbnb but for farmhouses.", ai(["project", "Something"])), "project").map((p) => p.label)).toEqual(["missing"]);
+    expect(quotes(review("I have the design. Turn it into a Webflow site.", ai(["project", "Turn it into a Webflow site"])), "project")).toEqual(["Webflow site"]);
+    expect(quotes(review("I need a portfolio.", ai(["project", "I need a portfolio"])), "project")).toEqual(["portfolio"]);
+  });
+  it("counts a landing page as one page when the AI files it as the project only", () => {
+    const r = review("I need a landing page for my gym.", ai(["project", "landing page for my gym"]));
+    expect(quotes(r, "pages", "confirmed")).toEqual(["landing page"]);
+  });
+  it("keeps a logo out of the pages, and a count of options out of the finish line", () => {
+    const site = review("I want a landing page and a logo.", ai(["project", "landing page"], ["pages", "a logo"]));
+    expect(quotes(site, "functions", "confirmed")).toEqual(["a logo"]);
+    const logo = review("Can you redesign our logo? Need 3 options.", { kind: "other", ...ai(["project", "redesign our logo"], ["done", "Need 3 options"]) });
+    expect(quotes(logo, "pages", "confirmed")).toEqual(["Need 3 options"]);
+    expect(find(logo, "done").map((p) => p.label)).toEqual(["missing"]);
+  });
   it("does not take a hope, a comparison or a passing word for a requirement", () => {
     const why = (field: "functions" | "pages", text: string) => { const p = find(review(`Website for my shop. ${text}`, ai([field, text])), field)[0]; return p.label === "confirmed" ? "confirmed" : p.why; };
     expect(why("functions", "convert leads to bookings")).toBe("Says the aim or the work, not what the site must do");

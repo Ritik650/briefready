@@ -32,6 +32,20 @@ const CASES: [string, Kind, string[], string[]?][] = [
   ["Need social media management for my bakery, 12 posts a month. Budget 10k per month.", "other", ["✓ Project: social media management for my bakery", "✓ What to deliver: 12 posts", "✓ Budget: Budget 10k per month"], ["Deadline"]],
   ["I want to sell my online course. Need video hosting, quizzes, certificate. Maybe an app in phase 2.", "site", ["✓ Must do: quizzes", "✓ Must do: certificate", "? Must do: Maybe an app in phase 2"], ["Project", "Domain and hosting"]],
   ["Want a website with packages, a wedding gallery, enquiry form and Instagram. Pastel colours.", "site", ["✓ Must do: packages", "✓ Must do: a wedding gallery", "✓ Must do: enquiry form", "✓ Must do: Instagram", "✓ Look and feel: Pastel colours"]],
+  ["Hi team, we want to go digital. Please make something nice for our restaurant so people can see the menu and maybe order. Thanks, Suresh", "site", ["✓ Must do: people can see the menu", "? Must do: maybe order", "? Look and feel: nice"], ["Project"]],
+  ["Need a logo + visiting card + letterhead for my CA firm. Professional look. Within 4 days. Budget 3000.", "other", ["✓ Project: logo + visiting card + letterhead for my CA firm", "✓ Deadline: Within 4 days", "? Look and feel: Professional look", "✓ Budget: Budget 3000"]],
+  ["Website for our housing society. Members can pay maintenance online, book the clubhouse and raise complaints. Committee will approve the design. Need by 1 April.", "site", ["✓ Must do: book the clubhouse", "✓ Must do: raise complaints", "✓ Deadline: Need by 1 April", "✓ Finish line: Committee will approve the design", "✓ Payments and logins: Members can pay maintenance online"], ["After launch"]],
+  ["Build an AI chatbot for our college website that answers admission queries. Should support Hindi and English. Go live before June.", "app", ["✓ Project: AI chatbot for our college website", "✓ Must do: support Hindi and English", "✓ Deadline: Go live before June"]],
+  ["We need a mobile game for kids aged 6-10. Simple graphics, no ads, works offline. Android first, iOS later.", "app", ["✓ Project: mobile game for kids aged 6-10", "✓ Must do: works offline", "✗ Not needed: no ads", "✓ Platform: Android", "? Platform: iOS later"]],
+  ["Our current site is on Wix. Move it to WordPress, keep the same design, add a blog and make it faster.", "site", ["✓ Must do: add a blog", "? Finish line: faster", "✓ Look and feel: keep the same design", "? Platform: Wix", "✓ Platform: WordPress"]],
+  ["Want an event registration page for our tech fest. QR code entry, payment via Razorpay, certificates by email. Deadline 20 Jan.", "site", ["✓ Project: event registration page for our tech fest", "✓ Must do: QR code entry", "✓ Must do: certificates by email", "✓ Payments and logins: payment via Razorpay", "✓ Deadline: Deadline 20 Jan"]],
+  ["mujhe apni coaching ke liye app chahiye, live class aur test series ho, fees online le sake. budget abhi decide nahi hai", "app", ["✓ Must do: live class", "✓ Must do: test series ho", "✓ Payments and logins: fees online le sake", "? Budget: budget abhi decide nahi hai"]],
+  ["Need a 10 slide pitch deck for investors. Content is in the attached doc. Due Thursday.", "other", ["✓ Project: pitch deck for investors", "✓ What to deliver: 10 slide", "? Deadline: Due Thursday"]],
+  ["Create a booking website for my 5 room homestay in Coorg. Show rooms, rates, availability. No online payment, guests pay at check-in.", "site", ["✓ Project: booking website for my 5 room homestay in Coorg", "✓ Must do: rates", "✓ Payments and logins: guests pay at check-in", "✗ Not needed: No online payment"]],
+  ["We're a startup building a habit tracking app. Need UI design only, no coding. Two rounds of changes.", "app", ["✓ Project: habit tracking app", "✓ Finish line: Two rounds of changes", "✗ Not needed: no coding"]],
+  ["Site should have 5 pages. Actually make it 7 pages. Home, About, Services, Gallery, Team, Blog, Contact.", "site", ["✓ Pages: 7 pages", "✓ Pages: Home, About, Services, Gallery, Team, Blog, Contact"]],
+  ["Looking for a photographer website. Black background. Client login to download photos. Launch date is flexible.", "site", ["✓ Project: photographer website", "? Deadline: Launch date is flexible", "✓ Payments and logins: Client login to download photos", "✓ Look and feel: Black background"]],
+  ["Can you build a tool that reads our invoices and puts the data in Google Sheets? PDF format.", "app", ["✓ Project: tool", "✓ Must do: Can you build a tool that reads our invoices"]],
   ["I need a website with clear navigation, a custom layout and easy access to information.", "site", [], ["What it must do"]],
 ];
 
@@ -39,7 +53,7 @@ describe("everyday requests, with the AI off", () => {
   it.each(CASES)("%s", (text, kind, want, missing = []) => {
     const r = review(text, null);
     const got = r.points.filter((p) => p.label !== "missing").map((p) => `${p.excluded ? "✗" : p.label === "confirmed" ? "✓" : "?"} ${p.title}: ${p.quotes.join(" ")}`);
-    expect(r.kind).toBe(kind);
+    if (r.kind !== kind) throw new Error(`read as ${r.kind}`);
     expect(got).toEqual(expect.arrayContaining(want));
     expect(r.points.filter((p) => p.label === "missing" || (p.label === "unclear" && missing.includes(p.title))).map((p) => p.title)).toEqual(expect.arrayContaining(missing));
   });
