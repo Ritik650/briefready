@@ -21,6 +21,7 @@ export function vagueStyle(text: string, seen: Gloss, points: Point[], kind: Kin
   const free = outsideRefusals(points), found: { span: Span; why: string }[] = [];
   for (const v of VAGUE) for (const span of all(v.test, seen)) {
     const word = slice(text, span).toLowerCase();
+    if (/\b(?:not|nothing|no)(?: (?:too|very|so|that|really))?\s+$/i.test(text.slice(0, span.start))) continue; // "not too fancy" is no wish for it
     if (free(span) && !found.some((x) => overlaps(x.span, span) || slice(text, x.span).toLowerCase() === word)) found.push({ span, why: v.why });
   }
   if (!found.length) return points;

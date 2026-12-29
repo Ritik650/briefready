@@ -1,6 +1,6 @@
 import {
-  AFTERCARE, ANY_PLATFORM, AUDIENCE, DATE, DELIVER, DONE, DURATION, EVENT, HOSTING, IMAGE_PART, LIST_OPEN, LOGIN, LOOK, MONEY,
-  ONE_PAGE, PAGE_COUNT, PAGE_NAMES, pageNames, PAY, PLATFORM, RELATIVE, SUPPLY, TEXT_PART, WEB_PAGE,
+  AFTERCARE, ANY_PLATFORM, AUDIENCE, DATE, DELIVER, DONE, DURATION, EVENT, gapIn, GIVEN, HOSTING, IMAGE_PART, LIST_OPEN, LOGIN, LOOK, MONEY,
+  ONE_PAGE, PAGE_COUNT, PAGE_FOR, PAGE_NAMES, pageNames, PAY, PLATFORM, RELATIVE, SELF_EDIT, STEP, SUPPLY, TEXT_PART, WEB_PAGE,
 } from "./decisions";
 import { clauseOf, clauses, overlaps, sentences, slice, tidy } from "./text";
 import type { Field, Kind, Proposal, Span } from "./types";
@@ -10,19 +10,28 @@ const g = (r: RegExp) => new RegExp(r.source, r.flags.includes("g") ? r.flags : 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
 const PROJECT: [Kind, RegExp][] = [
-  ["app", /\b(?:(?:mobile|android|ios|iphone|phone|web|flutter|delivery|booking|taxi) )*(?:web ?apps?|mobile apps?|apps?|web application|application|software|saas|portal)\b/i],
+  ["app", /\bclone of (?!(?:my|our|the|this|that|an?|another|existing)\b)\w+|\b(?!(?:a|an|the|exact|web ?site|site|page|to|and|or)\b)\w+ clone\b(?! of)|\b(?:(?:mobile|android|ios|iphone|phone|web|flutter|delivery|booking|taxi) )*(?:web ?apps?|mobile apps?|apps?|web application|application|software|saas|portal)\b/i],
   ["site", /\b(?:(?:e-?commerce|online|wordpress|shopify|wix|webflow|squarespace|company|business|portfolio|corporate|personal|one[- ]page|single[- ]page|landing|static|small|new) )*(?:web ?sites?|web-sites?|sites?|web ?pages?|landing pages?|online stores?|online shops?|e-?commerce stores?|shopify stores?)\b/i],
-  ["other", /\b(?:logos?|brochures?|flyers?|posters?|banners?|videos?|reels?|animations?|presentations?|pitch deck|e-?books?|illustrations?|menu cards?|packaging|business cards?|invitations?|thumbnails?|articles?|blog posts?|(?:social media|instagram|facebook|linkedin) posts?|photo ?shoot|jingle|t-?shirts?)\b/i],
+  ["other", /\b(?:logos?|brochures?|flyers?|posters?|banners?|videos?(?! (?:hosting|calls?|chat|player|gallery|uploads?|streaming|testimonials?|section|background|conferenc\w+|lessons?|courses?))|reels?|animations?|presentations?|pitch deck|e-?books?|illustrations?|menu cards?|packaging|business cards?|invitations?|thumbnails?|articles?|blog posts?|(?:social media|instagram|facebook|linkedin) posts?|(?:social media|digital) (?:management|marketing|handling|campaigns?)|content writing|(?:photo|video) ?editing|photo ?shoot|jingle|t-?shirts?)\b/i],
 ];
-const TAIL = /^\s+for\s+(?:(?!\b(?:with|that|which|who|where|and|so|by|asap|quickly|urgently|before|within|under|using|because|it|we|i|need|must|should|to|within|budget|no|not|maybe|also|please|pls|like|deadline)\b)[^.,;:!?\n()]){2,60}/i;
+const TAIL = /^\s+for\s+(?:(?!\b(?:with|that|which|who|where|and|so|by|asap|quickly|urgently|before|within|under|using|because|it|we|i|need|must|should|to|within|budget|no|not|maybe|also|please|pls|like|deadline)\b|\s[-–—]\s)[^.,;:!?\n()]){2,60}/i;
+/** "I need a portfolio": a site, unless it is the freelancer's. */
+const SITE_LIKE = /(?<=\b(?:need|want|build|make|create|design|develop|start)(?: me| us)? (?:an? |my |our )?(?:new |simple |online |personal |small )?)(?:portfolio|blog|e-?commerce|web ?shop|web store|online presence)\b(?! (?:page|post|section|writer|of))/i;
+/** Things people order without saying "app" or "website". */
+const TOOL = /\b(?:dashboards?|crm|erp|chat ?bots?|marketplaces?|plug-?ins?|(?:browser|chrome) extensions?|(?:management|booking|appointment|reservation|billing|inventory|attendance|ordering|payroll|ticketing|tracking|scheduling|registration|feedback|leave|queue) (?:system|software|tool|platform)s?)\b/i;
 
-const FUNCTION = /\b(?:order(?:s|ing)?|buy(?:ing)?|sell(?:ing)?|cart|book(?:ing)?s?|appointments?|reservations?|rent(?:als?|ing)?|notice ?boards?|schedul\w+|reserve|forms?|enquir(?:y|ies)|inquir(?:y|ies)|search(?: bar| box)?|filters?|filtering|chat ?bot|live chat|chat|whats ?app|maps?|directions|newsletters?|subscribe|subscriptions?|downloads?|uploads?|reviews?|ratings?|comments?|calendar|admin(?: panel| dashboard| area)?|dashboard|cms|content management|notifications?|reminders?|sms|track(?:ing)?|analytics|pixel|multi-?lingual|languages?|gallery|slider|carousel|blog|social media (?:links?|icons?|feeds?)|integrat(?:e|ion|ions|ed)|api|reports?|mobile[- ](?:friendly|responsive|compatible)|responsive|seo|faqs?|pop-?ups?|wishlist|coupons?|discounts?|delivery|shipping|inventory|stock|invoices?|quiz(?:zes)?|games?|calculators?|donat\w+|apply|application forms?|listings?|vote|voting|flashcards?|compare|share|print|scan|qr code|video calls?|google login|testimonials?|feedback|registration|tickets?|edit (?:the |our |my )?(?:content|pages?|products?)|add (?:the |our |my |new )?(?:products?|posts?|items?|photos?)|phone numbers?|address|contact details|opening hours|timings|price list|show(?:case|ing)? (?:our|my|the) \w+|display(?:ing)? (?:our|my|the) \w+)\b/i;
+const FUNCTION = /\b(?:order(?:s|ing)?|buy(?:ing)?|sell(?:ing)?|cart|book(?:ing)?s?|appointments?|reservations?|rent(?:als?|ing)?|notice ?boards?|schedul\w+|reserve|forms?|enquir(?:y|ies)|inquir(?:y|ies)|search(?: bar| box)?|filters?|filtering|chat ?bot|live chat|chat|whats ?app|maps?|directions|newsletters?|subscribe|subscriptions?|downloads?|uploads?|reviews?|ratings?|comments?|calendar|rank(?:s|ed|ing)? (?:\w+ ){0,3}?google|\d+\+? (?:\w+ )?(?:products?|items?|properties|categories|rooms?|courses?)|admin(?: panel| dashboard| area)?|dashboard|cms|content management|notifications?|reminders?|sms|track(?:ing)?|analytics|pixel|multi-?lingual|languages?|galler(?:y|ies)|slider|carousel|blog|(?:social media|instagram|facebook|twitter|linkedin|youtube|insta) (?:links?|icons?|feeds?|page|posts)|integrat(?:e|ion|ions|ed)|api|reports?|mobile[- ](?:friendly|responsive|compatible)|responsive|seo|faqs?|pop-?ups?|wishlist|coupons?|discounts?|delivery|shipping|inventory|stock|invoices?|quiz(?:zes)?|games?|calculators?|donat\w+|apply|application forms?|listings?|vote|voting|flashcards?|compare|share|print|scan|qr code|video calls?|google login|verif\w+|profiles?|certificates?|barcodes?|scann(?:ing|er)|alerts?|export|import|offline|attendance|slots?|wallets?|gps|quizzes|testimonials?|feedback|registration|tickets?|edit (?:the |our |my )?(?:content|pages?|products?)|add (?:the |our |my |new )?(?:products?|posts?|items?|photos?)|phone numbers?|address|contact details|opening hours|timings|price list|show(?:case|ing)? (?:our|my|the) \w+|display(?:ing)? (?:our|my|the) \w+)\b/i;
+/** "Employers post jobs", "owners list, guests book": who does what. */
+const ROLE_DOES = /^(?:\w{3,}(?:ers|ors|ists|ants|ents|ians|ees)|people|staff|admins?|guests|patients|parents)\s+(?:post|upload|add|book|list|create|track|rate|pay|order|view|see|check|submit|send|share|accept|reject|mark|assign|manage|apply|register|search|buy|sell|chat|call|download|print|edit|update|cancel|reserve)\b/i;
 const ABLE = /\b(?:customers?|users?|visitors?|clients?|people|ppl|they|members?|students?|patients?|guests?|parents?|admins?|staff|anyone)\s+(?:should|must|can|could|will|may|need to|want to|to)\b/i;
-const WHEN = /\b(?:launch\w*|live|ready|done|finish\w*|complet\w*|deliver\w*|need(?:ed)?|deadline|timeline|time ?frame|duration|turn ?around|within|by|before|in|under|less than|max(?:imum)?|take|takes|start\w*|till|until|submit\w*|due|estimated|(?:day|week|month)s? project)\b/i;
-const NOT_WHEN = /\b(?:experience|return|refund|trial|warranty|ago|old|(?:hours?|hrs|days?|times?|once|twice) (?:a|per|each|every) (?:day|week|month)|24\/7|guarantee|open|working hours|support for|free|subscription|(?:every|each)\s+(?:\d+|other|single|two|three|day|week|month)|minutes? (?:long|video))\b/i;
+const WHEN = /\b(?:launch\w*|live|ready|done|finish\w*|complet\w*|deliver\w*|need(?:ed)?|deadline|timeline|time ?frame|duration|turn ?around|within|by|before|in|under|less than|max(?:imum)?|take|takes|till|until|submit\w*|due|estimated|(?:day|week|month)s? project)\b/i;
+const NOT_WHEN = /\b(?:experience|return|refund|trial|warranty|ago|old|(?:hours?|hrs|days?|times?|once|twice) (?:a|per|each|every) (?:day|week|month)|\d+ (?:[\w-]+ ){1,3}(?:a|per|each|every) (?:day|week|month|year)|24\/7|guarantee|open|working hours|support for|free|subscription|(?:every|each)\s+(?:\d+|other|single|two|three|day|week|month)|minutes? (?:long|video))\b/i;
 /** What the client does, not what they want: "We sell handmade candles". */
 const ABOUT_US = /^(?:we|i)(?:'m| am| are|'re)?\s+(?:currently |already |also |mainly )?(?:sell|selling|make|run|own|offer|a|an|based)\b/i;
 export const ATTRIBUTE = /\b(?:mobile[- ](?:friendly|responsive|compatible)|works? (?:well |fine |properly )?on (?:mobiles?|phones?|all devices|smartphones?)|(?:fully )?responsive|seo(?:[- ](?:friendly|optimi[sz]ed))?|multi-?lingual|bi-?lingual)\b/i;
+/** "The menu in English and Hindi": one point, however many languages. */
+const TONGUE = "(?:english|hindi|hinglish|marathi|tamil|telugu|gujarati|bengali|kannada|malayalam|punjabi|odia|urdu|arabic|french|spanish|german|portuguese|chinese|japanese|korean|russian|italian|dutch|latvian|norwegian)";
+const IN_LANGUAGES = new RegExp(`(?:\\b(?:site|website|app|menu|content|pages?|version|text|everything)\\s+(?:(?:should|must|will|to|also) )?(?:be |work |works )?(?:available )?)?\\bin (?:both )?${TONGUE}(?:\\s*(?:,|and|&|or|/|\\+)\\s*(?:in )?${TONGUE})*\\b`, "i");
 const NOT_PAYING = /\b(?:i|we)(?:'ll| will| can| am| are)? pay(?:ing)?\b|\bpay(?:ment)?s? (?:will be|is|upon|after|terms|on completion|milestones?|company|industry|per hour)\b|\bhourly|\bpayment verified\b/i;
 const NOT_A_SITE_FUNCTION = /\b(?:feel free|if you|let me know|hear from you|share with me|ideal candidate|the candidate|responsibilit(?:y|ies)|requirements?:|experience|portfolio of|proven|skills?|proficien\w+|knowledge of|familiar\w*|expertise|years?|(?:the|our) (?:designer|developer)|eye for detail|(?:my|our|your) (?:expectations?|team)|communication|candidate|applicant|cover letter|your (?:proposal|portfolio|rate)|send (?:me )?(?:your|a)|share your|please (?:share|send|include|apply)|to apply|job|hire|hiring|freelancer)\b/i;
 
@@ -36,22 +45,35 @@ function near(text: string, c: Span, m: Span, max = 14): Span {
     if (!next) break;
     end += next[0].length;
   }
-  return { start, end };
+  // Cut short: better to stop at a comma than in the middle of a phrase.
+  const comma = end < c.end ? text.slice(m.end, end).lastIndexOf(",") : -1;
+  return { start, end: comma >= 0 ? m.end + comma : end };
 }
 
-const STOP = "a|an|the|my|our|your|his|her|their|this|that|for|of|to|on|in|with|and|or|is|are|be|i|we|you|build|create|make|design|develop|need|needs|want|get|have|new|own|small|responsive|full|entire|existing|current|good|great|nice|modern|simple|basic|professional|clean|unique|beautiful|stunning|attractive|dynamic|interactive|user-friendly|high-quality|custom|expert|developer|designer|redesign|needed|looking|proper|complete";
-const LEAD = new RegExp(`(?<=\\b(?:a|an|the|my|our|your|his|her|their) )(?:(?<![\\w-])(?!(?:${STOP})\\b|\\w+ing\\b|\\w+ed\\b)[A-Za-z][\\w&'’-]+\\s){1,2}$`, "i");
+/** How far a phrase goes before "like here https://…" starts to point somewhere else. */
+const upTo = (s: string) => { const i = s.search(/\s+like (?:here|this|that|these)\b/i); return i > 0 ? i : s.length; };
+
+const STOP = "a|an|the|my|our|your|his|her|their|this|that|for|of|to|on|in|with|and|or|is|are|be|i|we|you|build|create|make|design|develop|need|needs|want|get|have|new|own|small|responsive|full|entire|existing|current|good|great|nice|modern|simple|basic|professional|clean|unique|beautiful|stunning|attractive|dynamic|interactive|user-friendly|high-quality|custom|expert|developer|designer|redesign|needed|looking|proper|complete|old|outdated|same|freelance|senior|junior|urgent|quick|fast|cheap|affordable|working|functional|informative|similar|another|separate|static|hi|hello|hey|dear|sir|kindly|please|pls|just|also|some|one|first|digital|top|best|great|quality|high-end|premium|local|mobile|online|web|remote|part-time|full-time|long-term|update|fix|help";
+/** "Wedding website", "coaching app": these end in "ing" and still name the business. */
+const TRADES = "wedding|clothing|catering|coaching|cleaning|painting|training|consulting|printing|plumbing|gardening|landscaping|gaming|boxing|swimming|cycling|trading|shipping|parking|housing|engineering|marketing|accounting|dating|booking|shopping|streaming";
+const LEAD = new RegExp(`(?<=(?:^|[.!?\\n]\\s*|\\b(?:a|an|the|my|our|your|his|her|their|need|want|for|make|build|create|new) ))(?:(?<![\\w-])(?!(?:${STOP})\\b|(?!(?:${TRADES})\\b)\\w+ing\\b|\\w+ed\\b)[A-Za-z][\\w&'’-]+\\s){1,2}$`, "i");
 
 /** No website, app or logo is named, but the message is clearly about something online. */
-export const guessKind = (text: string): Kind => (/\b(?:online|web|internet|wordpress|shopify|wix|webflow|home ?page|domain|hosting|url)\b/i.test(text) ? "site" : "other");
+export const guessKind = (text: string): Kind => (/\b(?:online|web|internet|wordpress|shopify|wix|webflow|home ?page|domain|hosting|url)\b/i.test(text) || comparisons(text).length ? "site" : "other");
 
 export function findProject(text: string): { kind: Kind; at: Span } | null {
-  const wanted = (m: RegExpMatchArray) => !REFUSE.test(slice(text, clauseOf(text, { start: m.index!, end: m.index! + m[0].length })).slice(0, -1).replace(NOT_A_NO, "").split(m[0])[0]);
+  const wanted = (m: RegExpMatchArray) => {
+    const said = slice(text, clauseOf(text, { start: m.index!, end: m.index! + m[0].length }));
+    return !REFUSE.test(said.slice(0, -1).replace(NOT_A_NO, "").split(m[0])[0]) && !(/^\W*(?:maybe|perhaps|later|might|also maybe)\b/i.test(said) && text.length > said.length + 10);
+  };
   const hits = PROJECT.map(([kind, re]) => {
     const all = [...text.matchAll(g(re))].filter(wanted);
     // "website for our bakery" says more than "Website" in a title.
     return { kind, m: all.slice(0, 6).find((m) => TAIL.test(text.slice(m.index + m[0].length))) ?? all[0] };
   }).filter((h) => h.m);
+  // "A booking system", "a CRM": only when no site or app is named.
+  const none = !hits.some((h) => h.kind !== "other"), like = none ? [...text.matchAll(g(SITE_LIKE))].filter(wanted)[0] : undefined, tool = like ?? (none ? [...text.matchAll(g(TOOL))].filter(wanted)[0] : undefined);
+  if (tool && !hits.some((h) => h.m!.index < tool.index)) hits.unshift({ kind: like || /\b(?:no|without|not) (?:an? )?(?:\w+ )?apps?\b/i.test(text) ? "site" : "app", m: tool });
   if (!hits.length) return null;
   // A site or an app wins over a logo or a photo that is only mentioned along the way.
   const main = hits.filter((h) => h.kind !== "other").sort((a, b) => a.m!.index - b.m!.index)[0];
@@ -62,18 +84,27 @@ export function findProject(text: string): { kind: Kind; at: Span } | null {
   // "a logo and 3 banners for my shop": start from the first of them.
   if (pick.kind === "other") for (const m of [...text.matchAll(g(PROJECT[2][1]))].reverse())
     if (m.index < at && /^(?:\s*(?:,|and|&|\+|a|an|the|some|\d+)(?=[\s\d,&+])){1,4}\s*$/i.test(text.slice(m.index + m[0].length, at))) at = m.index;
+  // "Invitation video" is one thing.
+  const more = text.slice(end).match(pick.kind === "other" ? new RegExp(`^\\s(?:${PROJECT[2][1].source.slice(2, -2)})\\b`, "i") : /^\s(?:migration|redesign|revamp|makeover|audit|upgrade)\b/i)?.[0].length ?? 0;
   const lead = text.slice(0, at).match(LEAD)?.[0] ?? "";
   const start = at - (VAGUE.some((v) => v.test.test(lead)) ? 0 : lead.length);
-  const tail = text.slice(end).match(TAIL)?.[0].replace(/\sin\s(?![A-Z])[\s\S]*$/, "") ?? "";
-  return { kind: pick.kind, at: { start, end: end + tail.length } };
+  const tail = text.slice(end + more).match(TAIL)?.[0].replace(/\sin\s(?![A-Z])[\s\S]*$/, "") ?? "";
+  return { kind: pick.kind, at: { start, end: end + more + tail.length } };
 }
 
 /** "like Uber", "similar to this site": a name to follow, which never says what to copy. */
 export function comparisons(text: string, within: Span = { start: 0, end: text.length }): Span[] {
   return [...slice(text, within).matchAll(g(COMPARE))]
     .filter((m) => !/\b(?:such as|like)\s+(?:home|about)/i.test(m[0]) && !new RegExp(PLATFORM.source, "i").test(m[0]))
-    .map((m) => ({ start: within.start + m.index, end: within.start + m.index + m[0].length }));
+    // "Like our printed" needs its last word: "brochure".
+    .map((m) => { const start = within.start + m.index, end = start + m[0].replace(/\s+(?:for|with|but|and|or|in|on|to|near|where|that|which|so|is|are|at|from|of|only|also|please|pls|asap)$/i, "").length; return { start, end: end + (/\blike (?:our|my|the|an?) \S+$/i.test(m[0]) ? text.slice(end, within.end).match(/^\s+[a-z]{3,}/i)?.[0].length ?? 0 : 0) }; });
 }
+
+/** Words from a list of skills, not from a list of features. */
+const NOT_A_FEATURE = /\b(?:web|design\w*|develop\w*|develope?r|cod(?:e|ing)|writ(?:er|ing)|market\w*|manage\w*|skills?|experience\w*|attention|communicat\w*|creativ\w*|html5?|css|javascript|php|figma|photoshop|adobe|illustrator|canva|wordpress|shopify|ui|ux|graphics?|strong|knowledge|understanding|ability|i|we|you|it|is|are|will|should|must)\b/i;
+const REDO = /\b(?:re-?)?(?:design|make|creat|draw|updat|refresh|do|moderni[sz]|improv|chang)\w*\b[^.!?\n]*$/i;
+/** "Content will be shared by Monday" is when the client sends something, not when the work is due. */
+export const sendsOn = (said: string) => SUPPLY.test(said) && (TEXT_PART.test(said) || IMAGE_PART.test(said)) && !/\b(?:needs? (?:it|this|the)|live|launch\w*|ready|deliver\w*|finish\w*|complet\w*|deadline|due|online)\b/i.test(said);
 
 /** Plain keyword rules. They read less well than the AI, but they never fail and never invent. */
 export function propose(text: string, known?: Kind): Proposal[] {
@@ -131,10 +162,18 @@ export function propose(text: string, known?: Kind): Proposal[] {
   if (project?.kind !== "other") for (const c of all) {
     each(new RegExp(`\\b${NUM}\\s*(?:-|–|to|or)\\s*${NUM}[\\s-]*(?:\\w+\\s){0,2}?(?:pages?|screens?)\\b`, "i"), c, (m) => add("pages", m));
     each(PAGE_COUNT, c, (m, hit) => { if (!/\b(?:speed|per|first|rank)\b/i.test(hit[0])) add("pages", m); });
+    each(PAGE_FOR, c, (m) => add("pages", near(text, { start: m.start, end: m.end + upTo(text.slice(m.end, c.end)) }, m, 9)));
     each(ONE_PAGE, c, (m) => { if (!project || !/landing page/i.test(slice(text, m)) || overlaps(project.at, m) || !out.some((p) => p.field === "pages")) add("pages", m); });
-    if (!out.some((p) => p.field === "pages")) each(/\b(?:a )?(?:few|some|several|multiple|multi|many|various|couple of|basic|standard|necessary|required|relevant)[- ](?:\w+ )?pages?\b/i, c, (m) => add("pages", m));
+    if (!out.some((p) => p.field === "pages")) each(/\b(?:a )?(?:few|some|several|multiple|multi|many|various|couple of|basic|standard|necessary|required|relevant)[- ](?:\w+ )?pages?\b|\bpages? for (?:each|every|all) \w+/i, c, (m) => add("pages", m));
   }
   if (project?.kind !== "other" && !out.some((p) => p.field === "pages")) each(WEB_PAGE, { start: 0, end: text.length }, (m) => add("pages", m));
+  // "An app for my classes - attendance, fees, homework": a bare list right after the project is what it must do.
+  // So is a sentence that is only a list, when one of its parts is clearly a function: "Registration, schedule, sponsors."
+  const bare = (c: Span) => {
+    const parts = slice(text, c).split(/\s*,\s*|\s+(?:and|&)\s+/).filter(Boolean);
+    if (!project || kind === "other" || c.start < project.at.end || parts.length < 2 || parts.some((x) => words(x) > 4 || NOT_A_FEATURE.test(x))) return false;
+    return /^\s*[-–—:]\s*$/.test(text.slice(project.at.end, c.start)) || (parts.length > 2 && parts.some((x) => FUNCTION.test(x) || PAY.test(x)));
+  };
   const inPages = (s: Span) => pageSpans.some((p) => overlaps(p, s));
 
   for (const c of all) {
@@ -143,12 +182,12 @@ export function propose(text: string, known?: Kind): Proposal[] {
 
     // Money and dates are easy to be exact about.
     each(MONEY, c, (m) => { if (/budget|price|cost|pay|spend|rate|₹|rs|\$|inr|usd|€|£|k\b|lakh/i.test(said) && !/\b(?:sell|order|worth|delivery|shipping|product)\w*\b/i.test(said)) add("budget", budgetSpan(text, c, m)); });
-    if (!hiring) each(/\b(?:cheap(?:est)?|low[- ]cost|reasonabl[ey] (?:price[ds]?|rates?|cost)|best (?:price|rate))\b/i, c, (m) => add("budget", m));
+    if (!hiring) each(/\b(?:cheap(?:est)?|affordable|economical|inexpensive|budget[- ]friendly|(?:low|less|tight|limited|small|minimum)[- ](?:cost|price|budget)|reasonabl[ey] (?:price[ds]?|rates?|cost)|best (?:price|rate)|(?:keep (?:the |it )?)?(?:costs?|price) (?:should be |must be |is |to be )?(?:low|less|minimum|minimal))\b/i, c, (m) => add("budget", m));
     if (kind === "other") each(DELIVER, c, (m) => add("pages", m));
     if (/\bbudget\b/i.test(said) && !out.some((p) => p.field === "budget" && overlaps(p.at!, c))) each(/\bbudget\b/i, c, (m) => add("budget", near(text, c, m, 8)));
 
     const dated = [DATE, RELATIVE, DURATION, EVENT].find((re) => re.test(said));
-    if (dated && !NOT_WHEN.test(said) && (dated === DATE || WHEN.test(said))) {
+    if (dated && !NOT_WHEN.test(said) && (dated === DATE || WHEN.test(said)) && !sendsOn(said)) {
       each(dated, c, (m) => {
         const lead = text.slice(c.start, m.start).match(/(?:\b(?:needs? (?:it|this|the \w+)?|ready|launch\w*|go(?:es)? live|live|finish\w*|complet\w*|deliver\w*|deadline|timeline|duration|time ?frame|due|submit\w*|is|be|done|estimated|turnaround)\b[\s:]*)*(?:\b(?:by|before|within|in|on|under|less than|no later than|max(?:imum)?(?: of)?|at most|up to|till|until|latest by|for|of|about|around|the|a|an)\b[\s:]*)*$/i);
         if (dated !== EVENT || /\b(?:by|before|until|till|in time for)\s+(?:the |our |my |this )?$/i.test(text.slice(c.start, m.start))) add("deadline", { start: m.start - (lead?.[0].replace(/^be\s+/i, "").length ?? 0), end: m.end });
@@ -168,12 +207,15 @@ export function propose(text: string, known?: Kind): Proposal[] {
     if (SUPPLY.test(said) && (TEXT_PART.test(said) || IMAGE_PART.test(said)) && !/\b(?:portfolio|proposal|samples?|quote|estimate|resume|cv)\b/i.test(said)) each(SUPPLY, c, (m) => add("content", near(text, c, m)));
 
     if (!hiring) {
-      each(DONE, c, (m) => add("done", near(text, c, m, 12)));
-      each(LOOK, c, (m) => { if (!SUPPLY.test(said) || /logo|brand|colou?r|figma|wireframe/i.test(slice(text, m))) add("look", near(text, c, m, 10)); });
+      if (!STEP.test(said)) each(DONE, c, (m) => add("done", near(text, c, m, 12)));
+      if (!out.some((p) => p.field === "done")) each(GIVEN, c, (m) => add("done", near(text, c, m, 12)));
+      each(SELF_EDIT, c, (m) => add("functions", near(text, c, m, 20)));
+      // "Redesign our logo": when the logo is the job, naming it says nothing about the style.
+      each(LOOK, c, (m) => { if (kind === "other" && project && overlaps(project.at, m) && REDO.test(text.slice(c.start, m.end))) return; if (!SUPPLY.test(said) || /logo|brand|colou?r|figma|wireframe/i.test(slice(text, m))) add("look", near(text, c, m, 10)); });
       each(HOSTING, c, (m) => add("hosting", near(text, c, m, 10)));
       each(AFTERCARE, c, (m) => add("aftercare", near(text, c, m, 10)));
       // "A login for staff" says who logs in, not who the site is for.
-      each(AUDIENCE, c, (m) => /\b(?:log ?ins?|accounts?|panel|dashboard|area|section|access|discounts?)\s+(?:only\s+)?$/i.test(text.slice(c.start, m.start)) || add("audience", { start: m.start, end: Math.min(c.end, near(text, { start: m.start, end: c.end }, m, 10).end) }));
+      each(AUDIENCE, c, (m) => /\b(?:log ?ins?|accounts?|panel|dashboard|area|section|access|discounts?)\s+(?:only\s+)?$/i.test(text.slice(c.start, m.start)) && !(project && overlaps(project.at, m)) || add("audience", { start: m.start, end: Math.min(c.end, near(text, { start: m.start, end: c.end }, m, 10).end) }));
     }
     comparisons(text, c).forEach((m) => add(project?.kind === "app" ? "functions" : "look", m));
 
@@ -185,20 +227,22 @@ export function propose(text: string, known?: Kind): Proposal[] {
     }
 
     each(ATTRIBUTE, c, (m) => add("functions", m));
+    if (!hiring) each(IN_LANGUAGES, c, (m) => add(kind === "other" ? "pages" : "functions", m));
 
     // Functions: one item per part of a list, so each can be ticked off on its own.
     if (hiring && !ABLE.test(said)) continue;
     let from = c.start, last = -1, i = 0;
     const paying: Span[] = [];
     // "It should have an admission form, a notice board…": everything on that list is something the site must have.
-    const listed = said.match(/\b(?:should|must|needs? to|has to|will|would|to|can) (?:also )?(?:have|include|contain|support|offer)\b|\b(?:features?|functions?|functionality|sections?)\s*(?:like|such as|include|are|:)/i);
-    for (const cut of [...said.matchAll(/,|\s(?:and|&|with|plus|including|includes?|via|through)\s|[:/|+]\s?|\s\/\s/gi), null]) {
+    const listed = bare(c) ? { index: 0, 0: "" } : said.match(/\b(?:should|must|needs? to|has to|will|would|to|can) (?:also )?(?:have|include|contain|support|offer)\b|\b(?:features?|functions?|functionality|sections?)\s*(?:like|such as|include|are|:)|\b(?:website|site|app|store|shop|portal|platform|system)\b(?:(?!\b(?:developers?|designers?|experts?|person|people|team|agency|freelancers?|someone|like|similar)\b)[^.!?\n]){0,40}?\bwith\b(?=[^.!?\n]*(?:,|\band\b|&))/i);
+    for (const cut of [...said.matchAll(/,|\s(?:and|&|with|plus|including|includes?|via|through)\s|[:/|]\s?|(?<!\d)\+\s?|\s\/\s/gi), null]) {
       const part = tidy(text, { start: from, end: cut ? c.start + cut.index : c.end });
       if (cut) from = c.start + cut.index + cut[0].length;
       const open = slice(text, part).search(/\s*\b(?:etc|and so on|and more)\b/i);
       if (open > 0) part.end = part.start + open;
+      part.end = part.start + upTo(slice(text, part));
       const bit = slice(text, part), n = i++;
-      if (!bit || inPages(part) || words(bit) > 18 || ABOUT_US.test(bit) || /^(?:this|that|it|them|these|those|you|us|me)$/i.test(bit)) continue;
+      if (!bit || inPages(part) || words(bit) > 18 || (words(bit) < 4 && (ONE_PAGE.test(bit) || PAGE_COUNT.test(bit) || /\bpages$/i.test(bit))) || ABOUT_US.test(bit) || /^(?:this|that|it|them|these|those|you|us|me)$/i.test(bit)) continue;
       if (/\b(?:(?:web ?)?site|app|page|store|shop)\b.{0,20}\b(?:developed|built|made|designed|created|finished|completed|done)$/i.test(bit)) continue; // "looking to have a website developed"
       if (project && part.start >= project.at.start && part.end <= project.at.end) continue;
       if (project && FUNCTION.test(bit) && !FUNCTION.test(bit.replace(slice(text, project.at), ""))) continue; // "an app for our delivery boys"
@@ -207,9 +251,9 @@ export function propose(text: string, known?: Kind): Proposal[] {
         if (last === n - 1 && paying.length) paying[paying.length - 1].end = part.end; else paying.push(part);
         last = n;
       }
-      else if (ATTRIBUTE.test(bit)) continue;
-      else if (FUNCTION.test(bit) && !HOSTING.test(bit) && !AFTERCARE.test(bit) && !(out.some((p) => p.field !== "project" && overlaps(p.at!, part) && !["look", "platform", "audience"].includes(p.field)))) add("functions", words(bit) > 11 ? near(text, part, span(text, part, FUNCTION), 8) : part);
-      else if ((ABLE.test(bit) && words(bit) > 4) || (listed && part.end > c.start + listed.index! + listed[0].length && words(bit) <= 9 && !LIST_OPEN.test(bit) && !VAGUE.some((v) => v.test.test(bit)))) add("functions", part);
+      else if (ATTRIBUTE.test(bit) || (SUPPLY.test(bit) && (TEXT_PART.test(bit) || IMAGE_PART.test(bit)))) continue;
+      else if ((FUNCTION.test(bit) || STEP.test(bit)) && !HOSTING.test(bit) && !AFTERCARE.test(bit) && !(out.some((p) => p.field !== "project" && overlaps(p.at!, part) && !["look", "platform", "audience"].includes(p.field) && !(p.field === "pages" && PAGE_FOR.test(p.quote))))) add("functions", words(bit) > 11 ? near(text, part, span(text, part, FUNCTION.test(bit) ? FUNCTION : STEP), 8) : part);
+      else if ((ABLE.test(bit) && words(bit) > 4) || ROLE_DOES.test(bit) || (listed && part.end > c.start + listed.index! + listed[0].length && part.start < c.start + listed.index! + listed[0].length + 200 && words(bit) <= 9 && !LIST_OPEN.test(bit) && !VAGUE.some((v) => v.test.test(bit)) && !/^Does not/.test(gapIn("functions", bit) ?? ""))) add("functions", part);
     }
     paying.forEach((p) => add("payments", p));
     if (/\b(?:need|want|design|create|make|also)\b[^.!?\n]{0,20}\blogos?\b/i.test(said) && project?.kind !== "other") each(/\b(?:a |the |new )*logos?\b/i, c, (m) => add("functions", m));
@@ -217,6 +261,11 @@ export function propose(text: string, known?: Kind): Proposal[] {
     if (/\b(?:maybe|perhaps|may (?:also )?(?:want|need|add)|might (?:also )?(?:want|need|add))\b/i.test(said) && words(said) <= 14 && !out.some((p) => p.field !== "project" && overlaps(p.at!, c)))
       add(project?.kind === "other" ? "pages" : "functions", c);
     each(LIST_OPEN, c, (m) => { if (!inPages(m) && out.some((p) => p.field === "functions" && overlaps(p.at!, c))) add("functions", m); });
+  }
+  // A finished design may already hold the text and the photos.
+  if (kind !== "other" && !out.some((p) => p.field === "content")) for (const c of all) {
+    const said = slice(text, c), m = said.match(GIVEN);
+    if (m && /\b(?:figma|psd|xd|designs?|mock-?ups?)\b/i.test(m[0]) && !NOT_A_SITE_FUNCTION.test(said) && !REFUSE.test(said)) { add("content", near(text, c, { start: c.start + m.index!, end: c.start + m.index! + m[0].length })); break; }
   }
   // HTML or PHP next to WordPress is a skill the client lists, not a second platform.
   const TECH = /^(?:html5?|css|php|python|java|bootstrap|javascript|node|react)$/i;
@@ -232,5 +281,6 @@ const span = (text: string, s: Span, re: RegExp): Span => {
 function budgetSpan(text: string, c: Span, m: Span): Span {
   const lead = text.slice(c.start, m.start).match(/\b(?:my |our |the |total |max(?:imum)? )*budget\b[^.!?\n]*$/i)?.[0].length ?? 0;
   const range = text.slice(m.end, c.end).match(/^\s*(?:-|–|to)\s*(?:₹|rs\.?|inr|\$)?\s?\d[\d,.]*\s?(?:k|lakhs?|thousand)?/i)?.[0].length ?? 0;
-  return { start: m.start - lead, end: m.end + range };
+  const per = text.slice(m.end + range, c.end).match(/^\s*(?:per|a|an|\/|each|every)\s*(?:day|week|month|year|hour|post|page|video|item|piece|design)\b/i)?.[0].length ?? 0;
+  return { start: m.start - lead, end: m.end + range + per };
 }
