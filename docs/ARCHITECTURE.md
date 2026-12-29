@@ -1,0 +1,69 @@
+# How BriefReady is built
+
+One Next.js app. No database, no login, no queue. The engine in `src/lib` is plain TypeScript with no server code, so the same file runs on the server, in the browser and in the tests.
+
+## One message, start to finish
+
+1. **Browser** posts the text to `/api/review`. The limit is 8,000 characters. Longer text is refused with the exact overshoot, never cut.
+2. **`hideContacts`** masks phone numbers and emails with the same number of characters, so every position in the text stays true.
+3. **`readWithGemini`** sends the masked text and a fixed JSON shape. Gemini returns a list of `{ field, quote, value }`. Zod checks the shape again.
+4. **`check`** finds each quote in the original and decides the label. This is the core of the product.
+5. **`propose`** runs keyword rules on every message, not only when the AI fails. What the AI missed comes back as Unclear, not Missing.
+6. **`gaps`** walks through the 12 decisions. Any with no point becomes Missing.
+7. **`askAll`** fills fixed question templates with the client's phrase and ranks them by what a wrong guess costs.
+8. **Browser** turns the result into an editable brief, checklist and questions, and saves them in `localStorage`.
+
+## Files
+
+| File | Job |
+|---|---|
+| `src/lib/check.ts` | The quote check. Start here |
+| `src/lib/review.ts` | Joins AI and rules, finds clashes and gaps |
+| `src/lib/rules.ts` | The keyword reader |
+| `src/lib/decisions.ts` | The 12 decisions, and when a phrase settles one |
+| `src/lib/words.ts` | Vague words, doubt, refusals |
+| `src/lib/text.ts` | Finding quotes, clauses, hiding contacts |
+| `src/lib/questions.ts` | Question templates and their order |
+| `src/lib/brief.ts` | Brief, checklist, edit rule, copied text |
+| `src/lib/gemini.ts` | The only file that talks to the AI |
+| `src/app/api` | `review` does the work, `status` says which reader is on |
+| `src/components` | The screens |
+
+## Main decisions
+
+**The AI never decides a label.** A model asked "is this confirmed?" will sometimes say yes to its own guess. Here it can only point at words, and code can check words.
+
+**The AI's own wording is never shown.** The screen, the brief and the checklist use the client's phrase. A paraphrase cannot slip in, because there is no place for one.
+
+**"Not" and "maybe" are read from the clause, not the quote.** AI quotes are often too short: "a blog" from "Maybe a blog later". The check reads up to seven words back and three forward, inside the same clause, and widens the quote when it finds one.
+
+**Questions are templates.** They are predictable, quick, and cannot contain a guess. The price is less variety.
+
+**Rules and AI together.** Rules alone miss indirect wording. AI alone skips things and sometimes breaks. Together, a gap has to get past both.
+
+**No database.** Client messages are private, and nothing in Round 2 needs one. The price is no sharing link and no sync between devices.
+
+## When something fails
+
+| What happens | What the user sees |
+|---|---|
+| No key, wrong key, quota used up | Keyword rules, with a notice |
+| Gemini is slow (14 seconds), down, or answers in the wrong shape | One or two more tries inside the same time limit, then keyword rules with a notice and "Try the AI again" |
+| Our server does not answer | The same rules run in the browser, with a notice |
+| More than 30 AI reviews in 10 minutes from one visitor | Keyword rules, with a notice |
+| Text over 8,000 characters | How many characters to trim |
+| The message gives orders to the AI | It is read as ordinary text. Even if the AI obeys, the check still needs the client's words |
+| The browser cannot save | A warning to copy the brief before closing |
+| The browser blocks copying | The text opens in a box to copy by hand |
+
+## Privacy and security
+
+- The page says where the text goes before it is sent.
+- Phone numbers and emails are masked before the AI call. Names and addresses are not.
+- Messages are not stored or logged. Only the reason for an AI failure is logged.
+- The key stays on the server and travels in a header, not in the address.
+- On Gemini's free tier, Google may use the text to improve its products. The page says so, unless `GEMINI_PAID=true` is set for a paid key.
+
+## Accessibility
+
+Each label has a word, a sign and a colour. Highlights differ by underline as well as colour. Everything works by keyboard. axe-core reports no problems on any of the five screens, on desktop and phone sizes. We have not tested with a screen reader yet.
