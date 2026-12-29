@@ -94,6 +94,62 @@ describe("with the AI", () => {
     expect(quotes(r, "functions", "confirmed")).toEqual(["convert visitors through a contact form"]);
     expect(review(text, ai(["functions", "attract new members"])).questions.find((q) => q.field === "functions")!.text).toBe("You wrote “attract new members”. What should people be able to do on the site? For example contact you, book or buy.");
   });
+  it("files “load fast” under the finish line, once", () => {
+    const r = review("The website must load fast and be secure. It must load in under 3 seconds.", ai(["functions", "load fast"], ["functions", "be secure"]));
+    expect(quotes(r, "functions")).toEqual([]);
+    expect(find(r, "done").map((p) => [p.label, p.quotes.join()])).toEqual([["unclear", "load fast"], ["unclear", "be secure"]]);
+    expect(quotes(review("It must load in under 3 seconds", ai(["done", "load in under 3 seconds"])), "done", "confirmed")).toEqual(["load in under 3 seconds"]);
+  });
+  it("asks a neutral question about words it cannot read, after the real gaps", () => {
+    const r = review("Website banani hai. Online payment nahi chahiye", ai(["project", "website"], ["payments", "Online payment nahi chahiye"]));
+    expect(r.questions.find((q) => q.field === "payments")!.text).toBe("You wrote “Online payment nahi chahiye”. Could you confirm this point for me?");
+    expect(r.questions.slice(0, 5).map((q) => q.field)).not.toContain("payments");
+  });
+  it("knows who the audience is only when the words say so", () => {
+    const label = (text: string) => find(review(text, ai(["audience", text])), "audience")[0];
+    expect(label("our delivery boys").label).toBe("confirmed");
+    expect(label("first-time mothers").label).toBe("confirmed");
+    expect(label("our target audience").why).toBe("Does not say who they are");
+  });
+  it("shows a second date that the AI left out", () => {
+    const text = "Copy is final, attached. Same colours. We were thinking mid March but the campaign starts 10 March.";
+    const r = review(text, ai(["deadline", "campaign starts 10 March"], ["content", "Copy is final, attached"], ["look", "Same colours"]));
+    expect(find(r, "deadline").map((p) => [p.label, p.quotes[0], p.why])).toEqual([["unclear", "mid March", "Another date in the message"], ["confirmed", "campaign starts 10 March", "The client’s exact words"]]);
+    expect(find(r, "content", "confirmed")).toHaveLength(1);
+    expect(find(r, "look", "confirmed")).toHaveLength(1);
+  });
+  it("knows a sign-up form, today's platform and a count of posts for what they are", () => {
+    const page = review("Landing page with features, pricing and signup form. Current one is on WordPress.", ai(["pages", "features, pricing and signup form"], ["functions", "signup form"], ["platform", "Current one is on WordPress"]));
+    expect(quotes(page, "functions", "confirmed")).toEqual(["signup form"]);
+    expect(find(page, "payments")[0].label).toBe("missing");
+    expect(find(page, "platform")[0].why).toBe("Says what is there now, not what to use");
+    const posts = review("10 Instagram posts for my boutique. Photos of dresses I'll send on WhatsApp.", { ...ai(["content", "Photos of dresses I'll send on WhatsApp"]), kind: "other" });
+    expect(quotes(posts, "pages")).toEqual(["10 Instagram posts"]);
+    expect(find(posts, "content", "confirmed")).toHaveLength(1);
+  });
+  it("reads a list of odd page names, event dates and a refused booking", () => {
+    const fest = review("Website for our fest.\n- schedule page\n- speaker profiles\nFest dates: 20-22 Feb\nSite live by 1 Feb", ai(["pages", "schedule page"], ["pages", "speaker profiles"], ["deadline", "Site live by 1 Feb"]));
+    expect(quotes(fest, "pages", "confirmed")).toEqual(["schedule page"]);
+    expect(find(fest, "pages", "unclear").map((p) => [p.quotes[0], p.why])).toEqual([["speaker profiles", "Not clear if this is a page of its own"]]);
+    expect(find(review("Website for my shop. Everything is confirmed.", ai(["pages", "Everything is confirmed"])), "pages")[0].why).toBe("Does not say which pages");
+    expect(quotes(fest, "deadline")).toEqual(["Site live by 1 Feb"]);
+    const trucks = review("Website for my transport business. Truck photos and contact number. No need of online booking.", ai(["functions", "No need of online booking"], ["functions", "contact number"]));
+    expect(find(trucks, "pages")[0].label).toBe("missing");
+    expect(find(trucks, "payments")[0].title).toBe("Payments and logins");
+  });
+  it("knows who supplies and who tests", () => {
+    const r = review("We have floor plans and renders. Copywriter needed from your side. Keep it but faster. Sarah from ops will test it.", { ...ai(["content", "We have floor plans and renders"], ["content", "Copywriter needed from your side"], ["done", "Sarah from ops will test it"]), kind: "other" });
+    expect(quotes(r, "content", "confirmed")).toHaveLength(2);
+    expect(find(r, "done").map((p) => [p.label, p.quotes[0]])).toEqual([["unclear", "faster"], ["confirmed", "Sarah from ops will test it"]]);
+  });
+  it("puts right words in the right drawer", () => {
+    const text = "Need a portfolio site. Something clean like Apple's website. My designer will give you Figma. Should work on mobile.";
+    const r = review(text, ai(["look", "clean like Apple's website"], ["content", "My designer will give you Figma"], ["platform", "work on mobile"]));
+    expect(quotes(r, "look", "unclear")).toEqual(["clean", "like Apple's website"]);
+    expect(quotes(r, "look", "confirmed")).toEqual(["My designer will give you Figma"]);
+    expect(quotes(r, "functions", "confirmed")).toEqual(["work on mobile"]);
+    expect(find(r, "platform")[0].label).toBe("missing");
+  });
   it("files a platform name under platform", () => {
     const r = review("Online shop for candles on WooCommerce", ai(["functions", "WooCommerce"]));
     expect(quotes(r, "platform", "confirmed")).toEqual(["WooCommerce"]);
