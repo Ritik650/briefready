@@ -39,6 +39,14 @@ describe("keyword rules on their own", () => {
     expect(quotes(r, "pages", "confirmed")).toEqual(["4 pages: Home, Classes, Fees and Contact"]);
     expect(find(review("Website. 5 pages: Home, Classes and Fees", null), "pages")[0].why).toBe("Says 5 pages but names 3");
   });
+  it("does not take the day of an event, or “today's orders”, for a deadline", () => {
+    const wedding = review("We are getting married on 14 Feb 2027 and want a website. Photos I will give.", null);
+    expect(find(wedding, "deadline").map((p) => [p.label, p.why])).toEqual([["unclear", "The day of the event, not the day you need this"]]);
+    expect(quotes(wedding, "content", "confirmed")).toEqual(["Photos I will give"]);
+    const app = review("Need an Android app for our delivery boys. They should see today's orders.", null);
+    expect(find(app, "deadline")[0].label).toBe("missing");
+    expect(quotes(app, "functions")).toEqual(["They should see today's orders"]);
+  });
   it("asks what is wanted when the message does not say", () => {
     expect(review("hello", null).questions[0].text).toBe("What do you need me to make, and who is it for?");
   });
