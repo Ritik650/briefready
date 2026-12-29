@@ -1,4 +1,4 @@
-import { INFO, LOGIN, PAY, SELLS } from "./decisions";
+import { AN_AIM, INFO, LOGIN, PAY, SELLS } from "./decisions";
 import { DECISIONS, type Decision, type Kind, type Point, type Question } from "./types";
 
 const short = (s: string) => (s.length > 90 ? s.slice(0, 87).replace(/\s+\S*$/, "") + "…" : s).replace(/\s+/g, " ");
@@ -19,6 +19,7 @@ function ask(d: Decision, open: Point, points: Point[], text: string, kind: Kind
       if (kind === "other") return said + "What exactly should I deliver? For example how many, in what size and in which format?";
       if (open.title === "Page names") return `You wrote “${short(points.find((p) => p.field === "pages" && p.label === "confirmed")!.quotes[0])}”. Which pages are they?`;
       if (/^Says/.test(open.why)) return said + `${open.why.replace("Says", "That says").replace("but names", "but lists")}. Which is right?`;
+      if (/whole site/.test(open.why)) return said + "Is that one page, or a site with several pages?";
       if (kind === "app") return said + "Which screens do you need in the first version?";
       return said + (said ? "Which pages exactly should the site have?" : "Which pages do you need? For example Home, About, Services and Contact.");
     case "functions":
@@ -26,7 +27,7 @@ function ask(d: Decision, open: Point, points: Point[], text: string, kind: Kind
       if (/not sure/.test(open.why)) return said + "Do you want this now, later, or not at all?";
       if (/left open/.test(open.why)) return said + "What else should be on that list?";
       if (!said && /\b(?:online (?:store|shop)|e-?commerce|sell(?:s|ing)?|shopify|woocommerce)\b/i.test(text)) return "Besides buying, what should people be able to do on the site? For example track an order or leave a review.";
-      return said + (said ? "What exactly should it do?" : `What should people be able to do on the ${thing}? For example contact you, book or buy.`);
+      return said + (said && open.why !== AN_AIM ? "What exactly should it do?" : `What should people be able to do on the ${thing}? For example contact you, book or buy.`);
     case "content": {
       const got = points.find((p) => p.field === "content" && p.label === "confirmed");
       const lead = said || (got ? `You wrote “${short(got.quotes[0])}”. ` : "");
@@ -39,6 +40,7 @@ function ask(d: Decision, open: Point, points: Point[], text: string, kind: Kind
       if (/^Cannot be checked/.test(open.why)) return said + "How will you judge that? For example, the first page opens in under three seconds on a phone.";
       return said + (said ? "How will you check that it is finished?" : kind === "other" ? "Who gives the final yes, and how many rounds of changes do you expect?" : "Who gives the final yes, and what must be working for you to call it finished?");
     case "payments":
+      if (/how customers will pay/.test(open.why)) return said + "Should customers pay online, or when they receive or collect the order?";
       if (said) return said + "How should that work?";
       return open.title === "Payment" ? "Should customers pay online, or when they receive or collect the order?" : `Will anyone need to pay or log in on the ${thing}?`;
     case "look":

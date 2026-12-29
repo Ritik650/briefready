@@ -17,10 +17,30 @@ export function normalise(text: string) {
   return { out, map };
 }
 
-/** Is this position in the middle of a word? Text copied from a page can lose its line breaks ("SmallDuration: 1 month"), so a new capital counts as a new word. */
-const inside = (text: string, at: number) => /[a-z0-9]/i.test(text[at - 1] ?? " ") && /[a-z0-9]/i.test(text[at] ?? " ") && !/[a-z0-9][A-Z]/.test(text.slice(at - 1, at + 1));
+/**
+ * Is this position in the middle of a word? Text copied from a page often loses its line breaks, so a new capital,
+ * a list number or a link also starts a new word: "SmallDuration: 1 month", "WIXBut we", "option2. Below", "lovehttps://".
+ */
+function inside(text: string, at: number): boolean {
+  const before = text[at - 1] ?? " ", next = text.slice(at, at + 6);
+  if (!/[a-z0-9]/i.test(before) || !/^[a-z0-9]/i.test(next)) return false;
+  return !(/[a-z0-9]/.test(before) && /^[A-Z]/.test(next)) && !/^(?:[A-Z][a-z]|\d{1,2}[.)]\s?[A-Z]|https?:)/.test(next);
+}
 
-/** Find a quote word for word (ignoring case and spacing). Returns its place in the original text. */
+/** The same words in the same order, whatever stands between them. For quotes where the AI tidied the punctuation. */
+function locateWords(quote: string, text: string): Span | null {
+  const words = quote.match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (words.length < 3) return null;
+  for (const m of text.matchAll(new RegExp(words.join("[^\\p{L}\\p{N}]{0,4}"), "giu"))) {
+    const s = { start: m.index, end: m.index + m[0].length };
+    // Never join two sentences: "No. Blog is needed" does not contain "no blog".
+    const stops = (x: string) => (x.match(/[.!?](?:\s|$)|\n/g) ?? []).length;
+    if (stops(m[0]) <= stops(quote) && !inside(text, s.start) && !inside(text, s.end)) return s;
+  }
+  return null;
+}
+
+/** Find a quote in the message, ignoring case and spacing. Returns its place in the original text. */
 export function locate(quote: string, text: string): Span | null {
   const t = normalise(text);
   const q = normalise(quote).out.replace(/^[\s"'.,;:!?*-]+|[\s"'.,;:*-]+$/g, "");
@@ -28,10 +48,9 @@ export function locate(quote: string, text: string): Span | null {
   for (let i = t.out.indexOf(q); i >= 0; i = t.out.indexOf(q, i + 1)) {
     const start = t.map[i], end = t.map[i + q.length - 1] + 1;
     // Do not accept a match that starts or ends inside a longer word.
-    if (inside(text, start) || inside(text, end)) continue;
-    return { start, end };
+    if (!inside(text, start) && !inside(text, end)) return { start, end };
   }
-  return null;
+  return locateWords(q, text);
 }
 
 export const slice = (text: string, s: Span) => text.slice(s.start, s.end);

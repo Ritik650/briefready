@@ -41,6 +41,9 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   const spans = found.map((s) => tidy(text, p.field === "project" ? trimProject(text, s) : s)).filter((s) => s.end > s.start);
   if (!spans.length) return { field: p.field, quote: p.quote, why: "These words are not in the message" };
 
+  const whole = clauseOf(text, spans[0], all);
+  // "link it" means nothing on its own, so show the thought it belongs to.
+  if (spans.length === 1 && /^(?:[\w']+ ){0,2}(?:it|this|that|them|these|those)$/i.test(slice(text, spans[0]))) spans[0] = tidy(text, whole);
   const said = spans.map((s) => slice(text, s)).join(" ");
   const point = (label: Point["label"], why: string, over: Partial<Point> = {}): Point => {
     const at = over.spans ?? spans;
@@ -48,7 +51,6 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   };
 
   // 2 and 3. Read the whole clause around the quote for a hidden "maybe" or a lost "not".
-  const whole = clauseOf(text, spans[0], all);
   const clause = slice(text, whole).replace(NOT_A_NO, (m) => "_".repeat(m.length));
   const from = spans[0].start - whole.start, to = spans[0].end - whole.start;
   const hedge = reach(HEDGE, clause, from, to, "any");
@@ -57,10 +59,10 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   if (reach(HAVE_NOT, clause, from, to, /^$/) && !/\bneed|\bwant/i.test(clause)) return point("unclear", "The client does not have this yet", { spans: [tidy(text, whole)] });
   if (reach(REFUSE, clause, from, to, AFTER_ONLY) && p.field !== "project")
     return point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: [tidy(text, whole)] });
-  if (p.field !== "project" && reach(NEGATE, clause, from, to, /^$/)) return point("unclear", "The sentence around it says “not”", { spans: [tidy(text, whole)] });
+  if (p.field !== "project" && reach(NEGATE, clause, from, to, /^$/)) return point("unclear", gapIn(p.field, said, kind) ?? "The sentence around it says “not”", { spans: [tidy(text, whole)] });
 
   // The checks above read English. In another language a "no" could hide in plain sight.
-  if (p.field !== "project" && notEnglish(clause)) return point("unclear", "Not in English, so please check this one yourself", slice(text, whole).split(/\s+/).length <= 12 ? { spans: [tidy(text, whole)] } : {});
+  if (p.field !== "project" && notEnglish(clause)) return point("unclear", "Not in English, so please check this one yourself", slice(text, whole).split(/\s+/).length <= 8 ? { spans: [tidy(text, whole)] } : {});
 
   // 4. The words must answer the decision they are filed under, and not only with a vague word.
   const gap = gapIn(p.field, said, kind);

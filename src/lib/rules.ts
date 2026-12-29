@@ -1,6 +1,6 @@
 import {
   AFTERCARE, ANY_PLATFORM, AUDIENCE, DATE, DELIVER, DONE, DURATION, EVENT, HOSTING, IMAGE_PART, LIST_OPEN, LOGIN, LOOK, MONEY,
-  ONE_PAGE, PAGE_COUNT, PAGE_NAMES, pageNames, PAY, PLATFORM, RELATIVE, SUPPLY, TEXT_PART,
+  ONE_PAGE, PAGE_COUNT, PAGE_NAMES, pageNames, PAY, PLATFORM, RELATIVE, SUPPLY, TEXT_PART, WEB_PAGE,
 } from "./decisions";
 import { clauseOf, clauses, overlaps, sentences, slice, tidy } from "./text";
 import type { Field, Kind, Proposal, Span } from "./types";
@@ -129,6 +129,7 @@ export function propose(text: string): Proposal[] {
     each(ONE_PAGE, c, (m) => { if (!project || !/landing page/i.test(slice(text, m)) || overlaps(project.at, m) || !out.some((p) => p.field === "pages")) add("pages", m); });
     if (!out.some((p) => p.field === "pages")) each(/\b(?:a )?(?:few|some|several|multiple|multi|many|various|couple of|basic|standard|necessary|required|relevant)[- ](?:\w+ )?pages?\b/i, c, (m) => add("pages", m));
   }
+  if (project?.kind !== "other" && !out.some((p) => p.field === "pages")) each(WEB_PAGE, { start: 0, end: text.length }, (m) => add("pages", m));
   const inPages = (s: Span) => pageSpans.some((p) => overlaps(p, s));
 
   for (const c of all) {
@@ -171,7 +172,11 @@ export function propose(text: string): Proposal[] {
     comparisons(text, c).forEach((m) => add(project?.kind === "app" ? "functions" : "look", m));
 
     // "No blog", "we don't need a login": a clear refusal settles something too.
-    if (REFUSE.test(said.replace(NOT_A_NO, "")) && !HAVE_NOT.test(said) && words(said) <= 14 && !/\b(?:agenc(?:y|ies)|spam|beginners?|time ?wasters?|copy[- ]paste|proposals?|bids?|upfront|experience|ai[- ]generated)\b/i.test(said) && !DATE.test(said)) { add("functions", c); continue; }
+    if (REFUSE.test(said.replace(NOT_A_NO, "")) && !HAVE_NOT.test(said) && words(said) <= 14 && !/\b(?:agenc(?:y|ies)|spam|beginners?|time ?wasters?|copy[- ]paste|proposals?|bids?|upfront|experience|ai[- ]generated)\b/i.test(said) && !DATE.test(said)) {
+      // "You will not be required to travel" is about the freelancer.
+      if (!/^\W*(?:but )?(?:you|the (?:developer|designer|freelancer))\b/i.test(said)) add("functions", c);
+      continue;
+    }
 
     each(ATTRIBUTE, c, (m) => add("functions", m));
 
@@ -187,7 +192,8 @@ export function propose(text: string): Proposal[] {
       const open = slice(text, part).search(/\s*\b(?:etc|and so on|and more)\b/i);
       if (open > 0) part.end = part.start + open;
       const bit = slice(text, part), n = i++;
-      if (!bit || inPages(part) || words(bit) > 18 || ABOUT_US.test(bit)) continue;
+      if (!bit || inPages(part) || words(bit) > 18 || ABOUT_US.test(bit) || /^(?:this|that|it|them|these|those|you|us|me)$/i.test(bit)) continue;
+      if (/\b(?:(?:web ?)?site|app|page|store|shop)\b.{0,20}\b(?:developed|built|made|designed|created|finished|completed|done)$/i.test(bit)) continue; // "looking to have a website developed"
       if (project && part.start >= project.at.start && part.end <= project.at.end) continue;
       if ((PAY.test(bit) && !NOT_PAYING.test(said)) || LOGIN.test(bit)) {
         // Neighbours on a list are one point ("UPI and cash on delivery"), others stay apart.

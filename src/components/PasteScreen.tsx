@@ -1,14 +1,28 @@
 "use client";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { EXAMPLES } from "@/lib/examples";
 import { MAX_CHARS } from "@/lib/limits";
 import { review } from "@/lib/review";
 import { Icon } from "./ui";
 
+let warmed = 0;
+/** A phone or a busy network can drop an idle connection, and the next request then hangs for seconds. So wake the server while the person is still typing. */
+const warm = () => {
+  if (Date.now() - warmed < 8000) return;
+  warmed = Date.now();
+  fetch("/api/status", { cache: "no-store" }).catch(() => { /* the review has its own fallback */ });
+};
+
 interface Props { ai: boolean; paid: boolean; busy: boolean; error: string; start: string; saved: boolean; onReview: (text: string) => void; onOpen: () => void; onDelete: () => void }
 
 export function PasteScreen({ ai, paid, busy, error, start, saved, onReview, onOpen, onDelete }: Props) {
   const [text, setText] = useState(start);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy) return setSlow(false);
+    const t = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(t);
+  }, [busy]);
   const over = text.length - MAX_CHARS;
   const submit = (e?: FormEvent) => { e?.preventDefault(); if (!busy && over <= 0) onReview(text); };
 
@@ -28,7 +42,7 @@ export function PasteScreen({ ai, paid, busy, error, start, saved, onReview, onO
             {ai && !paid && " Google may use the text to improve its products, so leave out anything private."}
           </p>
           <textarea
-            id="message" value={text} onChange={(e) => setText(e.target.value)} rows={5} aria-describedby="where message-error"
+            id="message" value={text} onFocus={warm} onChange={(e) => { warm(); setText(e.target.value); }} rows={5} aria-describedby="where message-error"
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(); }}
             placeholder="Paste the WhatsApp message, email or job post here"
             className="mt-2 block max-h-[60vh] min-h-40 w-full resize-y rounded-md border border-[#aab4ca] bg-white p-4 font-serif text-[1.15rem] leading-relaxed placeholder:font-sans placeholder:text-[1rem] placeholder:text-[#69748c] focus:outline-3 focus:outline-blue"
@@ -37,7 +51,7 @@ export function PasteScreen({ ai, paid, busy, error, start, saved, onReview, onO
             {over > 0 ? `That is ${over.toLocaleString("en")} characters too long. Please trim it. Nothing is cut for you.` : error}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-4">
-            <button className="btn btn-main min-w-48 text-lg" disabled={busy || over > 0}>{busy ? "Reading the message…" : "Review message"}</button>
+            <button className="btn btn-main min-w-48 text-lg" onPointerEnter={warm} disabled={busy || over > 0}>{!busy ? "Review message" : slow ? "Still reading…" : "Reading the message…"}</button>
             {saved && (
               <p className="text-sm">
                 <button type="button" className="link" onClick={onOpen}>Open your last brief</button>
@@ -51,7 +65,7 @@ export function PasteScreen({ ai, paid, busy, error, start, saved, onReview, onO
 
         <div className="mt-7">
           <h2 className="font-semibold">Or try an example</h2>
-          <ul className="mt-2.5 flex flex-wrap gap-2.5">
+          <ul onPointerEnter={warm} className="mt-2.5 flex flex-wrap gap-2.5">
             {EXAMPLES.map((x) => (
               <li key={x.name}><button type="button" className="btn btn-side" disabled={busy} onClick={() => { setText(x.text); onReview(x.text); }}>{x.name}</button></li>
             ))}

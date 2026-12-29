@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Draft, loadDraft, newDraft, saveDraft } from "@/lib/draft";
 import { review as readWithRules } from "@/lib/review";
+import { titleOf } from "@/lib/decisions";
 import type { Review } from "@/lib/types";
 import { Message } from "./Message";
 import { PasteScreen } from "./PasteScreen";
@@ -126,7 +127,7 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
   );
 }
 
-/** What the quote check did with the AI's suggestions, open to anyone who wants to look. */
+/** Everything the AI suggested and what the quote check did with it, open to anyone who wants to look. */
 function Checked({ review: r }: { review: Review }) {
   if (r.engine === "rules") return null;
   const n = r.rejected.length;
@@ -136,7 +137,23 @@ function Checked({ review: r }: { review: Review }) {
       <p className="mt-1">
         Gemini suggested {r.suggested} {r.suggested === 1 ? "point" : "points"}. Our code compared each one with the message, moved {r.downgraded} to Unclear and refused {n === 0 ? "none" : n}.
       </p>
-      {n > 0 && <ul className="mt-2 space-y-1">{r.rejected.map((x, i) => <li key={i} className="flex gap-2"><Icon mark="missing" /><span><span className="font-serif">“{x.quote}”</span>: {x.why.toLowerCase()}.</span></li>)}</ul>}
+      <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pr-2" tabIndex={0} aria-label="What Gemini suggested">
+        {(r.raw ?? []).map((x, i) => {
+          const no = r.rejected.find((y) => y.field === x.field && y.quote === x.quote);
+          const near = r.points.filter((p) => p.quotes.some((q) => q.includes(x.quote) || x.quote.includes(q)));
+          const p = near.find((y) => y.field === x.field) ?? near[0];
+          const mark = no ? "missing" : p?.label === "confirmed" ? "confirmed" : "unclear";
+          return (
+            <li key={i} className="flex gap-2">
+              <Icon mark={mark} />
+              <span>
+                <span className="sr-only">{no ? "Refused" : p?.excluded ? "Not needed" : mark}: </span>
+                {titleOf(x.field, r.kind)} <span className="font-serif">“{x.quote}”</span>{no ? `: ${no.why.toLowerCase()}` : p?.excluded ? ": the client said no to this" : ""}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </details>
   );
 }

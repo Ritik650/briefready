@@ -61,6 +61,20 @@ describe("the quote check: the AI proposes, code decides", () => {
     expect(point("project", "a modern website for our bakery in Pune").quotes).toEqual(["website for our bakery in Pune"]);
     expect(point("project", "an app where people can rent bikes, like Uber", "I want an app where people can rent bikes, like Uber but bikes").quotes).toEqual(["app where people can rent bikes"]);
   });
+  it("reads a target in percent as a finish line", () => {
+    const text = "Improve the conversion rate to over 30% and we will pay a bonus.";
+    expect(point("done", "Improve the conversion rate to over 30%", text)).toMatchObject({ label: "confirmed" });
+  });
+  it("“need payment” does not say how people pay", () => {
+    expect(point("payments", "Need payment", "Need payment and delivery tracking").why).toBe("Does not say how customers will pay");
+    expect(point("payments", "pay fees online", "Students pay fees online").label).toBe("confirmed");
+  });
+  it("shows the whole thought when a quote only points at something", () => {
+    expect(point("functions", "link it", "We already have an instagram page, link it.").quotes).toEqual(["We already have an instagram page, link it"]);
+  });
+  it("prefers the useful reason over “not”", () => {
+    expect(point("budget", "budget is not much", "My budget is not much.").why).toBe("No figure given");
+  });
   it("does not have it yet is not the same as does not want it", () => {
     expect(point("content", "text", "We have photos but no text yet")).toMatchObject({ label: "unclear", why: "The client does not have this yet" });
     expect(point("look", "a logo", "We don't have a logo")).toMatchObject({ label: "unclear", why: "The client does not have this yet" });

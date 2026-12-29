@@ -14,6 +14,8 @@ export const EVENT = /\b(?:diwali|deepavali|holi|eid|christmas|xmas|new year'?s?
 export const PAGE_NAMES = "home(?:[ -]?page)?|about(?: us| me)?(?!\\s+(?:\\d|the|a|an|this|that|it|how|what|your|my|our)\\b)|(?:our )?services?|contacts?(?: us| me)?|menu|gallery|blogs?|portfolio|shop|products?|faqs?|testimonials?|(?:our )?team|careers?|pricing|events?|news|projects?|case studies|privacy(?: policy)?|terms(?: (?:and|&) conditions)?|rooms?|bookings?|courses?|admissions?|facilities|doctors?|resources|our story|reviews?|locations?|clients?|partners?|photos?|client stories|packages?|destinations?|offers?|downloads?|support";
 export const LIST_OPEN = /\b(?:etc|et cetera|and so on|and more|many more|and others?|and such|and stuff|and all that|or something)\b/i;
 const FEW_PAGES = /\b(?:few|some|several|multiple|multi|many|various|couple of|all|usual|basic|standard|necessary|required|relevant|different|other|additional|inner)[- ](?:\w+ ){0,2}pages?\b/i;
+/** Clients say "webpage" for one page and for a whole site. */
+export const WEB_PAGE = /\ba (?:\w+ ){0,3}?web ?page\b/i;
 export const ONE_PAGE = /\b(?:(?:one|single|1)[- ]?page(?:r|s)?|landing page|one[- ]?pager|home ?page)\b/i;
 export const PAGE_COUNT = rx(`\\b${NUM}[\\s-]*(?:\\w+\\s){0,2}?(?:pages?|pagers?|screens?)\\b`);
 
@@ -22,6 +24,8 @@ export const DELIVER = rx(`\\b${NUM}\\s+(?:\\w+\\s){0,2}?(?:posts?|articles?|vid
 
 export const MONEY = /(?:₹|\brs\.?|\binr|\$|\busd|€|\beur|£|\bgbp|\baed)\s?\d[\d,.]*\s?(?:k|lakhs?|lacs?|thousand|crores?|m)?\b|\b\d[\d,.]*\s?(?:k|lakhs?|lacs?|thousand|crores?|rs\.?|rupees|inr|usd|dollars|euros?|pounds|bucks)\b/i;
 export const PAY = /\b(?:pay(?:ments?|ing|s)?|checkout|razorpay|stripe|paypal|upi|paytm|phonepe|gpay|google pay|cash on delivery|cod|(?:credit|debit) cards?|net ?banking|usdt|crypto)\b/i;
+/** "Need payment" says that people pay, but not how. */
+const PAY_HOW = /\b(?:online|on the (?:site|website|app)|gateway|checkout|razorpay|stripe|paypal|upi|paytm|phonepe|gpay|google pay|cash|cod|cards?|net ?banking|usdt|crypto|bank transfer|emi|wallets?|on delivery|at (?:the )?(?:shop|store|pick ?up)|in advance)\b/i;
 export const LOGIN = /\b(?:log[- ]?ins?|logging in|sign(?:ing)?[- ]?(?:up|in)s?|(?:user|member|student|online|event|customer|guest|patient) registrations?|registration (?:form|page)s?|(?:can|to|must|should|could) register|(?:user|customer|member|student|client) accounts?|accounts? for|members? (?:area|only|login|section)|membership|passwords?|user profiles?)\b/i;
 export const SELLS = /\b(?:order(?:s|ing)?|sell(?:s|ing)?|online (?:store|shop)|e-?commerce|buy(?:ing)?|purchas\w+|cart|checkout|donat\w+|tickets?|shopify|woocommerce|subscriptions?|book(?:ing)?s?)\b/i;
 
@@ -30,19 +34,25 @@ export const SUPPLY = new RegExp(`\\b(?:i|we|you|they|he|she|client|designer|dev
 export const TEXT_PART = /\b(?:content|copy|text|words|descriptions?|write[- ]?ups?|articles?|copywriting|material|details|narration|everything|information)\b/i;
 export const IMAGE_PART = /\b(?:content|images?|photos?|photography|pictures?|pics|graphics|videos?|illustrations?|visuals?|material|assets|everything|branding elements)\b/i;
 
-export const DONE = /\b(?:approv\w*|sign[- ]?off|acceptance|revisions?|rounds? of (?:changes|edits|feedback)|mock-?ups?|hand(?:ed)?[- ]?(?:over|off)|source (?:files?|code)|final files|figma files?|psd|page ?speed|lighthouse|gtmetrix|load(?:s|ing)? (?:in|under|within|time)|pixel[- ]perfect|exact(?:ly)? (?:like|same|as|copy|replica|design)|replica(?:te)?|copy (?:the|this|of) [^.!?\n]{0,30}(?:site|website|page|design|layout)|documentation|(?:done|complete|finished|happy|over) (?:when|once|if)|consider(?:ed)? (?:it )?(?:done|complete|finished)|deliverables?|milestones?|based on (?:the|our|my) (?:design|figma|mock-?ups?)|(?:final|last) (?:changes|improvements|edits|payment)|my feedback|(?:over|above|under|below|at least) \d+(?:\.\d+)? ?(?:%|seconds?|secs?|points?))\b/i;
+export const DONE = /\b(?:approv\w*|sign[- ]?off|acceptance|revisions?|rounds? of (?:changes|edits|feedback)|mock-?ups?|hand(?:ed)?[- ]?(?:over|off)|source (?:files?|code)|final files|figma files?|psd|page ?speed|lighthouse|gtmetrix|load(?:s|ing)? (?:in|under|within|time)|pixel[- ]perfect|exact(?:ly)? (?:like|same|as|copy|replica|design)|replica(?:te)?|copy (?:the|this|of) [^.!?\n]{0,30}(?:site|website|page|design|layout)|documentation|(?:done|complete|finished|happy|over) (?:when|once|if)|consider(?:ed)? (?:it )?(?:done|complete|finished)|deliverables?|milestones?|based on (?:the|our|my) (?:design|figma|mock-?ups?)|(?:final|last) (?:changes|improvements|edits|payment)|my feedback|(?:match|follow|implement) (?:the|our|my|this) (?:\w+ )?(?:design|figma|mock-?ups?)|(?:over|above|under|below|at least) \d+(?:\.\d+)? ?(?:seconds?|secs?|points?|percent))\b|\b(?:over|above|under|below|at least) \d+(?:\.\d+)? ?%/i;
 
 export const PLATFORM = /\b(?:wordpress|elementor|woocommerce|shopify|wix|squarespace|webflow|framer|hubspot|kajabi|kartra|clickfunnels|go ?high ?level|bubble|odoo|magento|prestashop|bigcommerce|drupal|joomla|react(?: native|js|\.js)?|next\.?js|vue(?:\.?js)?|nuxt|angular|svelte|laravel|php|django|flask|fastapi|python|node(?:\.?js)?|express\.?js|ruby on rails|asp\.net|\.net|java|kotlin|swift|flutter|firebase|supabase|bootstrap|tailwind|html5?|css|mern|android|ios|iphone|notion|ghost)\b/i;
 export const ANY_PLATFORM = /\b(?:any (?:platform|technology|tech|tool|framework)|(?:platform|technology|tech|stack)[^.!?\n]{0,20}(?:up to you|your choice|you (?:choose|decide)|does not matter|doesn'?t matter)|no (?:platform )?preference)\b/i;
 export const AUDIENCE = /\b(?:target(?:ing|ed|s)?(?: audience| market| customers?| users?)?|audience|aimed at|(?:our |my |the )?(?:customers|users|visitors|clients|readers|buyers) are|(?:meant|intended|designed) for|for (?:kids|children|students?|parents?|teachers?|doctors?|patients?|women|ladies|men|seniors?|the elderly|professionals|businesses|small businesses|start-?ups?|farmers?|tourists?|travell?ers?|gamers?|developers?|freelancers?|recruiters?|employees|staff|members|investors|buyers|sellers|homeowners|couples|families|teen\w*|young \w+|local \w+|our (?:customers|clients|members|students|patients|staff|team|guests|residents)|people (?:who|looking|in|living)))\b/i;
 export const HOSTING = /\b(?:domains?(?: name)?|hosting|hosted|godaddy|hostinger|bluehost|namecheap|siteground|cpanel|server)\b/i;
-export const AFTERCARE = /\b(?:maintenance|maintain(?:ed|ing)?|(?:ongoing|monthly|after[- ]sales?|post[- ]launch|technical) (?:support|updates?|changes)|support (?:after|for)|after (?:launch|delivery|it (?:is|goes) live|going live)|train(?:ing)? (?:us|me|on|for|our)|training|amc|warranty|update (?:it|the site|the website|content|pages?) (?:our|my)sel(?:f|ves)|updates? (?:every|each|monthly|weekly))\b/i;
+export const AFTERCARE = /\b(?:maintenance|maintain(?:ed|ing)?|(?:ongoing|monthly|after[- ]sales?|post[- ]launch|technical) (?:support|updates?|changes)|support (?:after|for)|after (?:launch|delivery|it (?:is|goes) live|going live)|train(?:ing)? (?:us|me|on|for|our)|training|(?:teach|show|help) (?:me|us) (?:\w+ ){0,4}?how\b|amc|warranty|update (?:it|the site|the website|content|pages?) (?:our|my)sel(?:f|ves)|updates? (?:every|each|monthly|weekly))\b/i;
 export const LOOK = /\b(?:(?:have|has|use|using|our|my|existing|current|attached|provide|send|share) (?:\w+ ){0,3}?logos?|logos? (?:is |are |and \w+ (?:is |are )?)?(?:ready|attached|done|provided|finali[sz]ed|available)|logo colou?rs?|brand(?:ing)? (?:book|guidelines?|colou?rs?|kit|identity|elements?|style|manual)|colou?rs? (?:of|from) (?:our|my|the) \w+|colou?rs? (?:are|is|should be|:|like|scheme (?:is|of))\s+\w+|(?:red|blue|green|black|white|gold|golden|pink|purple|yellow|orange|teal|navy|beige|pastel|dark|light|earthy|neutral)(?: and \w+)? (?:theme|colou?rs?|background|palette|tones?|mode)|figma (?:design|file|link|mock-?up)s?|(?:mock-?ups?|wireframes?|designs?) (?:is |are |will be |have been )?(?:ready|attached|done|provided|finali[sz]ed|supplied)|(?:have|provide|supply|send|share|follow|use) (?:\w+ ){0,3}(?:mock-?ups?|wireframes?|designs?|theme|template)|dark mode|style guide)\b|#[0-9a-f]{6}\b/i;
 
 /** "Theme is retro" settles something. "Theme is modern" does not. */
 const THEME = /\b(?:theme|style|vibe|mood|palette)\b\s*(?:is|are|should be|will be|must be|:|-)?\s*\w{3,}/i;
 
 const GENERIC = /\b(?:the|a|an|and|or|of|for|to|in|on|with|that|this|it|is|are|be|we|i|you|my|our|your|me|us|need|needs|want|wants|would|should|must|can|will|could|have|has|having|like|some|all|any|good|great|nice|new|proper|full|fully|complete|working|functional|functionalit(?:y|ies)|features?|functions?|options?|things?|stuff|necessary|required|relevant|various|different|other|important|website|web|site|sites|page|pages|app|application|store|design(?:ed|er|ing)?|develop(?:ed|er|ment|ing)?|build|built|building|create|creating|make|making|help|someone|looking|please|project|work|job|expert|experience[d]?|skilled?)\b/gi;
+
+/** What the client hopes for, or work for the builder. Neither says what people can do on the site. */
+const AIM = /^\W*(?:(?:to|and|help(?:s|ing)? (?:us )?(?:to )?)\s*)?(?:attract|engag|convert|driv|boost|increas|captivat|grow|generat\w+ (?:\w+ ){0,2}(?:leads|sales|traffic|interest)|ensur|configur|install|customi[sz](?:e|ing)\b|optimi[sz](?:e|ing)\b|finali[sz]|improv|enhanc|conduct|test(?:ing)?\b|troubleshoot|debug|custom code|adding (?:custom |new )(?:functionality|features|sections)|(?:build|creat|design|develop)\w* (?:the|a|our|my) (?:\w+ )?(?:web ?site|site|store|page)\b)/i;
+/** A real function inside such a phrase still counts: "generate leads through a contact form". */
+const REAL = /\b(?:forms?|log[- ]?in|sign[- ]?up|register|cart|checkout|pay\w*|book(?:ing)?s?|order(?:s|ing)?|search(?! engine)|filters?|chat\w*|maps?|newsletters?|downloads?|uploads?|reviews?|calendar|admin|dashboard|cms|notifications?|track(?:ing)?|analytics|multi-?lingual|languages?|gallery|blog|api|quiz\w*|calculators?|subscri\w+|can|able)\b/i;
+export const AN_AIM = "Says the aim or the work, not what the site must do";
 
 /**
  * Page names inside a phrase, in order. A client may use any name ("Classes, Fees"),
@@ -71,6 +81,7 @@ export function gapIn(field: Field, said: string, kind: Kind = "site"): string |
       const n = count && !ONE_PAGE.test(count[0]) ? Number(numbersIn(count[0])[0]) : 0;
       if (n > 1 && names.length > 1 && names.length !== n) return `Says ${n} pages but names ${names.length}`;
       if (count || names.length || ONE_PAGE.test(said)) return null;
+      if (WEB_PAGE.test(said)) return "Could mean one page or a whole site";
       return FEW_PAGES.test(said) ? "No number or list of pages" : `Does not say which ${kind === "app" ? "screens" : "pages"}`;
     }
     case "functions": {
@@ -78,7 +89,8 @@ export function gapIn(field: Field, said: string, kind: Kind = "site"): string |
       if (/^\W*(?:etc|and more|and so on)\W*$/i.test(said)) return "The list is left open";
       let rest = said.replace(GENERIC, " ");
       for (const v of VAGUE) rest = rest.replace(new RegExp(v.test.source, "gi"), " ");
-      return /[a-z]{3,}/i.test(rest) ? null : vague ?? "Does not say what it must do";
+      if (!/[a-z]{3,}/i.test(rest.replace(/\be-?commerce\b/i, " "))) return vague ?? "Does not say what it must do";
+      return AIM.test(said) && !REAL.test(said) ? AN_AIM : null;
     }
     case "content": return SUPPLY.test(said) ? null : "Does not say who supplies it";
     case "deadline":
@@ -88,7 +100,9 @@ export function gapIn(field: Field, said: string, kind: Kind = "site"): string |
       if (EVENT.test(said)) return "Names an event, not a date";
       return HURRY.test(said) ? "No date given" : "Does not say when";
     case "done": return DONE.test(said) ? null : "Does not say how you will know it is finished";
-    case "payments": return PAY.test(said) || LOGIN.test(said) ? null : "Does not mention paying or logging in";
+    case "payments":
+      if (PAY.test(said)) return PAY_HOW.test(said) ? null : "Does not say how customers will pay";
+      return LOGIN.test(said) ? null : "Does not mention paying or logging in";
     case "look":
       if (COMPARE.test(`site ${said}`)) return "Names a site to follow, not what to copy";
       return LOOK.test(said) || /https?:|www\./i.test(said) || (!vague && THEME.test(said)) ? null : vague ?? "Does not say how it should look";

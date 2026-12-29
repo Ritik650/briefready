@@ -18,7 +18,7 @@ export function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
     document.getElementById(`tab-${next}`)?.focus();
   };
   return (
-    <div role="tablist" aria-label="Result" onKeyDown={move} className="sticky top-0 z-10 flex gap-x-4 overflow-x-auto border-b border-line bg-white sm:gap-x-7">
+    <div role="tablist" aria-label="Result" onKeyDown={move} className="sticky top-0 z-10 flex gap-x-4 overflow-x-auto overflow-y-hidden border-b [scrollbar-width:none] border-line bg-white sm:gap-x-7">
       {TABS.map((t) => (
         <button key={t} id={`tab-${t}`} role="tab" aria-selected={t === tab} aria-controls="panel" tabIndex={t === tab ? 0 : -1} onClick={() => onTab(t)}
           className={`-mb-px border-b-3 py-3 font-semibold whitespace-nowrap ${t === tab ? "border-blue text-ink" : "border-transparent text-soft hover:text-ink"}`}>{t}</button>
