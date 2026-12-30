@@ -1,6 +1,6 @@
 import { check, isPoint } from "./check";
 import { DONE, keptPages, pageNames } from "./decisions";
-import type { Lang } from "./questions";
+import { bare, type Lang } from "./questions";
 import type { Field, Point, Question, Review } from "./types";
 
 /** Where a line of the brief came from. This is not a label: "you" can never become "client". */
@@ -18,7 +18,7 @@ const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 const plain = (s: string) => squash(s).toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 
 /** The words that name the thing. A "yes" or a "now" after them is the client's answer, not part of the name. */
-const named = (p: Point) => (p.asked && p.quotes.length > 1 ? p.quotes.slice(0, -1) : p.quotes);
+const named = (p: Point) => (p.asked && p.quotes.length > 1 && !p.list ? p.quotes.slice(0, -1) : p.quotes);
 
 /** Confirmed points become text in the client's own words. Everything else starts empty. */
 export function draftBrief(r: Review): Line[] {
@@ -55,12 +55,17 @@ export function draftChecklist(r: Review): Item[] {
   const add = (text: string, from: From, quote = "") => { if (text && !items.some((i) => i.text.toLowerCase() === text.toLowerCase())) items.push({ id: `i${items.length}`, text, from, start: from, quote, done: false }); };
   const live = r.points.filter((p) => !p.excluded).map((p) => ({ ...p, quotes: named(p) }));
   const yes = (f: Field) => live.filter((p) => p.field === f && p.label === "confirmed");
+  // "We do not need the About page any more" takes one page off the list and leaves the others.
+  const off = r.points.filter((p) => p.excluded).flatMap((p) => p.quotes), stays = (n: string) => {
+    const name = n.toLowerCase().replace(/\s+pages?$/, "").replace(/[^\p{L}\p{N}\s]/gu, "");
+    return !off.some((q) => new RegExp(`(?<![\\p{L}])${name}(?: us| me)?(?:\\s+(?:page|section|tab)|$)`, "iu").test(q.trim()) && (/\bpages?\b/i.test(q) || q.split(/\s+/).length <= 4));
+  };
   // "Make it 6 pages, add an FAQ page" after "Five pages: Home, Menu…": the five old names and the new one make six.
   const kept = r.kind === "other" ? [] : keptPages(yes("pages"));
-  kept.forEach((n) => add(`${cap(n.replace(/\s+page$/i, "").replace(/\bfaqs?\b/i, "FAQ"))} page`, "client", yes("pages").flatMap((p) => [...(p.was ?? []), ...p.quotes]).find((q) => q.toLowerCase().includes(n.toLowerCase()))));
+  kept.filter(stays).forEach((n) => add(`${cap(n.replace(/\s+page$/i, "").replace(/\bfaqs?\b/i, "FAQ"))} page`, "client", yes("pages").flatMap((p) => [...(p.was ?? []), ...p.quotes]).find((q) => q.toLowerCase().includes(n.toLowerCase()))));
   if (!kept.length) for (const p of yes("pages")) {
     const names = r.kind === "other" ? [] : p.quotes.flatMap(pageNames);
-    if (names.length) names.forEach((n) => add(`${cap(n.replace(/\s+page$/i, "").replace(/\bfaqs?\b/i, "FAQ"))} page`, "client", p.quotes.join(" ")));
+    if (names.length) names.filter(stays).forEach((n) => add(`${cap(n.replace(/\s+page$/i, "").replace(/\bfaqs?\b/i, "FAQ"))} page`, "client", p.quotes.join(" ")));
     else p.quotes.forEach((x) => add(cap(squash(x)), "client", x));
   }
   for (const f of ["functions", "payments"] as const) for (const p of yes(f)) p.quotes.forEach((x) => add(trimLead(x), "client", x));
@@ -70,6 +75,10 @@ export function draftChecklist(r: Review): Item[] {
     add(p.label === "unclear" ? `${p.title}: ${squash(p.quotes.join(", "))}` : p.title, "open", p.quotes.join(" "));
   return items;
 }
+
+/** What the client says yes to: the lines and the deliverables. Ticking something off does not change it. */
+export const agreedText = (d: { lines: Line[]; items: Item[] }) =>
+  [...d.lines.filter((l) => l.text.trim()).map((l) => `${l.title}: ${l.text}`), ...d.items.filter((i) => i.from !== "open" && i.text.trim()).map((i) => `- ${i.text}`)].join("\n").replace(/[ \t]+/g, " ");
 
 export const SHOWN = 5;
 export const draftQuestions = (r: Review): Ask[] => r.questions.map((x, i) => ({ ...x, on: i < SHOWN }));
@@ -84,8 +93,6 @@ export function checklistText(items: Item[]): string {
   return [list("DELIVERABLES", deliver(items).length ? deliver(items) : ["None confirmed yet"]), list("NOT AGREED YET", later(items))].filter(Boolean).join("\n\n");
 }
 
-/** The question without the client's own words in front of it. */
-export const bare = (asked: string) => squash(asked.replace(/^(?:You wrote|Aapne) [\s\S]*?”(?: (?:dono )?likha hai)?\. /, ""));
 /** How we know, for words that say little alone: “me” needs its question, and “yes” belongs to what was asked. */
 export function because(l: Pick<Line, "asked" | "yes" | "was">): string {
   return [
@@ -96,14 +103,14 @@ export function because(l: Pick<Line, "asked" | "yes" | "was">): string {
 const short = (s: string) => (s.length > 90 ? s.slice(0, 87).replace(/\s+\S*$/, "") + "…" : s);
 
 /** The whole document: what is confirmed, what we added, what is open, the checklist, the questions and the original words. */
-export function briefText({ text, lines, items, asks, replies = [] }: { text: string; lines: Line[]; items: Item[]; asks: Ask[]; replies?: { start: number; end: number }[] }): string {
+export function briefText({ text, lines, items, asks, replies = [], agreed }: { text: string; lines: Line[]; items: Item[]; asks: Ask[]; replies?: { start: number; end: number }[]; agreed?: { on: string; text: string } }): string {
   const filled = lines.filter((l) => l.text.trim()), open = lines.filter((l) => !l.text.trim() && l.title.trim());
   const ours = (l: Line) => {
     const note = [l.note.trim() && squash(l.note), l.quote && `client wrote “${l.quote}”`].filter(Boolean).join("; ");
     return `- ${squash(l.title) || "Note"}: ${squash(l.text)}${note ? ` (${note})` : ""}`;
   };
   return [
-    "PROJECT BRIEF (DRAFT)",
+    agreed?.text === agreedText({ lines, items }) ? `PROJECT BRIEF (AGREED WITH THE CLIENT ON ${agreed.on.toUpperCase()})` : "PROJECT BRIEF (DRAFT)",
     list("CONFIRMED (the client’s own words)", filled.filter((l) => l.from === "client").map((l) => `- ${l.title}: ${squash(l.text)}${because(l) && ` (${because(l)})`}`)),
     list("ADDED BY US (please confirm)", filled.filter((l) => l.from === "you").map(ours)),
     list("UNCLEAR (to be confirmed)", open.filter((l) => l.quote).map((l) => `- ${l.title}: “${l.quote}”. ${l.why}.`)),

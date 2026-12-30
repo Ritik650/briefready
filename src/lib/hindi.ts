@@ -64,7 +64,7 @@ const PHRASES: Rule[] = [
   [`(?:agar|yadi|अगर|यदि) (?:budget|time|paise|paisa|बजट|समय|पैसे) [\\p{L}\\p{M} ]{2,24}? (?:to|toh|तो)`, "if possible"],
 
   // --- a clear no
-  [`(?:(?:ki|ka|ke|koi|bhi|की|का|के|कोई|भी) )*(?:zar+oo?rat|zarurt|jaroo?rat|jarurt|jrurat|zrurat|need|requirement|ज़रूरत|जरूरत|आवश्यकता) ${NX}(?: ${H})?(?: (?:abhi|अभी))?`, "not needed"],
+  [`(?:(?:ki|ka|ke|koi|bhi|की|का|के|कोई|भी) )*(?:zar+(?:oo?|u+)rat|zarurt|jar(?:oo?|u)rat|jarurt|jrurat|zrurat|need|requirement|ज़रूरत|जरूरत|आवश्यकता) ${NX}(?: ${H})?(?: (?:abhi|अभी))?`, "not needed"],
   [`(?:(?:ka|ki|ke|koi|का|की|कोई) )*(?:matlab|fayda|faida|मतलब|फायदा) ${N}(?: ${H})?`, "not needed"],
   [`(?:(?:bilkul|kuch|kuchh|koi|abhi|कुछ|कोई|अभी) )*${NX} ${CH}(?: ${H})?(?: (?:abhi|अभी))?`, "not needed"],
   [`${N} (?:hona|honi|hone|होना|होनी|होने) ${CH}`, "not wanted"],
