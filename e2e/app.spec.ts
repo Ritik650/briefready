@@ -20,7 +20,7 @@ test("paste, review, edit, copy", async ({ page }) => {
   await page.getByRole("button", { name: "Copy 5 questions" }).click();
   await expect.poll(() => clipboard(page)).toContain("2. You wrote “asap”. On which date must the site be live?");
 
-  await page.getByRole("button", { name: "Open draft brief" }).click();
+  await page.getByRole("tab", { name: "Draft brief" }).click();
   await page.getByLabel("Deadline", { exact: true }).fill("15 March 2027");
   await page.getByLabel("How you know: Deadline").fill("client said on call");
   await page.getByLabel("Pages", { exact: true }).fill("5 pages: Home, Classes, Fees, Gallery and Contact");
