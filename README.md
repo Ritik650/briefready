@@ -60,7 +60,7 @@ A short answer is read with its question. "me" settles "Who gives the final yes?
 
 **The client's link** holds the questions behind the `#`, a part of an address that browsers never send to a server. So there is no account and no database, and we store nothing. A ready answer has one fixed meaning and needs no AI. Typed words go through the same nine checks.
 
-**After the yes**, a message no longer changes the brief by itself. Each point is sorted into New, Changed, Not clear or In the brief, "same budget please" is pointed out, and a polite answer is ready to send. What the app cannot match is handed to you to read, so extra work never passes without a word.
+**After the yes**, a message no longer changes the brief by itself. Each point is sorted into New, Changed, Not clear or In the brief, "same budget please" is pointed out, and a polite answer is ready to send. What the app cannot match is handed to you to read. In our 51 test messages no extra work passed without a word, not even when the AI skipped it.
 
 If the AI is off, slow, down or answers nonsense, the same rules read the message alone and the page says so. If our server is down, they run in the browser.
 
@@ -80,32 +80,32 @@ npm run dev                  # http://localhost:3000
 |---|---|
 | `npm test` | Unit tests. In one of them an AI lies 4,000 times, and nothing it made up may appear |
 | `npm run build && npm run e2e` | Browser tests on desktop and phone sizes, with the AI lying, silent, down and broken |
-| `npm run eval` | Scores the reader on 200 real client requests. See [eval/README.md](eval/README.md) |
-| `npx tsx eval/later.ts` | Scores the check on later messages |
+| `npm run eval` | Scores the reader on 250 real client requests. See [eval/README.md](eval/README.md) |
+| `npx tsx eval/later.ts --ai` | Scores the check on later messages, with the answers Gemini gave. No key needed |
 
 ## Results
 
-**200 real requests in English** from Upwork, each labelled before BriefReady read it. These are first runs with Gemini, on the live site:
+**250 real requests in English** from Upwork, each labelled before BriefReady read it. These are first runs with Gemini, on the live site:
 
-| Measure | Target | First 100 | Next 50 | Newest 50 |
-|---|---|---|---|---|
-| Points shown without the client's words | 0 | **0** of 664 | **0** of 386 | **0** of 388 |
-| Stated points found | 90% | 81% | 78% | 78% |
-| Stated points wrongly called Missing | 5% or less | 6% | 9% | 15% |
-| Open decisions wrongly confirmed | none set | 6% | 3% | 3% |
+| Measure | Target | First 100 | Second 50 | Third 50 | Fourth 50 |
+|---|---|---|---|---|---|
+| Points shown without the client's words | 0 | **0** of 664 | **0** of 386 | **0** of 388 | **0** of 382 |
+| Stated points found | 90% | 81% | 78% | 78% | 81% |
+| Stated points wrongly called Missing | 5% or less | 6% | 9% | 15% | 9% |
+| Open decisions wrongly confirmed | none set | 6% | 3% | 3% | 5% |
 
-The first target is met. The other two are not. Without the AI, the keyword rules found 65% in the first 100 and 57% in the newest 50.
+The first target is met. The other two are not. Without the AI, the keyword rules found 65% in the first 100 and 54% in the fourth 50.
 
-**What the check adds.** The same 200 posts and the same Gemini answers, once shown as they are and once after our check:
+**What the check adds.** The fourth 50 were new to our code. Here are the same Gemini answers, once shown as they are and once after our check:
 
-| 200 posts | Gemini alone | With our check |
+| 50 posts our code had never seen | Gemini alone | With our check |
 |---|---|---|
-| Open decisions wrongly confirmed, of 712 | 82 (12%) | **23 (3%)** |
-| Stated points wrongly called Missing, of 288 | 44 (15%) | **11 (4%)** |
-| Stated points found, of 288 | 227 (79%) | **253 (88%)** |
-| Points shown without the client's words | 10 of 1,315 | **0** of 1,579 |
+| Phrases shown that the client never wrote | 4 of 312 | **0** of 382 |
+| Open decisions wrongly confirmed, of 181 | 16 (9%) | **9 (5%)** |
+| Stated points wrongly called Missing, of 69 | 9 (13%) | **6 (9%)** |
+| Stated points found, of 69 | 56 (81%) | 56 (81%) |
 
-The right column is today's version, after we fixed what these posts had shown. On the first runs, before those fixes, it was 34 wrongly confirmed and 27 wrongly Missing.
+Today's version does better on all 250: 98 wrongly confirmed become 31, and 53 wrongly Missing become 14. It was fixed with these posts, so the table above is the fair one.
 
 **51 messages after the client's yes**, for two projects, written and labelled before the app read them. 36 things in them go beyond the agreed brief:
 
@@ -116,7 +116,7 @@ The right column is today's version, after we fixed what these posts had shown. 
 | Missed without a word | 1 | **0** |
 | False alarms in 17 messages that ask for nothing new | 8 | **1** |
 
-These are first runs too. The keyword part had been fixed with these messages before Gemini read them, so other messages will do a little worse.
+These are first runs too. The keyword part had been fixed with these messages before Gemini read them, so other messages will do a little worse. Later we made the AI skip each request in turn, or say nothing at all. Four requests were lost at first, because only the keyword rules had seen them. Now none is lost, and a test keeps it that way.
 
 **30 messages in Hindi and Hinglish**, with 127 facts to read. We wrote and labelled them before the app could read Hindi, and ran them once on the live site:
 

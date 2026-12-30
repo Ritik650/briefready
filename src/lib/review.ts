@@ -23,6 +23,9 @@ const TOPIC: Partial<Record<Field, RegExp>> = {
   content: new RegExp(`${TEXT_PART.source}|${IMAGE_PART.source}|\\blogos?\\b`, "i"), budget: /\d|budget|money|pay|cheap/i, deadline: /\d|\b(?:by|before|after|asap|rush|today|tomorrow|next|this|on|date|when)\b/i,
 };
 
+/** The keyword rules are sure of it, and the AI did not list it. */
+export const ONE_READER = "Found by keyword search. Please check";
+
 /** Turn proposals into a review. `ai` is null when only the keyword rules could read the message. */
 export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } | null, readable = text, known?: Kind): Review {
   const all = clauses(text), seen = view(text, all), en = reader(text);
@@ -67,7 +70,7 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
       if (r.label === "confirmed" && !read && !onePage) {
         // The AI read the message and did not see this. Never call it Missing, and never call it settled.
         r.label = "unclear";
-        r.why = missed === true ? "Found by keyword search. Please check" : missed;
+        r.why = missed === true ? ONE_READER : missed;
       }
     }
     if (p.by === "ai" && r.label === "unclear") downgraded++;

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import answers from "../eval/later-answers.json";
+import { sets } from "../eval/later.json";
 import { agreedText, briefText, draftChecklist } from "@/lib/brief";
 import { applyReply, checkLater, type Draft, newDraft } from "@/lib/draft";
 import { isExtra, laterReply } from "@/lib/later";
@@ -61,7 +63,7 @@ describe("a message after the client's yes", () => {
     expect(check("My brother says we need delivery tracking, WhatsApp button and Hindi version of the site.").unread).toEqual(["Hindi version of the site"]);
     expect(check("Hi Rahul, how are you? Thanks!").unread).toEqual([]);
   });
-  it.each([["Add a blog, same budget please", "same budget please"], ["Add a login. No extra cost right?", "No extra cost"], ["Login bhi daal do, isi budget me", "isi budget me"], ["Add a chat. It should not cost extra, right?", "should not cost extra"]])("sees that %s wants the old price", (message, want) => {
+  it.each([["Add a blog, same budget please", "same budget please"], ["Add a login. No extra cost right?", "No extra cost"], ["Login bhi daal do, isi budget me", "isi budget me"], ["Login bhi chahiye. Budget same rahega.", "Budget same rahega"], ["Add a chat. It should not cost extra, right?", "should not cost extra"]])("sees that %s wants the old price", (message, want) => {
     expect(check(message).price).toBe(want);
     expect(check(message).rows.some((r) => /budget|cost/i.test(r.now) && isExtra(r))).toBe(false);
   });
@@ -69,6 +71,25 @@ describe("a message after the client's yes", () => {
     const l = check("Please add a counter for visitors", suggest(["functions", "a counter for visitors"], ["budget", "50,000 rupees"]));
     expect(l.rows.filter(isExtra).map((r) => r.now)).toEqual(["a counter for visitors"]);
     expect(l.next.text).not.toContain("50,000");
+  });
+});
+
+describe("an AI that leaves something out", () => {
+  const lower = (x: string) => x.toLowerCase(), has = (list: string[], word: string) => list.some((x) => lower(x).includes(lower(word)));
+  const all = sets.flatMap((s) => { const brief = applyReply(newDraft(s.first, review(s.first, null)), s.answers, null); return s.messages.map((m) => ({ ...m, brief })); });
+  /** Extra work that is neither named nor handed over to read. */
+  const lost = (n: number, ai: Proposal[], words = all[n].extra) => {
+    const l = checkLater(all[n].brief, all[n].text, ai), seen = l.rows.filter((r) => r.kind !== "agreed").map((r) => r.now);
+    return words.filter((w) => !has(seen, w) && !has(l.unread, w)).map((w) => `${all[n].text} -> ${w}`);
+  };
+  it("loses nothing in 51 messages when the AI finds nothing at all", () => expect(all.flatMap((_, n) => lost(n, []))).toEqual([]));
+  it("loses nothing when Gemini's real answers skip one request at a time", () => {
+    expect(all.flatMap((m, n) => m.extra.flatMap((w) => lost(n, (answers[n] as [Field, string][]).filter(([, q]) => !has([q], w) && !has([w], q)).map(([field, quote]) => ({ field, quote, by: "ai" as const })), [w])))).toEqual([]);
+  });
+  it("keeps the agreed pages when only one reader saw a change to them", () => {
+    const l = check("Please remove the Gallery page, we do not need it now.", []);
+    expect(l.rows.map((r) => `${r.kind}: ${r.now}`)).toEqual(["open: remove the Gallery page"]);
+    expect(l.next.review.points.some((p) => p.field === "pages" && p.label === "confirmed")).toBe(true);
   });
 });
 

@@ -1,6 +1,7 @@
 import type { Draft } from "./draft";
 import type { Lang } from "./questions";
-import { PRAISE, type Updated } from "./reply";
+import { covers, PRAISE, type Updated } from "./reply";
+import { sameValue, valueOf } from "./review";
 import { clauses, overlaps, slice } from "./text";
 import type { Change, Point, Span } from "./types";
 import { SAME_PRICE } from "./words";
@@ -41,7 +42,10 @@ export function sortOut(u: Updated): Pick<Later, "rows" | "unread" | "price"> {
   const listed = new Set(u.changes.map((c) => c.id));
   // "Make it pop" is new and vague. It is nobody's yes yet, so it is listed as a question.
   const vague = u.points.filter((p) => p.label === "unclear" && p.spans.some((s) => s.start >= u.start) && !listed.has(p.id) && !/^The day of the event/.test(p.why)).map((p) => row(p, "open", p.why));
-  const rows: Row[] = [...u.changes.map(({ id, kind, title, now, was, why }) => ({ id, kind, title, now, was, why })), ...vague, ...u.known.filter((p) => p.label === "confirmed").map((p) => row(p, "agreed"))];
+  // One reader saw something and the other did not. It is only in the brief when the brief really says it.
+  const agreed = u.points.filter((p) => p.label === "confirmed" && !p.excluded && p.spans.some((s) => s.start < u.start)), value = (p: Point) => valueOf(p.field, p.quotes, u.words);
+  const says = (n: Point) => n.label === "confirmed" || agreed.some((p) => p.field === n.field && (covers(p, n) || (value(n) !== "" && sameValue(n.field, value(p), value(n)))));
+  const rows: Row[] = [...u.changes.map(({ id, kind, title, now, was, why }) => ({ id, kind, title, now, was, why })), ...vague, ...u.known.map((p) => (says(p) ? row(p, "agreed") : row(p, "open", p.why)))];
   const own = u.words.slice(u.start), price = own.match(SAME_PRICE)?.[0].trim();
   const found = [...u.points, ...u.known].flatMap((p) => p.spans).filter((s) => s.start >= u.start).map((s) => ({ start: s.start - u.start, end: s.end - u.start }));
   return {
