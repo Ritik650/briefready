@@ -1,3 +1,5 @@
+import type { Way } from "./options";
+
 export const DECISIONS = [
   "pages", "functions", "content", "deadline", "done",
   "payments", "look", "audience", "platform", "budget",
@@ -31,6 +33,8 @@ export interface Point {
   by: "ai" | "rules" | "gap";
   /** The question these words answer. "Me" says little without it. */
   asked?: string;
+  /** Several answers were tapped under one question, so no quote is a "yes" to another. */
+  list?: boolean;
   /** In a chat: the freelancer wrote the first words and the client said yes to them. */
   agreed?: boolean;
   /** What the client said about this before, when a later message settled or changed it. */
@@ -38,10 +42,10 @@ export interface Point {
 }
 
 /** What a client's reply did to the brief. */
-export interface Change { id: string; kind: "settled" | "changed" | "new" | "dropped" | "reopened"; title: string; now: string; was?: string; asked?: string }
+export interface Change { id: string; kind: "settled" | "changed" | "new" | "dropped" | "reopened" | "open"; title: string; now: string; was?: string; asked?: string; /** Why an answer did not settle the question. */ why?: string }
 
 export interface Rejected { field: Field; quote: string; why: string }
-export interface Question { id: string; field: Field; text: string; because?: string }
+export interface Question { id: string; field: Field; text: string; because?: string; /** Which ready answers go with it on the client's page. */ way?: Way }
 
 export interface Review {
   kind: Kind;

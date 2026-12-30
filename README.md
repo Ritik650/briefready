@@ -2,28 +2,22 @@
 
 **Try it:** https://briefready-alpha-red.vercel.app (no login, five examples ready to press)
 
-Paste a client's message or a whole WhatsApp chat, in English, Hindi or Hinglish. BriefReady shows what is **confirmed**, what is **unclear** and what is **missing**, each with the client's exact words. It drafts a brief you can edit, a deliverables checklist, and the questions to send back. When the client answers, paste the reply and the brief updates itself.
+Paste a client's message or a whole WhatsApp chat, in English, Hindi or Hinglish. BriefReady shows what is **confirmed**, what is **unclear** and what is **missing**, each with the client's exact words. It drafts a brief you can edit, a deliverables checklist, and the questions to send back.
+
+It stays with the project after that. Your client answers by tapping on a link, and the brief updates itself. Once they say yes, every later message is checked for extra work.
 
 "Build a modern website quickly" confirms one thing: it is a website. BriefReady says so, instead of inventing the pages, the features and the date.
 
-![After the client's reply: five open points are settled, one page is new, and the old words stay next to the new ones](docs/reply.png)
+![A message is reviewed, the client taps the answers on a phone, the brief updates, and a later message is found to ask for two things beyond the agreed brief](docs/round.gif)
 
-*A Hinglish chat and the client's reply. These are Gemini's real answers from the live site, after our checks.*
+## Try this in three minutes
 
-## Try this in two minutes
+1. Press **Bakery website**. Five questions are ready.
+2. Press **Send as a link**, then **See what they see**. This is your client's page. Tap a few answers and press **Put these answers in my brief**.
+3. In **Draft brief**, press **The client said yes**. Then press **Check a later message** and paste: `Looks great! Can we also add a login for regular customers? Same budget please.`
+4. Open **Try to fool the check**, play the AI, and claim something the client never said.
 
-1. Press **WhatsApp chat in Hinglish**. "haan" confirms the date and the price, because the app reads it together with the question before it.
-2. Press **Paste their reply** and paste this:
-   ```
-   1. Text bhi main hi likhungi
-   2. Main aur mere husband
-   3. Black and gold, simple
-   4. College girls aur working women
-   5. Aap decide karo
-   Ek Offers page bhi add kar dena
-   ```
-3. Open **How the AI was checked**, play the AI, and claim something the client never said.
-4. In **Draft brief**, press **Copy for the client**: one message with what you understood and what is still open.
+For a chat, press **WhatsApp chat in Hinglish**. "haan" confirms the date and the price, because the app reads it together with the question before it.
 
 No account is needed. Your draft stays in your browser.
 
@@ -44,7 +38,10 @@ flowchart LR
   F & G --> I[Gap check on 12 decisions]
   I --> J[Missing]
   F & G & J --> K[Brief, checklist, questions]
-  K -. the client answers .-> A
+  K -- link --> L[The client taps answers]
+  L -. their words .-> A
+  K --> M[The client says yes]
+  M --> N[Later messages:<br>agreed, changed or new]
 ```
 
 | Check | Example | Result |
@@ -60,6 +57,10 @@ flowchart LR
 | Did the AI skip something? | AI says nothing about pages, a keyword search finds "5 pages" | Unclear, never Missing |
 
 A short answer is read with its question. "me" settles "Who gives the final yes?", and "yes" settles nothing when the question was "20k or 25k?".
+
+**The client's link** holds the questions behind the `#`, a part of an address that browsers never send to a server. So there is no account and no database, and we store nothing. A ready answer has one fixed meaning and needs no AI. Typed words go through the same nine checks.
+
+**After the yes**, a message no longer changes the brief by itself. Each point is sorted into New, Changed, Not clear or In the brief, "same budget please" is pointed out, and a polite answer is ready to send. What the app cannot match is handed to you to read, so extra work never passes without a word.
 
 If the AI is off, slow, down or answers nonsense, the same rules read the message alone and the page says so. If our server is down, they run in the browser.
 
@@ -80,6 +81,7 @@ npm run dev                  # http://localhost:3000
 | `npm test` | Unit tests. In one of them an AI lies 4,000 times, and nothing it made up may appear |
 | `npm run build && npm run e2e` | Browser tests on desktop and phone sizes, with the AI lying, silent, down and broken |
 | `npm run eval` | Scores the reader on 200 real client requests. See [eval/README.md](eval/README.md) |
+| `npx tsx eval/later.ts` | Scores the check on later messages |
 
 ## Results
 
@@ -94,7 +96,27 @@ npm run dev                  # http://localhost:3000
 
 The first target is met. The other two are not. Without the AI, the keyword rules found 65% in the first 100 and 57% in the newest 50.
 
-The newest 50 showed a gap: clients who send a finished Figma design. BriefReady asked them for the text and the finish line as if they had said nothing. Now it asks if the text is in the design, and if the result must match it. After this and other fixes, the same 200 requests give 88% found, 4% wrongly Missing and 3% wrongly confirmed. We know these requests now, so that shows the fixes work, not how the app does on new ones.
+**What the check adds.** The same 200 posts and the same Gemini answers, once shown as they are and once after our check:
+
+| 200 posts | Gemini alone | With our check |
+|---|---|---|
+| Open decisions wrongly confirmed, of 712 | 82 (12%) | **23 (3%)** |
+| Stated points wrongly called Missing, of 288 | 44 (15%) | **11 (4%)** |
+| Stated points found, of 288 | 227 (79%) | **253 (88%)** |
+| Points shown without the client's words | 10 of 1,315 | **0** of 1,579 |
+
+The right column is today's version, after we fixed what these posts had shown. On the first runs, before those fixes, it was 34 wrongly confirmed and 27 wrongly Missing.
+
+**51 messages after the client's yes**, for two projects, written and labelled before the app read them. 36 things in them go beyond the agreed brief:
+
+| | Keyword rules only | With Gemini |
+|---|---|---|
+| Named by the app | 26 | **36** |
+| Handed to a person to read | 9 | 0 |
+| Missed without a word | 1 | **0** |
+| False alarms in 17 messages that ask for nothing new | 8 | **1** |
+
+These are first runs too. The keyword part had been fixed with these messages before Gemini read them, so other messages will do a little worse.
 
 **30 messages in Hindi and Hinglish**, with 127 facts to read. We wrote and labelled them before the app could read Hindi, and ran them once on the live site:
 
@@ -104,17 +126,18 @@ The newest 50 showed a gap: clients who send a finished Figma design. BriefReady
 | Too careful: Unclear although it was clear, or not found | 88 | 10 |
 | Wrong: a no shown as a yes, or the other way round | 2 | **0** |
 
-These messages are our own, not from real clients, so real ones will score lower.
+The Hindi and the later messages are our own, not from real clients, so real ones will score lower.
 
 ## What does not work yet
 
 - Indirect wording in English job posts. About one stated point in five is not found in the same words, even with the AI on.
 - Other languages. Marathi, Tamil and others are marked Unclear and never Confirmed.
-- "By Friday" is flagged as unclear. It is not turned into a date.
+- "By Friday" stays Unclear. The link offers the days it can mean, and the client taps the right one.
 - Vague words come from a list, so an unusual one can slip through.
-- Voice notes and pictures. Only text can be pasted.
+- Voice notes and pictures. A scanned PDF has no text to read.
+- You mark the client's yes yourself. The client does not sign anything.
+- The draft lives in one browser. The answers from the link have to come back to that browser.
 - The limit on AI calls per visitor is kept in memory on each server, so it is approximate.
-- The draft lives in one browser. There is no sharing link.
 
 ## Built with
 
@@ -122,6 +145,7 @@ These messages are our own, not from real clients, so real ones will score lower
 |---|---|
 | App | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Zod 4 |
 | AI model | Google Gemini 3.5 Flash-Lite, with 3.1 Flash-Lite as the second runner, through the Gemini API |
+| PDF files | pdf.js (Apache 2.0), loaded only when a PDF is opened. Files are read in the browser and never uploaded |
 | Tests | Vitest, Playwright, axe-core |
 | Hosting | Vercel |
 | Fonts | Schibsted Grotesk and Source Serif 4 (SIL Open Font License) |

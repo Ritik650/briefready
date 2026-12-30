@@ -252,7 +252,12 @@ export function propose(text: string, known?: Kind): Proposal[] {
       const n = i++;
       // "Make something nice so people can see the menu": the second half says what it must do.
       const able = words(bit) > 9 ? bit.search(ABLE) : -1;
-      if (able > 24) { part.start += able; bit = bit.slice(able); }
+      if (able > 24) {
+        // "Add a login so regular customers can see old orders": the login comes first, and it is a point of its own.
+        const lead = bit.slice(0, able).search(/\s+(?:so|where|which|that)\b/i), head = { start: part.start, end: part.start + (lead > 0 ? lead : able) };
+        if (LOGIN.test(slice(text, head))) paying.push(tidy(text, head));
+        part.start += able; bit = bit.slice(able);
+      }
       if (!bit || inPages(part) || words(bit) > 18 || (words(bit) < 4 && (ONE_PAGE.test(bit) || PAGE_COUNT.test(bit) || /\bpages$/i.test(bit))) || ABOUT_US.test(bit) || /^(?:this|that|it|them|these|those|you|us|me)$/i.test(bit)) continue;
       if (/\b(?:(?:web ?)?site|app|page|store|shop)\b.{0,20}\b(?:developed|built|made|designed|created|finished|completed|done)$/i.test(bit)) continue; // "looking to have a website developed"
       if (project && part.start >= project.at.start && part.end <= project.at.end) continue;

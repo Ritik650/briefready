@@ -2,9 +2,12 @@ import type { Asked } from "./answers";
 import { type Ask, draftBrief, draftChecklist, draftQuestions, type Item, type Line } from "./brief";
 import { clientOnly, readChat } from "./chat";
 import type { Lang } from "./questions";
-import { followUp } from "./reply";
+import { type Later, sortOut } from "./later";
+import { type Answers, layOut, type Link, type Sent } from "./link";
+import { followUp, type Updated } from "./reply";
 import { questionsFor, writesHindi } from "./review";
 import type { Change, Proposal, Review, Span } from "./types";
+import { dayFrom } from "./when";
 
 /** Everything on screen. It is saved in this browser only and never sent anywhere. */
 export interface Draft {
@@ -16,11 +19,15 @@ export interface Draft {
   client?: string;
   review: Review; lines: Line[]; items: Item[]; asks: Ask[]; lang: Lang;
   replies: Span[]; changes: Change[];
+  /** The links that were made for the client, newest first, so their answers find the right questions. */
+  links?: Link[];
+  /** The client said yes to exactly this text, on this day. */
+  agreed?: { on: string; text: string };
   /** The brief before the last reply, for Undo. */
   before?: Draft;
 }
 
-const KEY = "briefready-draft";
+export const DRAFT_KEY = "briefready-draft";
 
 export function newDraft(text: string, review: Review, client?: string): Draft {
   const chat = client ? readChat(text) : null, words = chat && client ? clientOnly(text, chat, client) : text;
@@ -28,8 +35,8 @@ export function newDraft(text: string, review: Review, client?: string): Draft {
 }
 
 /** The questions that were sent, in the order they were sent, with the point each one is about. */
-export function askedIn(d: Draft): Asked[] {
-  return d.asks.filter((a) => a.on && a.text.trim()).map((a) => {
+export function askedIn(d: Draft, sent: Pick<Sent, "id" | "field" | "text" | "because">[] = d.asks.filter((a) => a.on && a.text.trim())): Asked[] {
+  return sent.map((a) => {
     const open = d.review.points.filter((p) => p.field === a.field && p.label !== "confirmed");
     const about = open.find((p) => p.label === "unclear" && p.quotes.join("”, “") === a.because);
     return { field: a.id.startsWith("new-") ? "project" : a.field, text: a.text.replace(/\s+/g, " ").trim(), title: (about ?? open.find((p) => p.label === "missing"))?.title, about, custom: a.id.startsWith("new-") };
@@ -40,7 +47,27 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 
 /** Bring a reply into the brief. What the person typed or ticked stays, unless the client has now answered it. */
 export function applyReply(d: Draft, reply: string, ai: Proposal[] | null, client = d.client): Draft {
-  const u = followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, reply, askedIn(d), ai, client);
+  return take(d, followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, reply, askedIn(d), ai, client), ai);
+}
+
+/** The client answered on the link. Every answer goes to the question it was given under, so nothing has to be guessed. */
+export function applyAnswers(d: Draft, link: Link, a: Answers, ai: Proposal[] | null): Draft {
+  const laid = layOut(link.asks, a.list, a.also, link.lang);
+  const next = take(d, followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, laid.text, askedIn(d, link.asks), ai, undefined, laid), ai);
+  return { ...next, links: (d.links ?? []).map((l) => (l.id === link.id ? { ...l, got: laid.text } : l)) };
+}
+/** What the client typed on the link, for the AI. Ready answers and days from the calendar have one meaning, so they are not sent. */
+export function typedIn(link: Link, a: Answers): string {
+  return [...a.list.map((x, n) => (x.own.trim() && !(link.asks[n]?.way === "date" && dayFrom(x.own.trim())) ? `${n + 1}. ${x.own.trim()}` : "")), a.also.trim()].filter(Boolean).join("\n");
+}
+
+/** A message after the yes. It is compared with the brief first. Nothing changes until the person says so. */
+export function checkLater(d: Draft, message: string, ai: Proposal[] | null, client = d.client): Later {
+  const u = followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, message, [], ai, client, undefined, true);
+  return { ...sortOut(u), next: take(d, u, ai) };
+}
+
+function take(d: Draft, u: Updated, ai: Proposal[] | null): Draft {
   const review: Review = {
     ...d.review, kind: u.kind, points: u.points, questions: questionsFor(u.points, u.words, u.kind, d.lang),
     // What the AI said about the reply joins what it said about the first message.
@@ -70,7 +97,7 @@ export function inLanguage(d: Draft, lang: Lang): Draft {
 
 export function loadDraft(): Draft | null {
   try {
-    const d = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
     const ok = (d?.v === 1 || d?.v === 2) && typeof d.text === "string" && Array.isArray(d.review?.points) && [d.lines, d.items, d.asks].every(Array.isArray);
     return ok ? { words: d.text, lang: "en", replies: [], changes: [], ...d, v: 2 } : null;
   } catch { return null; }
@@ -78,7 +105,7 @@ export function loadDraft(): Draft | null {
 /** False when the browser refuses to save, for example in a private window. */
 export function saveDraft(d: Draft | null): boolean {
   try {
-    if (d) localStorage.setItem(KEY, JSON.stringify(d)); else localStorage.removeItem(KEY);
+    if (d) localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); else localStorage.removeItem(DRAFT_KEY);
     return true;
   } catch { return false; }
 }

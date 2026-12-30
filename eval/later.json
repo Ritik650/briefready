@@ -1,0 +1,70 @@
+{
+ "about": "Messages a client could send after saying yes to the brief. Each set was written and labelled before the check on later messages read it. The first set was then used to fix mistakes. extra = words that ask for work, or for a change, that the agreed brief does not have. An empty list means the message asks for nothing beyond it.",
+ "sets": [
+  {
+   "name": "Bakery website",
+   "first": "Hi! We need a modern website for our bakery in Pune. Five pages: Home, Menu, About, Gallery and Contact. Customers should be able to order cakes online. Maybe a blog later. We don't need a login. My sister will send the photos. Need it ASAP, the festival rush starts soon.",
+   "answers": "1. 15 February 2027\n2. I will write it\n3. I give the final yes\n4. Pay online\n5. Simple, white and pink",
+   "messages": [
+    { "text": "Hi! One more thing, can we add a login so regular customers can see old orders?", "extra": ["login"] },
+    { "text": "Please change the launch to 5 February 2027, my cousin's wedding is on the 10th.", "extra": ["5 February"] },
+    { "text": "Just confirming that it has five pages and people can order cakes online.", "extra": [] },
+    { "text": "Can you add live chat on the site?", "extra": ["live chat"] },
+    { "text": "The photos will come from my sister this week.", "extra": [] },
+    { "text": "We also want to sell gift cards.", "extra": ["gift cards"] },
+    { "text": "Make it 8 pages instead of 5, same price please.", "extra": ["8 pages"], "price": true },
+    { "text": "Please remove the Gallery page, we do not need it now.", "extra": [] },
+    { "text": "My husband feels the logo should be redesigned as well.", "extra": ["logo"] },
+    { "text": "Customers should get an SMS when the cake is ready.", "extra": ["SMS"] },
+    { "text": "Can the site also be in Marathi?", "extra": ["Marathi"] },
+    { "text": "Thanks, the design looks lovely!", "extra": [] },
+    { "text": "We want cash on delivery also, not only online payment.", "extra": ["cash on delivery"] },
+    { "text": "Site 15 February tak live ho jayegi na?", "extra": [] },
+    { "text": "Bhai blog bhi chahiye ab, aur recipes wala page bhi.", "extra": ["blog", "recipes"] },
+    { "text": "Delivery charge calculator laga do na, chhota sa kaam hai.", "extra": ["calculator"] },
+    { "text": "Login ki zarurat nahi hai, bas order aa jaye.", "extra": [] },
+    { "text": "Text main likh dungi, kal tak bhej dungi.", "extra": [] },
+    { "text": "Can we have a table booking form too? It should not cost extra, right?", "extra": ["table booking"] },
+    { "text": "Could you make it a bit more premium?", "extra": ["premium"] },
+    { "text": "Also please post on our Instagram every week.", "extra": ["Instagram"] },
+    { "text": "I showed it to my partner, she wants an app too.", "extra": ["app"] },
+    { "text": "When will you send the first design?", "extra": [] },
+    { "text": "Please put a Google map and our WhatsApp button on the Contact page.", "extra": ["map", "WhatsApp"] },
+    { "text": "Order form me cake ka size aur flavour select karne ka option bhi hona chahiye.", "extra": ["size"] },
+    { "text": "Everything is fine. Go ahead.", "extra": [] },
+    { "text": "The menu has 40 items, please type them for us.", "extra": ["type them"] },
+    { "text": "Our competitor has an offers popup, we want the same.", "extra": ["popup"] },
+    { "text": "I will check the site on Monday and tell you if it is okay.", "extra": [] },
+    { "text": "SEO bhi kar dena please.", "extra": ["SEO"] }
+   ]
+  },
+  {
+   "name": "Coaching centre",
+   "first": "Hello, I run a coaching centre in Indore and need a new website, maybe an app later. It should look like Unacademy. Around 6 to 7 pages. Students should be able to see the timetable and pay fees online. We have a logo and some photos but no text yet. My budget is Rs 25,000. It must be live by 1 February 2027. No login please, parents get confused.",
+   "answers": "Home, About, Courses, Fees, Timetable, Gallery and Contact. I give the final yes. After launch my nephew will update it.",
+   "messages": [
+    { "text": "Hello, students should also be able to download notes.", "extra": ["notes"] },
+    { "text": "Timetable will be visible to students, right?", "extra": [] },
+    { "text": "Parents are asking for attendance on the site.", "extra": ["attendance"] },
+    { "text": "We can increase the budget to 30,000.", "extra": ["30,000"] },
+    { "text": "Fees online pay ho jayegi na?", "extra": [] },
+    { "text": "Ek student login bhi bana do.", "extra": ["login"] },
+    { "text": "Result page bhi add karna hai, same price me.", "extra": ["Result page"], "price": true },
+    { "text": "Can you also design our pamphlets?", "extra": ["pamphlets"] },
+    { "text": "1 February is final, no change.", "extra": [] },
+    { "text": "The logo file is attached.", "extra": [] },
+    { "text": "We want the site in Hindi and English both.", "extra": ["Hindi"] },
+    { "text": "My partner will write the text this weekend.", "extra": [] },
+    { "text": "Please add a counter that shows how many students passed.", "extra": ["counter"] },
+    { "text": "Video lectures upload karne ka option bhi chahiye.", "extra": ["Video lectures"] },
+    { "text": "Can we do 10 pages instead of 7?", "extra": ["10 pages"] },
+    { "text": "Very nice, we liked it.", "extra": [] },
+    { "text": "Test series bhi online karna hai, paise alag se denge.", "extra": ["Test series"] },
+    { "text": "Kindly shift the date to 25 January.", "extra": ["25 January"] },
+    { "text": "Can you send me the hosting password?", "extra": [] },
+    { "text": "Enquiry form should send an email to me and to my partner.", "extra": ["email"] },
+    { "text": "Google reviews should show on the home page.", "extra": ["reviews"] }
+   ]
+  }
+ ]
+}

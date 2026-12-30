@@ -16,7 +16,7 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 
 ## The reply
 
-The browser sends the reply to the same route, with the questions that were asked. `followUp` then runs in the browser:
+A reply can be typed or tapped. The browser sends a typed reply to the same route, with the questions that were asked. `followUp` then runs in the browser:
 
 1. **`splitAnswers`** matches answers with questions: by number, by the copied question, or line by line.
 2. **`answerPoint`** reads each answer together with its question. "me" is a full answer to "Who will write the text?", "ok" is none. Words that clearly speak of another question go there, because people skip a number.
@@ -24,6 +24,22 @@ The browser sends the reply to the same route, with the questions that were aske
 4. **`settle`** puts each new point into the brief. The newest words win, and the old ones stay visible beside them. The user's own edits, ticks and added lines are kept. One Undo brings the old brief back.
 
 A chat uses the same `answerPoint` for "How many pages?" and "5". A "yes" confirms the freelancer's words, and the screen shows both sides.
+
+## The client's link
+
+1. **`makeLink`** takes the ticked questions. Each of our own questions knows its kind, such as "date" or "who writes the text", and `options.ts` holds the ready answers for each kind. A question that you edited gets an empty box, because our answers may not fit it.
+2. **`sheetUrl`** packs the questions behind the `#` of the address. Our own sentences become one sign each, so five questions fit in about 300 characters.
+3. **`AnswerPage`** unpacks them on the client's phone. "By Friday" comes with the days it can mean, worked out in `when.ts`.
+4. The answers go back as a WhatsApp message that a person can read. A link in it holds the number of each tapped answer. Opening it, or pasting the whole message, does the same thing.
+5. **`tapPoints`** gives each tapped answer its one meaning. Only typed words are read by the AI and the rules. The questions in the text are blanked, so our own words never count as the client's.
+
+The brief remembers its links, so answers find their questions even when the questions have changed since.
+
+## After the client's yes
+
+"The client said yes" keeps the exact text of the brief and the date. Edit a line, and the page says that the yes no longer covers it.
+
+From then on `checkLater` runs a message through the same steps as a reply, but only shows the result. `settle` knows if a point is new, changes something or repeats it: "live by 15 Feb" repeats "15 February 2027", and "customers can order cakes online" repeats "customers should be able to order cakes online". `later.ts` sorts the points, looks for "same price", lists every part of the message that matched nothing, and writes the answer.
 
 ## Files
 
@@ -35,6 +51,11 @@ A chat uses the same `answerPoint` for "How many pages?" and "5". A "yes" confir
 | `src/lib/chat.ts` | Finds the messages and the people in a pasted chat |
 | `src/lib/answers.ts` | Reads a short answer together with its question |
 | `src/lib/reply.ts` | Brings a reply or a chat into the review |
+| `src/lib/options.ts` | The ready answers for each kind of question |
+| `src/lib/link.ts` | Packs questions and answers into links, and reads them back |
+| `src/lib/when.ts` | The days that "by Friday" or "before Diwali" can mean |
+| `src/lib/later.ts` | Sorts a message after the yes, and writes the answer |
+| `src/lib/file.ts` | Opens an exported chat, a Word file or a PDF in the browser |
 | `src/lib/rules.ts` | The keyword reader |
 | `src/lib/decisions.ts` | The 12 decisions, and when a phrase settles one |
 | `src/lib/vague.ts` | Finds words that settle nothing: "modern", "fast", "ASAP", "attract customers" |
@@ -67,7 +88,11 @@ A chat uses the same `answerPoint` for "How many pages?" and "5". A "yes" confir
 
 **Rules and AI together.** Rules alone miss indirect wording. AI alone skips things and sometimes breaks. Together, a gap has to get past both.
 
-**No database.** Client messages are private, and nothing in Round 2 needs one. The price is no sharing link and no sync between devices.
+**No database, also for the link.** Client messages are private, so the link carries the questions and the answers itself. The price: the answers have to be opened in the browser that holds the brief, and there is no sync between devices.
+
+**A ready answer is not read by the AI.** We wrote it, so we know what it means. That makes the usual round instant, free, and the same every time.
+
+**After the yes, nothing changes by itself.** A tool that quietly adds "also a login" to the brief would do the damage it should prevent.
 
 ## When something fails
 
@@ -79,6 +104,9 @@ A chat uses the same `answerPoint` for "How many pages?" and "5". A "yes" confir
 | Gemini takes over 14 seconds, is down, or answers in the wrong shape three times | Keyword rules with a notice, and "Try the AI again" |
 | The connection died without the browser knowing, as on weak mobile networks | The page sends a ping along with the message. No ping back in 1.5 seconds, and it asks again over a new connection |
 | Our server does not answer in 8 seconds | The same rules run in the browser, with a notice. The same goes for a reply |
+| A link was cut off, or its answers belong to a brief that is not in this browser | The page says which of the two it is, and what to do |
+| The client's phone closes the page while WhatsApp is open | The answers are still there. They are kept in the client's own browser |
+| A PDF is a scan without text | The page says so, and asks to type or paste the words |
 | We guess the wrong person as the client | The page asks "Who is the client?" before the review, and the answer can be changed |
 | More than 60 AI reviews in 10 minutes from one visitor | Keyword rules, with a notice |
 | Text over 8,000 characters | How many characters to trim |
@@ -90,6 +118,8 @@ A chat uses the same `answerPoint` for "How many pages?" and "5". A "yes" confir
 
 - The page says where the text goes before it is sent.
 - Phone numbers and emails are masked before the AI call. Names and addresses are not.
+- The client's link holds the questions, your name and your WhatsApp number if you typed them. They stand behind the `#`, which browsers do not send. Anyone who has the link can read them.
+- Files are opened in the browser and never uploaded.
 - Messages are not stored or logged. Only the reason for an AI failure is logged.
 - The five examples are our own text. Gemini reads each of them once a day and that answer is kept, so an example opens fast.
 - Each answer carries a `server-timing` header with the AI's time, the model and the number of tries, so slow reviews can be traced without seeing the text.
@@ -98,4 +128,4 @@ A chat uses the same `answerPoint` for "How many pages?" and "5". A "yes" confir
 
 ## Accessibility
 
-Each label has a word, a sign and a colour. Highlights differ by underline as well as colour. Everything works by keyboard. axe-core reports no problems on the paste screen, the chat, the reply box, the result of a reply and all four tabs, on desktop and phone sizes. We have not tested with a screen reader yet.
+Each label has a word, a sign and a colour. Highlights differ by underline as well as colour. Everything works by keyboard. axe-core reports no problems on the paste screen, the chat, the reply box, the result of a reply, the link box, the client's page, the check on later messages and all four tabs, on desktop and phone sizes. We have not tested with a screen reader yet.

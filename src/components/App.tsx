@@ -1,12 +1,15 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readChat } from "@/lib/chat";
-import { applyReply, askedIn, type Draft, loadDraft, newDraft, saveDraft } from "@/lib/draft";
+import { applyAnswers, applyReply, askedIn, checkLater, type Draft, DRAFT_KEY, loadDraft, newDraft, saveDraft, typedIn } from "@/lib/draft";
+import type { Later } from "@/lib/later";
+import { type Answers, layOut, readAnswers } from "@/lib/link";
 import { reviewChat } from "@/lib/reply";
 import { review as readWithRules } from "@/lib/review";
-import type { Review } from "@/lib/types";
+import type { Proposal, Review } from "@/lib/types";
 import { ask } from "./ask";
 import { Checked } from "./Checked";
+import { LaterBox } from "./LaterBox";
 import { Message } from "./Message";
 import { PasteScreen } from "./PasteScreen";
 import { Printed } from "./Printed";
@@ -27,6 +30,8 @@ async function read(body: { text: string; client?: string; questions?: string[] 
   }
 }
 
+const saidByAi = (r: Review): Proposal[] | null => (r.engine === "ai" ? (r.raw ?? []).map((x) => ({ ...x, by: "ai" as const })) : null);
+
 export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pasting, setPasting] = useState(true);
@@ -38,17 +43,16 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
   const [undo, setUndo] = useState<{ what: string; back: Partial<Draft> } | null>(null);
   const [replying, setReplying] = useState(false);
   const [kept, setKept] = useState(true);
+  const [note, setNote] = useState("");
+  const [later, setLater] = useState<Later | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLElement>(null);
   const fresh = useRef(false);
 
-  // Open the brief from last time, if this browser has one.
-  useEffect(() => { const d = loadDraft(); if (d) { setDraft(d); setPasting(false); } }, []);
-
   const save = useCallback((d: Draft | null) => { setDraft(d); setKept(saveDraft(d)); }, []);
   const change = (c: Partial<Draft>) => { if (draft) save({ ...draft, ...c }); setUndo(null); };
   const removed = (what: string, back: Partial<Draft>) => setUndo({ what: `Removed ${what}`, back });
-  const show = (d: Draft) => { save(d); setPasting(false); setTab("Review"); setActive(""); setUndo(null); setReplying(false); fresh.current = true; };
+  const show = (d: Draft) => { save(d); setPasting(false); setTab("Review"); setActive(""); setUndo(null); setReplying(false); setNote(""); setLater(null); fresh.current = true; };
 
   const run = async (text: string, client?: string) => {
     setBusy(true); setError("");
@@ -57,15 +61,58 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     if ("error" in r) return setError(r.error);
     show(newDraft(text, r.result, client));
   };
-  const reply = async (text: string, client?: string) => {
+  /** The client's answers from the link. Ready answers have one meaning. Only typed words are read by the AI. */
+  const fill = async (d: Draft | null, a: Answers) => {
+    const link = d?.links?.find((l) => l.id === a.id);
+    if (!d || !link) return setNote("These answers belong to a brief that is not in this browser. Open the link on the device where you made that brief.");
+    if (link.got === layOut(link.asks, a.list, a.also, link.lang).text) return setNote("These answers are already in this brief.");
+    const typed = typedIn(link, a);
+    let said: Proposal[] | null = null, notice: string | undefined;
+    if (typed) {
+      setBusy(true); setNote("Reading your client’s answers…");
+      const r = await read({ text: typed, questions: link.asks.map((x) => x.text) });
+      setBusy(false);
+      if ("result" in r) { said = saidByAi(r.result); notice = r.result.notice?.replace("this message", "the answers"); }
+    }
+    const next = applyAnswers(d, link, a, said);
+    show({ ...next, review: { ...next.review, notice } });
+  };
+  // Open the brief from last time, if this browser has one. A link with the client's answers updates it at once.
+  const first = useRef(true);
+  useEffect(() => {
+    const open = (start: boolean) => {
+      const mine = location.hash.startsWith("#a=");
+      if (!start && !mine) return;
+      const d = loadDraft(), back = mine ? readAnswers(location.hash) : null;
+      if (mine) history.replaceState(null, "", location.pathname);
+      if (d) { setDraft(d); setPasting(false); }
+      if (back) void fill(d, back); else if (mine) setNote("This link is not complete. Please copy the whole message from your client and paste it under “Paste their reply”.");
+    };
+    if (first.current) { first.current = false; open(true); }
+    // The answers can arrive in another tab. Then this one shows the same brief.
+    const again = () => open(false), sync = (e: StorageEvent) => { if (e.key === DRAFT_KEY && e.newValue) setDraft(loadDraft()); };
+    window.addEventListener("hashchange", again);
+    window.addEventListener("storage", sync);
+    return () => { window.removeEventListener("hashchange", again); window.removeEventListener("storage", sync); };
+  });
+
+  const reply = async (pasted: string, client?: string) => {
     if (!draft) return;
+    const back = readAnswers(pasted);
+    if (back && draft.links?.some((l) => l.id === back.id)) return fill(draft, back);
+    const text = pasted.replace(/^.*#a=[\w-]+.*$/gm, "").trim() || pasted;
     setBusy(true); setError("");
-    const r = await read({ text, client, questions: askedIn(draft).map((a) => a.text) });
+    const r = await read({ text, client, questions: draft.agreed ? undefined : askedIn(draft).map((a) => a.text) });
     setBusy(false);
     if ("error" in r) return setError(r.error);
-    const ai = r.result.engine === "ai" ? (r.result.raw ?? []).map((x) => ({ ...x, by: "ai" as const })) : null;
-    const next = applyReply(draft, text, ai, client);
-    show(r.result.notice ? { ...next, review: { ...next.review, notice: r.result.notice.replace("this message", "the reply") } } : { ...next, review: { ...next.review, notice: undefined } });
+    const said = saidByAi(r.result), notice = r.result.notice?.replace("this message", "the reply");
+    // After the client's yes, a message does not change the brief by itself. It is compared with it first.
+    if (draft.agreed) {
+      setLater({ ...checkLater(draft, text, said, client), notice }); setTab("Review"); setActive(""); setReplying(false); setNote("");
+      return void setTimeout(() => panel.current?.scrollIntoView({ block: "start" }));
+    }
+    const next = applyReply(draft, text, said, client);
+    show({ ...next, review: { ...next.review, notice } });
   };
   // Once a new review is on screen, start at the top and let a screen reader hear the summary.
   useEffect(() => {
@@ -74,7 +121,7 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     heading.current.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   });
-  const write = (text: string) => { setStart(text); setError(""); setPasting(true); setReplying(false); window.scrollTo(0, 0); };
+  const write = (text: string) => { setStart(text); setError(""); setNote(""); setLater(null); setPasting(true); setReplying(false); window.scrollTo(0, 0); };
 
   const open = (t: Tab) => {
     setTab(t);
@@ -102,6 +149,8 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
         </div>
       </header>
 
+      {note && <div className="mx-auto max-w-[82rem] px-5 pt-5 print:hidden"><p role="status" className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 rounded-md bg-panel px-4 py-3">{note}<button type="button" className="link text-sm" onClick={() => setNote("")}>Close</button></p></div>}
+
       {pasting || !draft || !r ? (
         <PasteScreen key={start} ai={ai} paid={paid} busy={busy} error={error} start={start} saved={!!draft} onReview={run} onOpen={() => setPasting(false)} onDelete={() => save(null)} />
       ) : (
@@ -114,7 +163,7 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
               <button type="button" className="link text-sm" onClick={() => write(draft.text.slice(0, draft.replies[0]?.start).trimEnd())}>Edit and review again</button>
             </div>
             <Message short={tab !== "Review"} text={draft.text} words={draft.words} replies={draft.replies} points={r.points} active={active} onPick={(id) => { setTab("Review"); setActive(id === active ? "" : id); }} />
-            <ReplyBox open={replying} known={draft.client} again={draft.replies.length > 0} busy={busy} error={pasting ? "" : error} onOpen={() => { setError(""); setReplying(true); }} onClose={() => setReplying(false)} onSend={reply} />
+            <ReplyBox open={replying} agreed={!!draft.agreed} known={draft.client} again={draft.replies.length > 0} busy={busy} error={pasting ? "" : error} onOpen={() => { setError(""); setReplying(true); }} onClose={() => setReplying(false)} onSend={reply} />
             <div className="mt-3 border-t border-line pt-3 pb-2 text-sm text-soft">
               <p className="flex flex-wrap gap-x-5 gap-y-1">
                 <span><span className="hl hl-confirmed text-ink">Confirmed</span> in their words</span>
@@ -128,8 +177,9 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
             <TabBar tab={tab} onTab={open} />
             {!kept && <p className="mt-4 rounded-md bg-panel px-4 py-3">This browser is not saving your work. Copy the brief before you close the page.</p>}
             <div role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`}>
-              {tab === "Review" && <ReviewTab review={r} active={active} onPick={(id) => setActive(id === active ? "" : id)} asks={draft.asks} lang={draft.lang} onTab={open} notice={notice}
-                changes={draft.changes} onUndo={draft.before && (() => { show(draft.before!); })} />}
+              {tab === "Review" && later && draft.agreed && <LaterBox key={later.next.text} later={later} lang={draft.lang} on={draft.agreed.on} onAdd={() => show(later.next)} onClose={() => setLater(null)} />}
+              {tab === "Review" && <ReviewTab draft={draft} set={change} active={active} onPick={(id) => setActive(id === active ? "" : id)} onTab={open} notice={notice}
+                onUndo={draft.before && !later ? () => show(draft.before!) : undefined} />}
               {tab === "Draft brief" && <BriefTab draft={draft} set={change} onRemove={removed} onLine={setActive} />}
               {tab === "Checklist" && <ChecklistTab draft={draft} set={change} onRemove={removed} />}
               {tab === "Questions" && <QuestionsTab draft={draft} set={change} />}

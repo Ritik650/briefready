@@ -170,8 +170,15 @@ export function valueOf(field: Field, quotes: string[], text: string): string {
   const words = reader(text)(quotes.join(" "));
   if (field === "pages") return [...(words.match(/\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)[\s-]*(?:\w+\s){0,2}?(?:pages?|screens?)\b/i) ?? [])].flatMap(numbersIn).join();
   if (field === "budget") return numberForms(words).map((x) => x.at(-1)).join();
+  // "15 February 2027", "Feb 15" and "15/2/2027" are one day.
+  const M = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec", day = words.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:of\\s+)?(${M})[a-z]*\\.?,?\\s*(20\\d\\d)?`, "i")), turned = words.match(new RegExp(`\\b(${M})[a-z]*\\.?\\s*(\\d{1,2})(?:st|nd|rd|th)?\\b,?\\s*(20\\d\\d)?`, "i"));
+  const [, d, m, y] = day ?? (turned ? ["", turned[2], turned[1], turned[3]] : []), figures = words.match(/\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d|\d\d)\b/);
+  if (d && !/\d\s*(?:-|–|to)\s*\d/.test(words)) return `${Number(d)}${m.toLowerCase()}${y ?? ""}`;
+  if (figures && Number(figures[2]) <= 12) return `${Number(figures[1])}${M.split("|")[Number(figures[2]) - 1]}${figures[3].length === 2 ? "20" : ""}${figures[3]}`;
   return words.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^.*?(?=\d)/, "");
 }
+/** "15 February" says the same as "15 February 2027". The other answer only left the year out. */
+export const sameValue = (field: Field, a: string, b: string) => a === b || (field === "deadline" && a !== "" && b !== "" && (a.replace(/20\d\d$/, "") === b || b.replace(/20\d\d$/, "") === a));
 const CORRECTS = /\b(?:actually|sorry|no,? wait|i mean|correction|instead|on second thought|make (?:it|that)|change (?:it|that|this))\b/i;
 /** "5 pages. Actually make it 7 pages": the last words count, and the old ones stay visible beside them. */
 function corrected(points: Point[], text: string, all: Span[]): Point[] {
@@ -179,7 +186,7 @@ function corrected(points: Point[], text: string, all: Span[]): Point[] {
     const value = (p: Point) => valueOf(field, p.quotes, text);
     const said = points.filter((p) => p.field === field && p.label !== "missing" && !p.excluded && value(p)).sort((a, b) => a.spans[0].start - b.spans[0].start), last = said.at(-1);
     if (!last || !CORRECTS.test(slice(text, clauseOf(text, last.spans[0], all)))) continue;
-    const old = said.filter((p) => value(p) !== value(last));
+    const old = said.filter((p) => !sameValue(field, value(p), value(last)));
     if (!old.length) continue;
     last.was = old.flatMap((p) => p.quotes);
     points = points.filter((p) => !old.includes(p));
@@ -191,7 +198,7 @@ export const CLASH = "Two different answers in the message";
 function conflicts(points: Point[], text: string) {
   for (const field of ["pages", "deadline", "budget"] as const) {
     const said = points.filter((p) => p.field === field && p.label === "confirmed" && !p.excluded), value = (p: Point) => valueOf(field, p.quotes, text);
-    if (new Set(said.map(value).filter(Boolean)).size > 1) for (const p of said) if (value(p)) { p.label = "unclear"; p.why = CLASH; }
+    if (said.some((p) => value(p) && said.some((q) => value(q) && !sameValue(field, value(p), value(q))))) for (const p of said) if (value(p)) { p.label = "unclear"; p.why = CLASH; }
   }
 }
 

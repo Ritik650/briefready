@@ -2,6 +2,8 @@ import { check, isPoint } from "./check";
 import type { Chat } from "./chat";
 import { DATE, DURATION, gapIn, IMAGE_PART, MONEY, NO_THING, pageNames, PAY, PLATFORM, SUPPLY, TEXT_PART, titleOf } from "./decisions";
 import { gloss } from "./hindi";
+import type { Given } from "./link";
+import { bare } from "./questions";
 import { names, propose } from "./rules";
 import { clauses, locate, sentences, slice, tidy, view } from "./text";
 import type { Field, Kind, Point, Span } from "./types";
@@ -14,10 +16,12 @@ export interface Asked {
   custom?: boolean;
 }
 
-const FILL = "(?:\\s*(?:please|pls|sir|ji|bhai|yaar|bro|boss|dear|madam|ma'?am|sure|ok(?:ay)?|perfect|great|good|fine|done|correct|right|sounds good|that(?:'s| is) (?:fine|ok|okay|good|right|correct|perfect)|it is|we do|i do|we have|i have|(?:the+k|thik|sahi)(?: hai)?|chalega|bilkul|thanks?(?: you)?|👍|👌|🙏|✅|🙂))*";
+const FILL = "(?:[\\s,]*(?:please|pls|all (?:good|fine|ok(?:ay)?|set|clear|right)|(?:everything|it) is (?:good|fine|ok(?:ay)?|correct|perfect)|go ahead|looks (?:good|great|fine|perfect)|sir|ji|bhai|yaar|bro|boss|dear|madam|ma'?am|sure|ok(?:ay)?|perfect|great|good|fine|done|correct|right|sounds good|that(?:'s| is) (?:fine|ok|okay|good|right|correct|perfect)|it is|we do|i do|we have|i have|(?:the+k|thik|sahi)(?: hai)?|chalega|bilkul|thanks?(?: you)?|👍|👌|🙏|✅|🙂))*";
 /** A whole answer that only says yes, or only says no. */
 const YES = new RegExp(`^\\W*(?:yes|yeah|yep|yup|ya|sure|ok(?:ay)?|correct|right|exactly|done|fine|perfect|agreed|confirmed|of course|definitely|go ahead|sounds good|(?:that )?works(?: for me)?|(?:no|koi) (?:problem|issues?|worries|dikkat)(?: nahi)?|haa?n+|ha|han ji|ji(?: haa?n)?|bilkul|the+k(?: hai)?|thik(?: hai)?|sahi(?: hai)?|chaleg[ai]|हाँ|हां|जी|ठीक है|बिल्कुल|चलेगा|👍|👌|✅)${FILL}[\\s.!,]*$`, "iu");
 const NO = /^\W*(?:no|nope|nah|nahi+n?|nhi|na|not (?:needed|required|now|at all)|no need|nahi chahiye|नहीं|नही|ना)(?:\s*(?:thanks?(?: you)?|please|sir|ji|bhai|need|abhi nahi|chahiye|चाहिए))*[\s.!,]*$/iu;
+/** A whole reply that only says yes: "Yes, all good", "haan sahi hai". */
+export const saysYes = (reply: string) => YES.test(reply.trim());
 const LATER = /^\W*(?:(?:not now|no|nahi|abhi nahi)[\s,]*)?(?:(?:maybe|shaa?yad|sayad|शायद)\s*)?(?:later(?: on)?|in (?:the )?future|next (?:year|phase|version|time)|baad (?:me|mein)|phase 2|बाद में)\b[^.!?\n]{0,30}[\s.!]*$/iu;
 const NOW = /^\W*(?:(?:yes|haan?|ji)[\s,]*)?(?:now|right now|from (?:the )?(?:start|beginning)|in (?:the )?(?:first|this) version|abhi(?: chahiye)?|अभी)[\s.!]*$/iu;
 /** "Me and my partner" is not a list of pages. */
@@ -54,7 +58,7 @@ function elsewhere(field: Field, said: string): boolean {
   return Object.values(is).some(Boolean);
 }
 /** "My sister will send both" is about the text and photos, "they can book a table" is about what the site must do. */
-const SENDS = /\b(?:i|we|you|he|she|(?:my|our) \w+)(?:'ll| will| can) (?:send|give|write|provide|share|supply|arrange)\b/i;
+export const SENDS = /\b(?:i|we|you|he|she|(?:my|our) \w+)(?:'ll| will| can) (?:send|give|write|provide|share|supply|arrange)\b/i;
 const CAN = /\b(?:they|people|(?:my |our |the )?(?:customers?|users?|visitors?|clients?|patients?|students?|members?|guests?|parents?)) (?:can|could|should|must|need to|want to|will be able to)\b(?! (?:check|approve|pay))/i;
 
 /**
@@ -126,6 +130,30 @@ function answerOnce(asked: Asked, text: string, at: Span, kind: Kind, message: s
   }[field];
   if (ok) return point("confirmed", "The client’s exact words");
   return isPoint(r) ? { ...r, asked: asked.text, title: asked.title ?? r.title } : point("unclear", "Does not settle it yet");
+}
+
+/**
+ * An answer that was tapped needs no reading: every ready answer has one fixed meaning.
+ * Only what was typed beside it is read like any other reply.
+ */
+export function tapPoints(asked: Asked, text: string, { taps, own, many }: Pick<Given, "taps" | "own" | "many">, kind: Kind): Point[] {
+  const { field, about } = asked;
+  const point = (at: Span[], over: Partial<Point> = {}): Point => ({
+    id: `${field}-${at[0].start}`, field, title: asked.title ?? titleOf(field, kind), label: "confirmed", spans: at, quotes: at.map((s) => slice(text, s)),
+    why: "The client’s exact words", by: "rules", asked: asked.text, ...over,
+  });
+  const said = own ? slice(text, own) : "", doubt = new RegExp(`${HEDGE.source}|${NEGATE.source}|${OPEN.source}`, "i").test(languageOf(said) === "hi" ? gloss(said).out : said);
+  const yes = [...taps.filter((t) => t.means === "yes").map((t) => t.at), ...(many && own && !doubt ? [own] : [])], out = yes.length ? [point(yes, { list: yes.length > 1 || undefined })] : [];
+  for (const { at, means } of taps) {
+    const pair = about ? { spans: [...about.spans, at], quotes: [...about.quotes, slice(text, at)] } : {};
+    if (means === "with") out.push(point([at], about ? { ...pair, title: about.title } : {}));
+    else if (means === "full") out.push(point([at], { ...pair, excluded: true, title: "Nothing else", why: "The list is complete" }));
+    else if (means === "later") out.push(point([at], { ...pair, excluded: true, title: "Not now", why: "Not now, maybe later" }));
+    else if (means === "no") out.push(NEEDED.has(field) ? point([at], { label: "unclear", why: "A no, so this is still open" })
+      : point([at], { ...pair, excluded: true, title: field === "payments" && !about ? "Payments and logins" : "Not needed", why: "The client said no to this" }));
+    else if (means !== "yes") out.push(point([at], { label: "unclear", why: means.open }));
+  }
+  return out;
 }
 
 const HAVE_IT = /\b(?:do|did) you (?:\w+ )?have\b|\bhave you (?:got|already)\b|\b(?:aapke|apke) paa?s\b|आपके पास/i;
@@ -218,7 +246,8 @@ const GREETING = /^\W*(?:yes|haa?n|hi+|hello|hey|dear .*|good (?:morning|evening
 export function splitAnswers(reply: string, asked: string[]): { n: number; at: Span; sure: boolean }[] {
   const starts: { n: number; from: number; at: number }[] = [];
   asked.forEach((q, n) => {
-    const s = q.length > 12 ? locate(q, reply) : null; // the client copied the question above the answer
+    // The client copied the question above the answer, with or without our “You wrote …” in front.
+    const s = [q, bare(q)].filter((x) => x.length > 12).map((x) => locate(x, reply)).find((x) => x);
     if (s) starts.push({ n, from: s.start, at: s.end });
   });
   if (!starts.length) {
