@@ -44,6 +44,13 @@
   .link { color: var(--color-blue); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
   .link:hover { text-decoration-thickness: 2px; }
 
+  /* A ready answer. The tick shows as well as the colour that it is chosen. */
+  .chip { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.4rem 1rem; border: 1px solid #b9c2d6; border-radius: 1.4rem; background: #fff; cursor: pointer; }
+  .chip:hover { border-color: var(--color-ink); }
+  .chip:has(:checked) { border-color: var(--color-blue); background: var(--color-tint); box-shadow: inset 0 0 0 1px var(--color-blue); font-weight: 600; }
+  .chip:has(:checked)::before { content: "✓"; margin-right: 0.45rem; color: var(--color-blue); }
+  .chip:has(:focus-visible) { outline: 3px solid var(--color-blue); outline-offset: 2px; }
+
   .field { display: block; width: 100%; resize: none; border: 1px solid var(--color-line); border-radius: 4px; background: #fff; padding: 0.45rem 0.65rem; line-height: 1.5; overflow: hidden; field-sizing: content; }
   .field:hover { border-color: #aab4ca; }
   .field:focus { outline: 2px solid var(--color-blue); outline-offset: -1px; }
