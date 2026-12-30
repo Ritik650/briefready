@@ -89,7 +89,7 @@ export function PasteScreen({ ai, paid, busy, error, start, saved, onReview, onO
           </ul>
         </div>
         <p className="mt-8 max-w-[38rem] border-t border-line pt-5 text-sm text-soft">
-          Checked on 200 real client posts. It showed 1,438 points, and every one was in the client’s own words. <a className="link" href="https://github.com/Ritik650/briefready/tree/main/eval" target="_blank" rel="noreferrer">See how it was tested</a>
+          Checked on 250 real client posts. It showed 1,820 points, and every one was in the client’s own words. <a className="link" href="https://github.com/Ritik650/briefready/tree/main/eval" target="_blank" rel="noreferrer">See how it was tested</a>
         </p>
       </div>
       <Sample />
