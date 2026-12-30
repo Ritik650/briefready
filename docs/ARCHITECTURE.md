@@ -41,6 +41,8 @@ The brief remembers its links, so answers find their questions even when the que
 
 From then on `checkLater` runs a message through the same steps as a reply, but only shows the result. `settle` knows if a point is new, changes something or repeats it: "live by 15 Feb" repeats "15 February 2027", and "customers can order cakes online" repeats "customers should be able to order cakes online". `later.ts` sorts the points, looks for "same price", lists every part of the message that matched nothing, and writes the answer.
 
+Two readers look at every message, and they may disagree. When the keyword rules see a request that the AI did not list, it is shown as Not clear. The app never drops it.
+
 ## Files
 
 | File | Job |
