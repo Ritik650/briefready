@@ -19,6 +19,9 @@ function keys(p: Point): Set<string> {
   return new Set((said.match(/[\p{L}\p{M}]{3,}/gu) ?? []).map((w) => w.replace(/s$/, "")).filter((w) => !COMMON.test(w)));
 }
 const alike = (a: Point, b: Point) => { const k = keys(b); return [...keys(a)].some((w) => k.has(w)); };
+/** A login can be filed as a function, a payment or a page, so a no to it is looked for in all three. Any other no stays within its own decision. */
+const PART = new Set<Field>(["pages", "functions", "payments"]);
+const against = (no: Point, n: Point) => (no.field === n.field || (PART.has(no.field) && PART.has(n.field))) && alike(no, n);
 const stem = (w: string) => w.replace(/^payments?$/, "pay").replace(/ies$/, "y").replace(/(?<=\w{4})(?:ing|ed)$/, "");
 const WHO = /^(?:come|get|go|receive|see|view|visible|show|shown|display|customer|user|visitor|client|people|guest|member|student|patient|parent|buyer|everyone|able|also|still|just|check|checking|right|okay|thing|please|the?y|he|she|bas?|jaa?ye|aa?ye|jayeg[ai]|sake|saken|hona|bhi|dena|lena|rahe|raha)$/;
 /** "Customers can order cakes online, right?" asks for nothing that "customers should be able to order cakes online" does not say already. */
@@ -64,8 +67,8 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
   if (about && points.includes(about) && n.label === "confirmed") return drop(both, n.excluded ? "dropped" : "settled");
 
   if (n.excluded) {
-    if (points.some((p) => p.excluded && alike(p, n))) return points;
-    const near = points.filter((p) => !p.excluded && p.field !== "project" && p.field !== "deadline" && p.field !== "budget" && alike(p, n)), gone = near.filter((p) => !isList(p));
+    if (points.some((p) => p.excluded && against(p, n))) return points;
+    const near = points.filter((p) => !p.excluded && p.field !== "project" && p.field !== "deadline" && p.field !== "budget" && against(n, p)), gone = near.filter((p) => !isList(p));
     return drop(n.asked && !n.agreed && !near.length ? open : gone, near.length ? "dropped" : "settled");
   }
   if (n.label === "unclear") {
@@ -75,7 +78,7 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
     // "We'll see" is an answer too. It is listed, so nobody has to wonder where it went.
     if (n.asked && !n.agreed) changes.push({ id: n.id, kind: "open", title: n.title, now: n.quotes.join("”, “"), why: n.why, asked: n.asked });
     if (ONE.has(n.field) || n.asked) return [...points.filter((p) => !open.includes(p)), { ...n, was: words(open).length ? words(open) : undefined }];
-    const near = points.filter((p) => p.field === n.field && alike(p, n)), before = [...near.filter((p) => !p.excluded), ...points.filter((p) => p.excluded && alike(p, n))];
+    const near = points.filter((p) => p.field === n.field && alike(p, n)), before = [...near.filter((p) => !p.excluded), ...points.filter((p) => p.excluded && against(p, n))];
     // "No login" and now "add a login", but only one reader saw it. The two do not fit together, so a person has to look.
     if (n.why === ONE_READER && before.length && !near.some((p) => p.label === "confirmed" && !p.excluded && covers(p, n))) {
       const old = near.filter((p) => p.label === "unclear");
@@ -88,7 +91,7 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
     const now = valueOf(n.field, n.quotes, text);
     // Seven agreed names are seven pages, so "make it 10" changes them.
     const listed = afterYes && n.field === "pages" ? new Set(sure.flatMap((p) => p.quotes.flatMap(pageNames)).map((x) => x.toLowerCase())).size : 0;
-    const before = (sure.length ? valueOf(n.field, words(sure), text) : "") || (listed > 1 ? String(listed) : "");
+    const before = (sure.length ? valueOf(n.field, words(sure), text) : "") || (listed ? String(listed) : "");
     // "Add an FAQ page" comes on top of the pages that are already agreed.
     const agreed = points.filter((p) => p.field === n.field && !p.excluded && p.label === "confirmed");
     if (n.field === "pages" && !now && agreed.some((p) => covers(p, n))) return points;
@@ -104,7 +107,7 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
     if (sure.length) return equal && (!lists || names(sure).join() === names([n]).join()) ? points : drop([...sure, ...open], "changed");
     return drop(open, "settled");
   }
-  const back = points.filter((p) => p.excluded && alike(p, n)); // "no login" and then "add a login for staff"
+  const back = points.filter((p) => p.excluded && against(p, n)); // "no login" and then "add a login for staff"
   if (back.length) return drop(back, "changed");
   if (n.field === "content") {
     const mine = same.filter((p) => !half(p) || !half(n) || half(p) === half(n)), settled = mine.filter((p) => p.label === "confirmed");
@@ -183,7 +186,18 @@ export function followUp(before: Talk, pasted: string, asked: Asked[], ai: Propo
   const shift = (s: Span): Span => ({ start: s.start + start, end: s.end + start });
   for (const g of tapped) for (const p of tapPoints(asked[g.n], all, { many: g.many, own: g.own && shift(g.own), taps: g.taps.map((t) => ({ ...t, at: shift(t.at) })) }, before.kind)) answers.push({ n: g.n, at: g.at, p });
   answers.sort((a, b) => a.at.start - b.at.start);
-  for (const { n, p } of answers) add(p, asked[n].about && points.find((x) => x.id === asked[n].about!.id));
+  for (const [i, { n, p }] of answers.entries()) {
+    // The client opened the link again. A new answer takes the place of the old one, and the same answer changes nothing.
+    const old = link ? points.filter((x) => x.asked === p.asked && !fresh.has(x.id)) : [];
+    if (!old.length) { add(p, asked[n].about && points.find((x) => x.id === asked[n].about!.id)); continue; }
+    const says = (x: Point, y: Point) => x.label === y.label && x.quotes.at(-1) === y.quotes.at(-1) && (!(x.list || y.list) || x.quotes.join() === y.quotes.join());
+    if (old.some((x) => says(x, p))) { known.push(p); continue; }
+    const now = answers.filter((a) => a.n === n).map((a) => a.p), gone = i === answers.findIndex((a) => a.n === n && !old.some((x) => says(x, a.p))) ? old.filter((x) => !now.some((y) => says(x, y))) : [];
+    const own = (x: Point) => (x.list ? x.quotes : x.quotes.slice(-1)), was = gone.flatMap(own);
+    changes.push({ id: p.id, kind: p.label === "unclear" ? "open" : gone.length ? "changed" : "settled", title: p.title, now: own(p).join("”, “"), was: was.join("”, “") || undefined, asked: p.asked, why: p.label === "unclear" ? p.why : undefined });
+    points = [...points.filter((x) => !gone.includes(x)), { ...p, was: was.length ? was : undefined }];
+    fresh.add(p.id);
+  }
 
   if (chat) for (const a of chatAnswers(pasted, reply, chat, who, before.kind)) if (a.label === "confirmed" && !answers.some((x) => overlaps(x.at, a.spans.at(-1)!))) add(move(a));
 

@@ -1,6 +1,7 @@
 import type { Asked } from "./answers";
 import { type Ask, draftBrief, draftChecklist, draftQuestions, type Item, type Line } from "./brief";
 import { clientOnly, readChat } from "./chat";
+import { titleOf } from "./decisions";
 import type { Lang } from "./questions";
 import { type Later, sortOut } from "./later";
 import { type Answers, layOut, type Link, type Sent } from "./link";
@@ -37,9 +38,11 @@ export function newDraft(text: string, review: Review, client?: string): Draft {
 /** The questions that were sent, in the order they were sent, with the point each one is about. */
 export function askedIn(d: Draft, sent: Pick<Sent, "id" | "field" | "text" | "because">[] = d.asks.filter((a) => a.on && a.text.trim())): Asked[] {
   return sent.map((a) => {
-    const open = d.review.points.filter((p) => p.field === a.field && p.label !== "confirmed");
-    const about = open.find((p) => p.label === "unclear" && p.quotes.join("”, “") === a.because);
-    return { field: a.id.startsWith("new-") ? "project" : a.field, text: a.text.replace(/\s+/g, " ").trim(), title: (about ?? open.find((p) => p.label === "missing"))?.title, about, custom: a.id.startsWith("new-") };
+    const text = a.text.replace(/\s+/g, " ").trim(), here = d.review.points.filter((p) => p.field === a.field), open = here.filter((p) => p.label !== "confirmed");
+    // The same question was answered before: "maybe a blog later" and "Now". Then it is still about the blog.
+    const done = here.find((p) => p.asked === text), first = done && !done.list && done.quotes.length > 1 && done.quotes.slice(0, -1).join("”, “") === a.because;
+    const about = open.find((p) => p.label === "unclear" && p.quotes.join("”, “") === a.because) ?? (first ? { ...done, excluded: undefined, quotes: done.quotes.slice(0, -1), spans: done.spans.slice(0, -1), title: titleOf(done.field, d.review.kind) } : undefined);
+    return { field: a.id.startsWith("new-") ? "project" : a.field, text, title: (about ?? open.find((p) => p.label === "missing") ?? (done?.excluded ? undefined : done))?.title, about, custom: a.id.startsWith("new-") };
   });
 }
 
@@ -52,9 +55,17 @@ export function applyReply(d: Draft, reply: string, ai: Proposal[] | null, clien
 
 /** The client answered on the link. Every answer goes to the question it was given under, so nothing has to be guessed. */
 export function applyAnswers(d: Draft, link: Link, a: Answers, ai: Proposal[] | null): Draft {
+  return answered(d, link, a, ai).next;
+}
+/** The link was answered again after the yes. Like every later message, the answers are compared with the brief first. */
+export function checkAnswers(d: Draft, link: Link, a: Answers, ai: Proposal[] | null): Later {
+  const { u, next } = answered(d, link, a, ai, true);
+  return { ...sortOut(u), next };
+}
+function answered(d: Draft, link: Link, a: Answers, ai: Proposal[] | null, afterYes = false): { u: Updated; next: Draft } {
   const laid = layOut(link.asks, a.list, a.also, link.lang);
-  const next = take(d, followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, laid.text, askedIn(d, link.asks), ai, undefined, laid), ai);
-  return { ...next, links: (d.links ?? []).map((l) => (l.id === link.id ? { ...l, got: laid.text } : l)) };
+  const u = followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, laid.text, askedIn(d, link.asks), ai, undefined, laid, afterYes);
+  return { u, next: { ...take(d, u, ai), links: (d.links ?? []).map((l) => (l.id === link.id ? { ...l, got: laid.text } : l)) } };
 }
 /** What the client typed on the link, for the AI. Ready answers and days from the calendar have one meaning, so they are not sent. */
 export function typedIn(link: Link, a: Answers): string {
