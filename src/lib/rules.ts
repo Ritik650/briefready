@@ -1,5 +1,5 @@
 import {
-  AFTERCARE, ANY_PLATFORM, AUDIENCE, DATE, DELIVER, DONE, DURATION, EVENT, gapIn, GIVEN, HOSTING, IMAGE_PART, LIST_OPEN, LOGIN, LOOK, MONEY,
+  AFTERCARE, ANY_PLATFORM, AUDIENCE, CLONE, DATE, DELIVER, DONE, DURATION, EVENT, gapIn, GIVEN, HOSTING, IMAGE_PART, LIST_OPEN, LOGIN, LOOK, MONEY,
   ONE_PAGE, PAGE_COUNT, PAGE_FOR, PAGE_NAMES, pageNames, PAY, PLATFORM, RELATIVE, SELF_EDIT, STEP, SUPPLY, TEXT_PART, WEB_PAGE,
 } from "./decisions";
 import { clauseOf, clauses, overlaps, sentences, slice, tidy } from "./text";
@@ -215,6 +215,7 @@ export function propose(text: string, known?: Kind): Proposal[] {
 
     if (!hiring) {
       if (!STEP.test(said)) each(DONE, c, (m) => add("done", near(text, c, m, 12)));
+      each(CLONE, c, (m) => add("done", m));
       if (!out.some((p) => p.field === "done")) each(GIVEN, c, (m) => add("done", near(text, c, m, 12)));
       each(SELF_EDIT, c, (m) => add("functions", near(text, c, m, 20)));
       // "Redesign our logo": when the logo is the job, naming it says nothing about the style.

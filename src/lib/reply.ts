@@ -4,7 +4,7 @@ import { IMAGE_PART, pageNames, TEXT_PART, titleOf } from "./decisions";
 import { gloss } from "./hindi";
 import type { Given } from "./link";
 import { bare } from "./questions";
-import { CLASH, complete, review, sameValue, valueOf } from "./review";
+import { CLASH, complete, ONE_READER, review, sameValue, valueOf } from "./review";
 import { findProject } from "./rules";
 import { clauseOf, hideContacts, locate, overlaps, sentences, slice, tidy } from "./text";
 import type { Change, Field, Kind, Point, Proposal, Question, Rejected, Review, Span } from "./types";
@@ -22,7 +22,7 @@ const alike = (a: Point, b: Point) => { const k = keys(b); return [...keys(a)].s
 const stem = (w: string) => w.replace(/^payments?$/, "pay").replace(/ies$/, "y").replace(/(?<=\w{4})(?:ing|ed)$/, "");
 const WHO = /^(?:come|get|go|receive|see|view|visible|show|shown|display|customer|user|visitor|client|people|guest|member|student|patient|parent|buyer|everyone|able|also|still|just|check|checking|right|okay|thing|please|the?y|he|she|bas?|jaa?ye|aa?ye|jayeg[ai]|sake|saken|hona|bhi|dena|lena|rahe|raha)$/;
 /** "Customers can order cakes online, right?" asks for nothing that "customers should be able to order cakes online" does not say already. */
-function covers(p: Point, n: Point): boolean {
+export function covers(p: Point, n: Point): boolean {
   const mine = new Set([...keys(p)].map(stem)), asked = [...keys(n)].map(stem).filter((w) => !WHO.test(w));
   return asked.length > 0 && asked.every((w) => mine.has(w));
 }
@@ -69,11 +69,20 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
     return drop(n.asked && !n.agreed && !near.length ? open : gone, near.length ? "dropped" : "settled");
   }
   if (n.label === "unclear") {
+    // "Remove the Gallery page", seen by one reader only: the pages you agreed stay, and this is listed beside them.
+    if (afterYes && n.field === "pages" && !valueOf("pages", n.quotes, text)) return [...points, n];
     if (ONE.has(n.field) && sure.length) return sameValue(n.field, valueOf(n.field, words(sure), text), valueOf(n.field, n.quotes, text)) ? points : drop(sure, "reopened");
     // "We'll see" is an answer too. It is listed, so nobody has to wonder where it went.
     if (n.asked && !n.agreed) changes.push({ id: n.id, kind: "open", title: n.title, now: n.quotes.join("”, “"), why: n.why, asked: n.asked });
     if (ONE.has(n.field) || n.asked) return [...points.filter((p) => !open.includes(p)), { ...n, was: words(open).length ? words(open) : undefined }];
-    return points.some((p) => p.field === n.field && alike(p, n)) ? points : [...points, n];
+    const near = points.filter((p) => p.field === n.field && alike(p, n)), before = [...near.filter((p) => !p.excluded), ...points.filter((p) => p.excluded && alike(p, n))];
+    // "No login" and now "add a login", but only one reader saw it. The two do not fit together, so a person has to look.
+    if (n.why === ONE_READER && before.length && !near.some((p) => p.label === "confirmed" && !p.excluded && covers(p, n))) {
+      const old = near.filter((p) => p.label === "unclear");
+      changes.push({ id: n.id, kind: "open", title: n.title, now: n.quotes.join("”, “"), was: words(before).join("”, “"), why: n.why });
+      return [...points.filter((p) => !old.includes(p)), { ...n, was: words(old).length ? words(old) : undefined }];
+    }
+    return near.length ? points : [...points, n];
   }
   if (ONE.has(n.field)) {
     const now = valueOf(n.field, n.quotes, text);

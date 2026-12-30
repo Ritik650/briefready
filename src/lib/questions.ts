@@ -1,5 +1,5 @@
 import { NOT_READ } from "./check";
-import { AN_AIM, IN_DESIGN, INFO, LOGIN, NO_MATCH, PAY, SELLS } from "./decisions";
+import { AN_AIM, IN_DESIGN, INFO, LOGIN, NO_COPY, NO_MATCH, PAY, SELLS } from "./decisions";
 import type { Way } from "./options";
 import { DECISIONS, type Decision, type Kind, type Point, type Question } from "./types";
 
@@ -50,7 +50,7 @@ function ask(d: Decision, open: Point, points: Point[], text: string, kind: Kind
     }
     case "deadline": return q("date", said + (kind === "other" ? t("On which date do you need it?", "Ye kis date tak chahiye?") : t(`On which date must the ${thing} be live?`, `${thing === "app" ? "App" : "Site"} kis date tak live honi chahiye?`)));
     case "done":
-      if (open.why === NO_MATCH) return q("match", said + t("Must the result match it exactly, and who gives the final yes?", "Kya result bilkul usi jaisa hona chahiye, aur final haan kaun karega?"));
+      if (open.why === NO_MATCH || open.why === NO_COPY) return q("match", said + t("Must the result match it exactly, and who gives the final yes?", "Kya result bilkul usi jaisa hona chahiye, aur final haan kaun karega?"));
       if (/^Cannot be checked/.test(open.why)) return q("text", said + t("How will you judge that? For example, the first page opens in under three seconds on a phone.", "Ise hum check kaise karenge? Jaise phone par pehla page 3 second se kam me khule."));
       return said ? q("text", said + t("How will you check that it is finished?", "Kaise pata chalega ki kaam poora ho gaya?")) : q("final", kind === "other" ? t("Who gives the final yes, and how many rounds of changes do you expect?", "Final haan kaun karega, aur changes kitni baar honge?") : t("Who gives the final yes, and what must be working for you to call it finished?", "Final haan kaun karega, aur kya kya chalna chahiye tab kaam poora maana jaye?"));
     case "payments":
