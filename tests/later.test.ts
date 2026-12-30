@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { agreedText, briefText, draftChecklist } from "@/lib/brief";
+import { applyReply, checkLater, type Draft, newDraft } from "@/lib/draft";
+import { isExtra, laterReply } from "@/lib/later";
+import { review } from "@/lib/review";
+import type { Field, Proposal } from "@/lib/types";
+import { BAKERY } from "./helpers";
+
+const agreed: Draft = applyReply(newDraft(BAKERY, review(BAKERY, null)), "1. 15 February 2027\n2. I will write it\n3. I give the final yes\n4. Pay online\n5. Simple, white and pink", null);
+const check = (message: string, ai: Proposal[] | null = null) => checkLater(agreed, message, ai);
+const rows = (message: string) => check(message).rows.map((r) => `${r.kind}: ${r.now}`);
+const suggest = (...p: [Field, string][]): Proposal[] => p.map(([field, quote]) => ({ field, quote, by: "ai" }));
+
+describe("a message after the client's yes", () => {
+  it.each<[string, string[]]>([
+    // Beyond the brief
+    ["Can we also add a login for regular customers?", ["changed: add a login for regular customers"]],
+    ["Actually please make it live by 1 February 2027.", ["changed: live by 1 February 2027"]],
+    ["Make it 8 pages instead of 5", ["changed: 8 pages"]],
+    ["And a page for wedding cakes please", ["new: page for wedding cakes"]],
+    ["Can you add live chat on the site?", ["new: Can you add live chat on the site"]],
+    ["I showed it to my partner, she wants an app too.", ["new: she wants an app too"]],
+    ["Customers ke liye login bhi chahiye", ["changed: Customers ke liye login bhi chahiye"]],
+    // Taken out
+    ["Please remove the Gallery page, we do not need it now.", ["dropped: remove the Gallery page"]],
+    ["We do not need the About page any more", ["dropped: We do not need the About page any more"]],
+    // Not clear
+    ["Could you make it a bit more premium?", ["open: premium"]],
+    // In the brief all along, in the same or in other words
+    ["Customers can order cakes online, right?", ["agreed: Customers can order cakes online"]],
+    ["Live by 15 Feb, correct?", ["agreed: Live by 15 Feb"]],
+    ["Site 15 February tak live ho jayegi na?", ["agreed: 15 February"]],
+    ["5 pages is fine. Home, Menu, About, Gallery and Contact.", ["agreed: 5 pages", "agreed: Home, Menu, About, Gallery and Contact"]],
+    ["The photos will come from my sister this week.", ["agreed: The photos will come from my sister this week"]],
+    ["Login ki zarurat nahi hai, bas order aa jaye.", ["agreed: bas order aa jaye", "agreed: Login ki zarurat nahi hai"]],
+    // Asks for nothing
+    ["Looks great, thank you!", []], ["Hi, looks great!", []], ["Everything is fine. Go ahead.", []], ["When will you send the first design?", []], ["The logo file is attached.", []],
+  ])("%s", (message, want) => expect(rows(message)).toEqual(want));
+
+  it("counts the pages that were agreed by name", () => {
+    const text = "Website for our school with pages Home, About, Courses, Fees and Contact.", d = newDraft(text, review(text, null));
+    expect(checkLater(d, "Can we do 10 pages instead?", null).rows.map((r) => `${r.kind}: ${r.now}`)).toEqual(["changed: 10 pages"]);
+  });
+  it("lists the same words once, however many ways they were filed", () => {
+    const l = check("My husband feels the logo should be redesigned as well.", suggest(["project", "logo should be redesigned"], ["look", "logo should be redesigned"], ["functions", "logo should be redesigned"]));
+    expect(l.rows).toHaveLength(1);
+  });
+  it("changes nothing until you say so", () => {
+    const before = JSON.stringify(agreed), l = check("Add a login for staff. Remove the Gallery page.");
+    expect(JSON.stringify(agreed)).toBe(before);
+    expect(l.next.review.points.some((p) => p.quotes.includes("Add a login for staff"))).toBe(true);
+  });
+  it("takes one page off the list and leaves the others", () => {
+    const list = draftChecklist(check("We do not need the About page any more").next.review).map((i) => i.text);
+    expect(list.slice(0, 4)).toEqual(["Home page", "Menu page", "Gallery page", "Contact page"]);
+    expect(list).not.toContain("About page");
+  });
+  it("hands over what it cannot match, so extra work never passes without a word", () => {
+    expect(check("Can you also design our pamphlets?").unread).toEqual(["Can you also design our pamphlets"]);
+    expect(check("Also need Google Maps on the contact page").unread).toEqual(["need Google Maps on the contact page"]);
+    expect(check("My brother says we need delivery tracking, WhatsApp button and Hindi version of the site.").unread).toEqual(["Hindi version of the site"]);
+    expect(check("Hi Rahul, how are you? Thanks!").unread).toEqual([]);
+  });
+  it.each([["Add a blog, same budget please", "same budget please"], ["Add a login. No extra cost right?", "No extra cost"], ["Login bhi daal do, isi budget me", "isi budget me"], ["Add a chat. It should not cost extra, right?", "should not cost extra"]])("sees that %s wants the old price", (message, want) => {
+    expect(check(message).price).toBe(want);
+    expect(check(message).rows.some((r) => /budget|cost/i.test(r.now) && isExtra(r))).toBe(false);
+  });
+  it("puts the AI through the same check", () => {
+    const l = check("Please add a counter for visitors", suggest(["functions", "a counter for visitors"], ["budget", "50,000 rupees"]));
+    expect(l.rows.filter(isExtra).map((r) => r.now)).toEqual(["a counter for visitors"]);
+    expect(l.next.text).not.toContain("50,000");
+  });
+});
+
+describe("the answer to send", () => {
+  it("sorts the points, quotes the client and promises no price", () => {
+    const reply = laterReply(check("Please make it live by 1 February 2027 and add live chat. Same budget please. Customers can order cakes online, right?"), "en");
+    expect(reply).toBe(`Hi! Thank you for your message. I checked it against the brief we agreed.
+
+This is new:
+- “add live chat”
+
+This changes what we agreed:
+- “live by 1 February 2027” (before: “15 February 2027”)
+
+This is already in the brief:
+- “Customers can order cakes online”
+
+You wrote “Same budget please”. This was not in the brief, so I will send you the price and the new date first, and start on it after your yes.`);
+  });
+  it("says so when nothing changes", () => {
+    expect(laterReply(check("Customers can order cakes online, right?"), "en")).toContain("So the price and the date stay the same.");
+    expect(laterReply(check("Customers can order cakes online, right?"), "hi")).toContain("Isliye price aur date wahi rahegi.");
+  });
+});
+
+describe("the yes belongs to one text", () => {
+  const on = "31 December 2026", d: Draft = { ...agreed, agreed: { on, text: agreedText(agreed) } };
+  it("is printed on the brief", () => expect(briefText(d)).toMatch(/^PROJECT BRIEF \(AGREED WITH THE CLIENT ON 31 DECEMBER 2026\)/));
+  it("is gone from the brief when a line changes, and stays when an item is ticked off", () => {
+    expect(briefText({ ...d, lines: d.lines.map((l) => (l.field === "deadline" ? { ...l, text: "20 February 2027" } : l)) })).toMatch(/^PROJECT BRIEF \(DRAFT\)/);
+    expect(briefText({ ...d, items: d.items.map((i) => ({ ...i, done: true })) })).toMatch(/^PROJECT BRIEF \(AGREED/);
+  });
+});

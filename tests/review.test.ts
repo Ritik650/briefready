@@ -212,7 +212,7 @@ describe("with the AI", () => {
   });
   it("asks a neutral question about words it cannot read, once, after the real gaps", () => {
     const r = review("We need an app. Vehicle booking venum, login vendam", ai(["project", "app"], ["payments", "login vendam"], ["functions", "Vehicle booking venum"]));
-    expect(r.questions.filter((q) => /venum/.test(q.text)).map((q) => q.text)).toEqual(["You wrote “Vehicle booking venum, login vendam”. Could you confirm this point for me?"]);
+    expect(r.questions.filter((q) => /venum/.test(q.text)).map((q) => q.text)).toEqual(["You wrote “Vehicle booking venum, login vendam”. Could you say this in English or Hindi for me?"]);
     expect(r.questions.slice(0, 5).some((q) => /venum/.test(q.text))).toBe(false);
   });
   it("knows who the audience is only when the words say so", () => {
