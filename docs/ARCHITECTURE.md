@@ -33,7 +33,7 @@ A chat uses the same `answerPoint` for "How many pages?" and "5". A "yes" confir
 4. The answers go back as a WhatsApp message that a person can read. A link in it holds the number of each tapped answer. Opening it, or pasting the whole message, does the same thing.
 5. **`tapPoints`** gives each tapped answer its one meaning. Only typed words are read by the AI and the rules. The questions in the text are blanked, so our own words never count as the client's.
 
-The brief remembers its links, so answers find their questions even when the questions have changed since.
+The brief remembers its links, so answers find their questions even when the questions have changed since. A client can open the link again: the same answer changes nothing, and a new one takes the place of the old one. After the client's yes, answers from the link are compared with the brief first, like any other message.
 
 ## After the client's yes
 
