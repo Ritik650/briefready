@@ -1,17 +1,17 @@
 /**
  * After the client's yes: does the check on later messages let extra work slip through?
- * npx tsx eval/later.ts                 keyword rules only
- * npx tsx eval/later.ts answers.json    with Gemini's answers, one list of { field, quote, value } per message
+ * npx tsx eval/later.ts           keyword rules only
+ * npx tsx eval/later.ts --ai      with the answers Gemini gave on 31 December 2026, kept in later-answers.json
  */
 import { readFileSync } from "node:fs";
 import { applyReply, checkLater, newDraft } from "../src/lib/draft";
 import { isExtra } from "../src/lib/later";
 import { review } from "../src/lib/review";
-import type { Proposal } from "../src/lib/types";
+import type { Field, Proposal } from "../src/lib/types";
 
 type Set = { name: string; first: string; answers: string; messages: { text: string; extra: string[]; price?: boolean }[] };
 const { sets } = JSON.parse(readFileSync(new URL("./later.json", import.meta.url), "utf8")) as { sets: Set[] };
-const file = process.argv.slice(2).find((a) => a.endsWith(".json")), ai = file ? (JSON.parse(readFileSync(file, "utf8")) as Omit<Proposal, "by">[][]) : null;
+const ai = process.argv.includes("--ai") ? (JSON.parse(readFileSync(new URL("./later-answers.json", import.meta.url), "utf8")) as [Field, string, string][][]) : null;
 const has = (list: string[], word: string) => list.some((x) => x.toLowerCase().includes(word.toLowerCase()));
 
 let line = 0;
@@ -19,7 +19,7 @@ for (const { name, first, answers, messages } of sets) {
   const agreed = applyReply(newDraft(first, review(first, null)), answers, null);
   let asked = 0, named = 0, handed = 0, missed = 0, calm = 0, falseAlarm = 0;
   messages.forEach((m, n) => {
-    const said = ai?.[line++], l = checkLater(agreed, m.text, said ? said.map((p) => ({ ...p, by: "ai" as const })) : null);
+    const said = ai?.[line++], l = checkLater(agreed, m.text, said ? said.map(([field, quote, value]): Proposal => ({ field, quote, value, by: "ai" })) : null);
     const flagged = l.rows.filter((r) => isExtra(r) || r.kind === "open" || r.kind === "settled").map((r) => r.now), notes: string[] = [];
     for (const x of m.extra) {
       asked++;
