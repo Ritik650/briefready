@@ -1,7 +1,8 @@
 "use client";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { clientIn, readChat } from "@/lib/chat";
 import { EXAMPLES } from "@/lib/examples";
+import { FILES, FileProblem, textOf } from "@/lib/file";
 import { MAX_CHARS } from "@/lib/limits";
 import { review } from "@/lib/review";
 import { Icon } from "./ui";
@@ -29,13 +30,20 @@ export function PasteScreen({ ai, paid, busy, error, start, saved, onReview, onO
   const chat = useMemo(() => readChat(text.slice(0, MAX_CHARS)), [text]);
   const [picked, setPicked] = useState("");
   const client = chat ? clientIn(chat, picked) : undefined;
+  const picker = useRef<HTMLInputElement>(null);
+  const [problem, setProblem] = useState("");
+  const load = async (file?: File) => {
+    if (!file) return;
+    setProblem("");
+    try { setText(await textOf(file)); setPicked(""); } catch (e) { setProblem(e instanceof FileProblem ? e.message : "This file could not be opened. Please paste the text."); }
+  };
   const submit = (e?: FormEvent) => { e?.preventDefault(); if (!busy && over <= 0) onReview(text, client); };
 
   return (
     <main className="mx-auto max-w-[82rem] px-5 pt-8 pb-20 sm:pt-12 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16">
       <div>
         <h1 className="text-[2rem] leading-[1.12] font-bold tracking-[-0.02em] text-balance sm:text-[2.75rem]">Find out what your client forgot to say</h1>
-        <p className="mt-4 max-w-[38rem] text-lg text-soft">Paste a message or a whole WhatsApp chat, in English, Hindi or Hinglish. You get a draft brief to edit, a checklist, and the questions to send back.</p>
+        <p className="mt-4 max-w-[38rem] text-lg text-soft">Paste a message or a whole WhatsApp chat, in English, Hindi or Hinglish. You get a draft brief, a checklist, and questions your client can answer with a tap.</p>
 
         <form onSubmit={submit} className="mt-7">
           <div className="flex items-baseline justify-between gap-4">
@@ -47,17 +55,20 @@ export function PasteScreen({ ai, paid, busy, error, start, saved, onReview, onO
             {ai && !paid && " Google may use the text to improve its products, so leave out anything private."}
           </p>
           <textarea
-            id="message" value={text} onFocus={warm} onChange={(e) => { warm(); setText(e.target.value); }} rows={5} aria-describedby="where message-error"
+            id="message" value={text} onFocus={warm} onChange={(e) => { warm(); setText(e.target.value); setProblem(""); }} rows={5}
+            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); void load(f); } }} aria-describedby="where message-error"
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(); }}
             placeholder="Paste the chat, message, email or job post here"
             className="mt-2 block max-h-[60vh] min-h-40 w-full resize-y rounded-md border border-[#aab4ca] bg-white p-4 font-serif text-[1.15rem] leading-relaxed placeholder:font-sans placeholder:text-[1rem] placeholder:text-[#69748c] focus:outline-3 focus:outline-blue"
           />
           <p id="message-error" role="alert" className="mt-2 font-semibold text-[#a3261b] empty:hidden">
-            {over > 0 ? `That is ${over.toLocaleString("en")} characters too long. Please trim it. Nothing is cut for you.` : error}
+            {over > 0 ? `That is ${over.toLocaleString("en")} characters too long. Please trim it. Nothing is cut for you.` : problem || error}
           </p>
           <WhoIsClient id="who" chat={chat} client={client} onPick={setPicked} />
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-4">
             <button className="btn btn-main min-w-48 text-lg" onPointerEnter={warm} disabled={busy || over > 0}>{!busy ? "Review message" : slow ? "Still reading…" : "Reading the message…"}</button>
+            <button type="button" className="btn btn-side" onClick={() => picker.current?.click()}>Open a file</button>
+            <input ref={picker} type="file" accept={FILES} aria-label="Open a chat, Word or PDF file" tabIndex={-1} className="sr-only" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ""; }} />
             {saved && (
               <p className="text-sm">
                 <button type="button" className="link" onClick={onOpen}>Open your last brief</button>

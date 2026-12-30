@@ -1,10 +1,13 @@
 "use client";
 import { type KeyboardEvent, type ReactNode, useMemo, useState } from "react";
-import { bare, because, briefText, checklistText, confirmText, editLine, type Ask, type Item, type Line, questionsText, SHOWN } from "@/lib/brief";
+import { agreedText, because, briefText, checklistText, confirmText, editLine, type Ask, type Item, type Line, questionsText, SHOWN } from "@/lib/brief";
+import { saysYes } from "@/lib/answers";
 import { type Draft, inLanguage } from "@/lib/draft";
-import type { Lang } from "@/lib/questions";
+import { bare, type Lang } from "@/lib/questions";
 import { questionsFor } from "@/lib/review";
-import type { Change, Point, Review } from "@/lib/types";
+import type { Change, Point } from "@/lib/types";
+import { dayText } from "@/lib/when";
+import { LinkBox } from "./LinkBox";
 import { CopyButton, Field, Icon, Remove } from "./ui";
 
 export const TABS = ["Review", "Draft brief", "Checklist", "Questions"] as const;
@@ -33,17 +36,19 @@ const Said = ({ children }: { children: string }) => <span className="font-serif
 const Actions = ({ children }: { children: ReactNode }) => <div className="sticky bottom-0 mt-8 flex items-center gap-2 border-t sm:gap-3 border-line bg-white py-3 sm:py-4">{children}</div>;
 
 // ---------- Review
-const HOW: Record<Change["kind"], string> = { settled: "Settled", changed: "Changed", new: "New", dropped: "Dropped", reopened: "Open again" };
+const HOW: Record<Change["kind"], string> = { settled: "Settled", changed: "Changed", new: "New", dropped: "Dropped", reopened: "Open again", open: "Still open" };
 /** What the reply did, before anything else: this is what a freelancer needs to see first. */
-function Changes({ changes, onPick, onUndo }: { changes: Change[]; onPick: (id: string) => void; onUndo?: () => void }) {
+function Changes({ draft, set, onPick, onUndo }: { draft: Draft; set: Set; onPick: (id: string) => void; onUndo?: () => void }) {
+  const { changes, replies, words } = draft, last = replies.at(-1), yes = !changes.length && !draft.agreed && !!last && saysYes(words.slice(last.start, last.end));
   const price = changes.some((c) => c.kind === "changed" || c.kind === "new" || c.kind === "dropped");
   return (
     <section aria-label="What the reply changed" className="mt-5 rounded-lg bg-panel p-4 sm:p-5">
       <div className="flex items-baseline justify-between gap-4">
-        <h3 className="text-lg font-bold">{changes.length ? "What the reply changed" : "The reply settled nothing new"}</h3>
+        <h3 className="text-lg font-bold">{changes.length ? "What the reply changed" : yes ? "The client said yes" : "The reply settled nothing new"}</h3>
         {onUndo && <button type="button" className="link shrink-0 text-sm" onClick={onUndo}>Undo the reply</button>}
       </div>
-      {changes.length === 0 && <p className="mt-1 text-soft">Nothing in it answers an open question. It is kept below the message.</p>}
+      {changes.length === 0 && !yes && <p className="mt-1 text-soft">Nothing in it answers an open question. It is kept below the message.</p>}
+      {yes && <><p className="mt-1 text-soft">Was that a yes to your brief? Then mark it as agreed, and later messages are checked for extra work.</p><button type="button" className="btn btn-side mt-3" onClick={() => set(agreeOn(draft))}>Mark the brief as agreed</button></>}
       <ul className="-mx-2 mt-2">
         {changes.map((c, i) => (
           <li key={i}>
@@ -52,6 +57,7 @@ function Changes({ changes, onPick, onUndo }: { changes: Change[]; onPick: (id: 
               <span>
                 {c.title}: <Said>{c.now}</Said>
                 {c.was && <span className="block text-sm text-soft">Before: <Said>{c.was}</Said></span>}
+                {c.why && <span className="block text-sm text-soft">{c.why}</span>}
               </span>
             </button>
           </li>
@@ -62,8 +68,11 @@ function Changes({ changes, onPick, onUndo }: { changes: Change[]; onPick: (id: 
   );
 }
 
-interface ReviewProps { review: Review; active: string; onPick: (id: string) => void; asks: Ask[]; lang: Lang; onTab: (t: Tab) => void; notice: ReactNode; changes: Change[]; onUndo?: () => void }
-export function ReviewTab({ review, active, onPick, asks, lang, onTab, notice, changes, onUndo }: ReviewProps) {
+const agreeOn = (d: Draft): Partial<Draft> => ({ agreed: { on: dayText(new Date()), text: agreedText(d) } });
+
+interface ReviewProps { draft: Draft; set: Set; active: string; onPick: (id: string) => void; onTab: (t: Tab) => void; notice: ReactNode; onUndo?: () => void }
+export function ReviewTab({ draft, set, active, onPick, onTab, notice, onUndo }: ReviewProps) {
+  const { review, asks, lang } = draft;
   const by = (l: Point["label"]) => review.points.filter((p) => p.label === l);
   const [yes, ask, gap] = [by("confirmed"), by("unclear"), by("missing")];
   const n = asks.filter((a) => a.on && a.text.trim()).length;
@@ -92,14 +101,14 @@ export function ReviewTab({ review, active, onPick, asks, lang, onTab, notice, c
     <>
       <ul className="mt-5 flex flex-wrap gap-x-3.5 gap-y-1 sm:gap-x-6">{jump("confirmed", yes.length)}{jump("unclear", ask.length)}{jump("missing", gap.length)}</ul>
       {notice}
-      {onUndo && <Changes changes={changes} onPick={onPick} onUndo={onUndo} />}
+      {onUndo && <Changes draft={draft} set={set} onPick={onPick} onUndo={onUndo} />}
       {group("confirmed", "Confirmed", yes.length ? "The client’s exact words. Select one to see where they said it." : "Nothing in the message is clear enough to build from yet.", yes.length, <ul className="-mx-3">{yes.map(row)}</ul>)}
       {ask.length > 0 && group("unclear", "Unclear", "Mentioned, but not settled. Do not build from these yet.", ask.length, <ul className="-mx-3">{ask.map(row)}</ul>)}
       {gap.length > 0 && group("missing", "Missing", review.engine === "ai" ? "The message does not mention these." : "Not found by the keyword rules. Please check the message yourself.", gap.length,
         <ul className="mt-3 flex flex-wrap gap-2">{gap.map((p) => <li key={p.id} className="gap-tag">{p.title}</li>)}</ul>)}
       <Actions>
         {n > 0 && <CopyButton main label={n === 1 ? "Copy 1 question" : `Copy ${n} questions`} text={() => questionsText(asks, "chat", lang)} />}
-        <button type="button" className={`btn ${n ? "btn-side" : "btn-main"}`} onClick={() => onTab("Draft brief")}>Open draft brief</button>
+        {n > 0 ? <LinkBox draft={draft} set={set} count={n} /> : <button type="button" className="btn btn-main" onClick={() => onTab("Draft brief")}>Open draft brief</button>}
       </Actions>
     </>
   );
@@ -111,6 +120,24 @@ let count = 0;
 const newId = () => `new-${Date.now()}-${count++}`;
 
 // ---------- Draft brief
+/** The client's yes belongs to one exact text. When the text changes, the yes does not move with it. */
+function Agreement({ draft, set }: { draft: Draft; set: Set }) {
+  const { agreed } = draft, same = agreed?.text === agreedText(draft);
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg bg-panel p-4">
+      <p className="min-w-60 flex-1">
+        {!agreed ? <>When your client says yes to this brief, mark it here. Every later message is then checked for extra work.</>
+          : same ? <span className="flex items-start gap-2"><span className="pt-0.5"><Icon mark="confirmed" /></span><span><b>Agreed on {agreed.on}.</b> Press “Check a later message” next to the client’s words when they write again.</span></span>
+            : <span className="flex items-start gap-2"><span className="pt-0.5"><Icon mark="unclear" /></span><span><b>The brief has changed since the yes on {agreed.on}.</b> Send it to your client again.</span></span>}
+      </p>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {!same && <button type="button" className="btn btn-side" onClick={() => set(agreeOn(draft))}>{agreed ? "They said yes to this version" : "The client said yes"}</button>}
+        {agreed && <button type="button" className="link text-sm" onClick={() => set({ agreed: undefined })}>Not agreed after all</button>}
+      </div>
+    </div>
+  );
+}
+
 export function BriefTab({ draft, set, onRemove, onLine }: { draft: Draft; set: Set; onRemove: (what: string, undo: Partial<Draft>) => void; onLine: (id: string) => void }) {
   const { lines, words } = draft;
   const [fresh, setFresh] = useState(""); // a new line takes the cursor as soon as it appears
@@ -157,6 +184,7 @@ export function BriefTab({ draft, set, onRemove, onLine }: { draft: Draft; set: 
   return (
     <>
       <p className="mt-6 max-w-[38rem] text-soft">Edit anything. A line you change is marked “Added by you”, so your words never pass as the client’s. “Copy for the client” is a short summary with the open questions, so they can answer in one go.</p>
+      <Agreement draft={draft} set={set} />
       {part("Confirmed by the client", "Word for word from the message.", "client")}
       {part("To be confirmed", "Fill these in as answers arrive.", "open")}
       {part("Your own lines", "Not in the client’s message.", "you")}
@@ -254,7 +282,10 @@ export function QuestionsTab({ draft, set }: { draft: Draft; set: Set }) {
         <h3 className="text-lg font-bold">Ask first</h3>
         <p className="text-soft">The five gaps that cost most if you guess. Untick any you do not want to send.</p>
         <ul className="mt-2">{first.map(row)}</ul>
-        <button type="button" className="btn btn-side mt-3" onClick={add}>Add a question</button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className="btn btn-side" onClick={add}>Add a question</button>
+          <CopyButton label="Copy as email" text={() => questionsText(asks, "email", lang)} disabled={!on} />
+        </div>
       </section>
       {later.length > 0 && (
         <section className="mt-8" aria-label="Can wait">
@@ -265,7 +296,7 @@ export function QuestionsTab({ draft, set }: { draft: Draft; set: Set }) {
       )}
       <Actions>
         <CopyButton main label={on === 1 ? "Copy 1 question" : `Copy ${on} questions`} text={() => questionsText(asks, "chat", lang)} disabled={!on} />
-        <CopyButton label="Copy as email" text={() => questionsText(asks, "email", lang)} disabled={!on} />
+        <LinkBox draft={draft} set={set} count={on} />
       </Actions>
     </>
   );

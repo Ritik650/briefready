@@ -1,8 +1,9 @@
-import { because, type Item, type Line } from "@/lib/brief";
+import { agreedText, because, type Item, type Line } from "@/lib/brief";
 import type { Draft } from "@/lib/draft";
 
 /** The brief on paper. Hidden on screen, and the only thing that shows when the page is printed or saved as a PDF. */
-export function Printed({ draft: { lines, items, asks, text } }: { draft: Draft }) {
+export function Printed({ draft }: { draft: Draft }) {
+  const { lines, items, asks, text, agreed } = draft, same = agreed?.text === agreedText(draft);
   const said = lines.filter((l) => l.text.trim()), open = lines.filter((l) => !l.text.trim() && l.title.trim());
   const rows = (name: string, list: Line[], what: (l: Line) => string) => list.length > 0 && (
     <section className="mt-5">
@@ -17,7 +18,7 @@ export function Printed({ draft: { lines, items, asks, text } }: { draft: Draft 
   return (
     <article className="hidden text-[10.5pt] leading-normal print:block">
       <h1 className="text-[20pt] font-bold">Project brief</h1>
-      <p className="text-soft">Draft. The words in quotes are the client’s own.</p>
+      <p className="text-soft">{same ? `Agreed with the client on ${agreed!.on}.` : "Draft."} The words in quotes are the client’s own.</p>
       {rows("Confirmed by the client", said.filter((l) => l.from === "client"), (l) => `“${l.text}”${because(l) && ` (${because(l)})`}`)}
       {rows("Added by us, please confirm", said.filter((l) => l.from === "you"), (l) => `${l.text}${l.note.trim() && ` (${l.note.trim()})`}`)}
       {rows("To be confirmed", open, (l) => (l.quote ? `“${l.quote}”. ${l.why}.` : "Not mentioned yet"))}
