@@ -124,6 +124,26 @@ test("after the client's yes, a later message is compared first", async ({ page 
   await expect(page.getByText("The brief has changed since the yes")).toBeVisible();
 });
 
+test("answers on the link that arrive after the yes are compared first too", async ({ page, context }) => {
+  await example(page, "Bakery website");
+  const link = await makeLink(page);
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("tab", { name: "Draft brief" }).click();
+  await page.getByRole("button", { name: "The client said yes" }).click();
+  const client = await context.newPage();
+  await client.goto(link);
+  await client.getByText("Please write it for me", { exact: true }).click();
+  await client.getByLabel("Anything else?").fill("Please add a login too");
+  await client.getByRole("link", { name: "Put these answers in my brief" }).click();
+  const box = client.getByRole("region", { name: "Later message" });
+  await expect(box.getByRole("heading")).toHaveText("This message asks for one thing beyond the agreed brief");
+  await expect(box).toContainText("Now settledPage text: “Please write it for me”");
+  await box.getByRole("button", { name: "Leave the brief as it is" }).click();
+  await expect(client.getByRole("region", { name: "Confirmed", exact: true })).not.toContainText("Please write it for me");
+  await client.getByRole("tab", { name: "Draft brief" }).click();
+  await expect(client.getByText(/^Agreed on \d+ \w+ 20\d\d\./)).toBeVisible();
+});
+
 test("a plain yes from the client can close the brief", async ({ page }) => {
   await example(page, "Bakery website");
   await page.getByRole("button", { name: "Paste their reply" }).click();

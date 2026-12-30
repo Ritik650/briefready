@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readChat } from "@/lib/chat";
-import { applyAnswers, applyReply, askedIn, checkLater, type Draft, DRAFT_KEY, loadDraft, newDraft, saveDraft, typedIn } from "@/lib/draft";
+import { applyAnswers, applyReply, askedIn, checkAnswers, checkLater, type Draft, DRAFT_KEY, loadDraft, newDraft, saveDraft, typedIn } from "@/lib/draft";
 import type { Later } from "@/lib/later";
 import { type Answers, layOut, readAnswers } from "@/lib/link";
 import { reviewChat } from "@/lib/reply";
@@ -74,8 +74,14 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
       setBusy(false);
       if ("result" in r) { said = saidByAi(r.result); notice = r.result.notice?.replace("this message", "the answers"); }
     }
+    if (d.agreed) return compared({ ...checkAnswers(d, link, a, said), notice });
     const next = applyAnswers(d, link, a, said);
     show({ ...next, review: { ...next.review, notice } });
+  };
+  /** After the client's yes, nothing changes the brief by itself. It is compared with it first. */
+  const compared = (l: Later) => {
+    setLater(l); setTab("Review"); setActive(""); setReplying(false); setNote("");
+    setTimeout(() => panel.current?.scrollIntoView({ block: "start" }));
   };
   // Open the brief from last time, if this browser has one. A link with the client's answers updates it at once.
   const first = useRef(true);
@@ -106,11 +112,7 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     setBusy(false);
     if ("error" in r) return setError(r.error);
     const said = saidByAi(r.result), notice = r.result.notice?.replace("this message", "the reply");
-    // After the client's yes, a message does not change the brief by itself. It is compared with it first.
-    if (draft.agreed) {
-      setLater({ ...checkLater(draft, text, said, client), notice }); setTab("Review"); setActive(""); setReplying(false); setNote("");
-      return void setTimeout(() => panel.current?.scrollIntoView({ block: "start" }));
-    }
+    if (draft.agreed) return compared({ ...checkLater(draft, text, said, client), notice });
     const next = applyReply(draft, text, said, client);
     show({ ...next, review: { ...next.review, notice } });
   };
