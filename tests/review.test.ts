@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { INFO } from "@/lib/decisions";
 import { review } from "@/lib/review";
 import { hideContacts, locate } from "@/lib/text";
-import { DECISIONS } from "@/lib/types";
+import { DECISIONS, type Field } from "@/lib/types";
 import { ai, BAKERY, COACHING, find, LOGO, ONE_LINE, quotes } from "./helpers";
 
 describe("keyword rules on their own", () => {
@@ -61,6 +61,20 @@ describe("keyword rules on their own", () => {
     const r = review("I need my Figma design turned into a website, pixel perfect.", null);
     expect(quotes(r, "done", "confirmed")).toEqual(["pixel perfect"]);
     expect(quotes(r, "look")).toEqual(["I need my Figma design turned into a website"]);
+  });
+  it.each<[string, string, string, string]>([
+    ["I need a website on Wordpress. Need to clone it from another site.", "done", "clone it from another site", "Does not say if every detail must be the same"],
+    ['We want to create a "clone" of our existing website.', "done", 'clone" of our existing website', "Does not say if every detail must be the same"],
+    ["The branding and web design have already been completed, we need a Shopify website.", "content", "design have already been completed", "May be in the design already, so please check"],
+  ])("%s", (text, field, quote, why) => {
+    const r = review(text, null);
+    expect(find(r, field as Field).map((p) => [p.label, p.quotes[0], p.why])).toEqual([["unclear", quote, why]]);
+    expect(r.questions.some((q) => q.text.startsWith(`You wrote “${quote}”.`))).toBe(true);
+  });
+  it("still reads “a clone of Zomato” as an app to follow, not as the finish line", () => {
+    const r = review("I want a clone of Zomato for my city", null);
+    expect(find(r, "done").every((p) => p.label === "missing")).toBe(true);
+    expect(quotes(r, "functions", "unclear")).toEqual(["a clone of Zomato"]);
   });
   it("asks if the text and photos are in the design already", () => {
     const r = review("I need a website. I have the full design in Figma.", null);
