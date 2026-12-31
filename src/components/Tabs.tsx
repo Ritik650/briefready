@@ -9,7 +9,7 @@ import { questionsFor } from "@/lib/review";
 import type { Change, Point } from "@/lib/types";
 import { dayText } from "@/lib/when";
 import { Pause, Play } from "./AddMedia";
-import { LinkBox } from "./LinkBox";
+import { AgreeBox, LinkBox } from "./LinkBox";
 import { CopyButton, Field, Icon, Remove } from "./ui";
 import type { Sound } from "./useSound";
 
@@ -137,12 +137,13 @@ function Agreement({ draft, set }: { draft: Draft; set: Set }) {
   return (
     <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg bg-panel p-4">
       <p className="min-w-60 flex-1">
-        {!agreed ? <>When your client says yes to this brief, mark it here. Every later message is then checked for extra work.</>
-          : same ? <span className="flex items-start gap-2"><span className="pt-0.5"><Icon mark="confirmed" /></span><span><b>Agreed on {agreed.on}.</b> Press “Check a later message” next to the client’s words when they write again.</span></span>
+        {!agreed ? <>Send the brief to your client. They say yes on their own phone, and every later message is then checked for extra work.</>
+          : same ? <span className="flex items-start gap-2"><span className="pt-0.5"><Icon mark="confirmed" /></span><span><b>{agreed.by ? `${agreed.by} agreed on ${agreed.on}.` : `Agreed on ${agreed.on}.`}</b>{agreed.code && <> Check code <span className="font-mono whitespace-nowrap">{agreed.code}</span>. <a className="link" href="/agree" target="_blank" rel="noreferrer">Check a copy</a>.</>} Press “Check a later message” next to the client’s words when they write again.</span></span>
             : <span className="flex items-start gap-2"><span className="pt-0.5"><Icon mark="unclear" /></span><span><b>The brief has changed since the yes on {agreed.on}.</b> Send it to your client again.</span></span>}
       </p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        {!same && <button type="button" className="btn btn-side" onClick={() => set(agreeOn(draft))}>{agreed ? "They said yes to this version" : "The client said yes"}</button>}
+        {!same && <AgreeBox draft={draft} set={set} />}
+        {!same && <button type="button" className="link text-sm" onClick={() => set(agreeOn(draft))}>{agreed ? "They said yes to this version" : "The client said yes"}</button>}
         {agreed && <button type="button" className="link text-sm" onClick={() => set({ agreed: undefined })}>Not agreed after all</button>}
       </div>
     </div>
