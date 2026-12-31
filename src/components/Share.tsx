@@ -3,9 +3,10 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { dial } from "@/lib/link";
 import { CopyButton } from "./ui";
 
-const ME = "briefready-me";
-export interface Me { name: string; phone: string }
-const known = (): Me => { try { const m = JSON.parse(localStorage.getItem(ME) ?? "null"); return { name: String(m?.name ?? ""), phone: String(m?.phone ?? "") }; } catch { return { name: "", phone: "" }; } };
+/** Your name and number. The same word names the event when they change. */
+export const ME = "briefready-me";
+export interface Me { name: string; phone: string; /** Answers come back by themselves, locked. */ auto: boolean }
+export const known = (): Me => { try { const m = JSON.parse(localStorage.getItem(ME) ?? "null"); return { name: String(m?.name ?? ""), phone: String(m?.phone ?? ""), auto: m?.auto !== false }; } catch { return { name: "", phone: "", auto: true }; } };
 
 interface Props {
   button: string; main?: boolean; disabled?: boolean; title: string; about: ReactNode; foot: ReactNode;
@@ -16,10 +17,10 @@ interface Props {
 /** The window for every link that goes to the client: your name and number, the message, and the ways to send it. */
 export function Share({ button, main, disabled, title, about, foot, onOpen, url, message, children, ready = true }: Props) {
   const box = useRef<HTMLDialogElement>(null), id = title.replace(/\W+/g, "-").toLowerCase();
-  const [me, setMe] = useState<Me>({ name: "", phone: "" });
+  const [me, setMe] = useState<Me>({ name: "", phone: "", auto: true });
   const [open, setOpen] = useState(false);
   useEffect(() => setMe(known()), []);
-  const change = (c: Partial<Me>) => { const next = { ...me, ...c }; setMe(next); try { localStorage.setItem(ME, JSON.stringify(next)); } catch { /* only a convenience */ } };
+  const change = (c: Partial<Me>) => { const next = { ...me, ...c }; setMe(next); try { localStorage.setItem(ME, JSON.stringify(next)); } catch { /* only a convenience */ } window.dispatchEvent(new Event(ME)); };
   const link = open ? url(me) : "", text = open ? message(link, me) : "", wrong = me.phone.trim() !== "" && !dial(me.phone);
   return (
     <>
@@ -33,6 +34,7 @@ export function Share({ button, main, disabled, title, about, foot, onOpen, url,
           <label className="block"><span className="font-semibold">Your WhatsApp number</span><input value={me.phone} onChange={(e) => change({ phone: e.target.value })} type="tel" autoComplete="tel" placeholder="Optional" aria-describedby={`${id}-phone`} aria-invalid={wrong} className="field mt-1 min-h-11" /></label>
         </div>
         <p id={`${id}-phone`} className={`mt-1.5 text-sm ${wrong ? "font-semibold text-[#a3261b]" : "text-soft"}`}>{wrong ? "Please check the number. Outside India, start with the country code." : "With your number, the answers open straight in your chat."}</p>
+        <label className="mt-4 flex items-start gap-2.5"><input type="checkbox" checked={me.auto} onChange={(e) => change({ auto: e.target.checked })} className="mt-1 size-4.5 shrink-0 accent-blue" /><span>Let the answer appear here by itself<span className="block text-sm text-soft">It is locked on your client’s phone. Our server passes it on, cannot read it, and forgets it when it is here, or after 12 hours. It comes on WhatsApp too.</span></span></label>
         {ready ? <>
           <h3 className="mt-4 font-semibold">Message to send</h3>
           <p tabIndex={0} className="mt-1 max-h-36 overflow-y-auto rounded-md bg-panel p-3 text-[0.95rem] break-words">{text}</p>

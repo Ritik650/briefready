@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { checkCopy, copyOf, type Offer, PARTS, readOffer, today, type Verdict, verdictMessage, verdictUrl } from "@/lib/agree";
 import { codeOf } from "@/lib/code";
 import { loadDraft } from "@/lib/draft";
+import { isKey, post } from "@/lib/relay";
+import { shelved } from "@/lib/shelf";
 import { CopyButton, Field, Icon } from "./ui";
 
 interface Mine { by: string; changes: Record<number, string>; also: string }
@@ -14,12 +16,12 @@ const kept = (id: string): Mine => { try { const m = JSON.parse(localStorage.get
 /** The brief on the client's own phone. They change a line, or say yes with their name. */
 export function AgreePage() {
   const [offer, setOffer] = useState<Offer | null | undefined>(undefined), [mine, setMine] = useState<Mine>(NOTHING);
-  const [open, setOpen] = useState<number[]>([]), [own, setOwn] = useState(false), [sent, setSent] = useState(false), [asked, setAsked] = useState(false);
+  const [open, setOpen] = useState<number[]>([]), [own, setOwn] = useState(false), [sent, setSent] = useState(false), [there, setThere] = useState(false), [asked, setAsked] = useState(false);
   useEffect(() => {
     const read = () => {
       const o = location.hash.length > 1 ? readOffer(location.hash) : null, old = o ? kept(o.id) : NOTHING;
-      setOffer(o); setMine(old); setOpen(Object.keys(old.changes).map(Number)); setSent(false); setAsked(false);
-      setOwn(!!o && !!loadDraft()?.pacts?.some((p) => p.id === o.id));
+      setOffer(o); setMine(old); setOpen(Object.keys(old.changes).map(Number)); setSent(false); setThere(false); setAsked(false);
+      setOwn(!!o && [loadDraft(), ...shelved()].some((d) => d?.pacts?.some((p) => p.id === o.id)));
     };
     read();
     window.addEventListener("hashchange", read);
@@ -29,7 +31,7 @@ export function AgreePage() {
   if (!offer) return <CheckPage broken={location.hash.length > 1} />;
 
   const { lang, name, rows, extra } = offer, hi = lang === "hi", t = (en: string, hindi: string) => (hi ? hindi : en), site = location.origin;
-  const put = (c: Partial<Mine>) => { const next = { ...mine, ...c }; setMine(next); setSent(false); try { localStorage.setItem(key(offer.id), JSON.stringify(next)); } catch { /* the page works without it */ } };
+  const put = (c: Partial<Mine>) => { const next = { ...mine, ...c }; setMine(next); setSent(false); setThere(false); try { localStorage.setItem(key(offer.id), JSON.stringify(next)); } catch { /* the page works without it */ } };
   const changes = Object.entries(mine.changes).map(([n, text]) => ({ n: Number(n), text: text.replace(/\s+/g, " ").trim() })).filter((c) => c.text && rows[c.n]), also = mine.also.trim(), by = mine.by.replace(/\s+/g, " ").trim();
   const clean = !changes.length && !also, on = today();
   const verdict = (yes: boolean): Verdict => ({ id: offer.id, by, on, yes, changes: yes ? changes : [], also: yes ? also : "", code: yes && clean ? codeOf(copyOf(offer, by, on)) : "" });
@@ -39,7 +41,8 @@ export function AgreePage() {
     added: [t(`Added by ${name || "the maker"}`, `${name || "Banane wale"} ne joda`), t("You did not write this, so please check it.", "Ye aapne nahi likha tha, isliye dhyan se dekhiye.")],
     open: [t("Still open", "Abhi tay nahi hua"), t("Not part of your yes. It is settled later.", "Ye aapki haan me shamil nahi hai. Baad me tay hoga.")],
   };
-  const send = (label: string, text: string, main = true) => <a className={`btn ${main ? "btn-main" : "btn-side"}`} href={`https://wa.me/${offer.phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" onClick={() => setSent(true)}>{label}</a>;
+  /** It goes back by itself when the link allows that, and WhatsApp opens with the same words as the copy. */
+  const send = (label: string, x: Verdict, main = true) => <a className={`btn ${main ? "btn-main" : "btn-side"}`} href={`https://wa.me/${offer.phone}?text=${encodeURIComponent(verdictMessage(site, offer, x))}`} target="_blank" rel="noreferrer" onClick={() => { setSent(true); if (isKey(offer.key)) void post(offer.key, verdictUrl(site, x)).then(setThere); }}>{label}</a>;
   const needName = () => { setAsked(true); document.getElementById("by")?.focus(); };
 
   return (
@@ -100,12 +103,14 @@ export function AgreePage() {
         </section>
       )}
 
+      {isKey(offer.key) && <p className="mt-5 text-sm text-soft">{t("Nothing leaves this page before you press a button below. Your answer is then locked on this phone, so the server that passes it on cannot read it. WhatsApp opens with the same text.", "Neeche button dabane se pehle kuch bhi is page se bahar nahi jata. Phir jawab isi phone par lock hota hai, isliye use pahunchane wala server use padh nahi sakta. WhatsApp wahi text ke saath khulta hai.")}</p>}
+
       <div className="sticky bottom-0 mt-6 border-t border-line bg-white py-3">
-        <p role="status" className="mb-2 text-sm text-soft empty:hidden">{sent ? t("Now press send in WhatsApp. If it did not open, copy the answer and paste it in the chat.", "Ab WhatsApp me send dabaiye. Agar WhatsApp nahi khula, to jawab copy karke chat me paste kijiye.") : changes.length || also ? t(`${changes.length + (also ? 1 : 0)} to change`, `${changes.length + (also ? 1 : 0)} badlav`) : ""}</p>
+        <p role="status" className="mb-2 text-sm text-soft empty:hidden">{there ? t(`Sent. ${name || "The other side"} has your answer now. Press send in WhatsApp as well, so that the copy stays in your chat.`, `Bhej diya. ${name || "Unke"} paas jawab pahunch gaya. WhatsApp me bhi send dabaiye, taaki copy aapki chat me rahe.`) : sent ? t("Now press send in WhatsApp. If it did not open, copy the answer and paste it in the chat.", "Ab WhatsApp me send dabaiye. Agar WhatsApp nahi khula, to jawab copy karke chat me paste kijiye.") : changes.length || also ? t(`${changes.length + (also ? 1 : 0)} to change`, `${changes.length + (also ? 1 : 0)} badlav`) : ""}</p>
         <div className="flex flex-wrap items-center gap-2">
-          {ready ? send(!clean ? t("Send the changes on WhatsApp", "Badlav WhatsApp par bhejiye") : extra ? t("Yes, go ahead", "Haan, kar dijiye") : t("Yes, this is right", "Haan, ye sahi hai"), message)
+          {ready ? send(!clean ? t("Send the changes on WhatsApp", "Badlav WhatsApp par bhejiye") : extra ? t("Yes, go ahead", "Haan, kar dijiye") : t("Yes, this is right", "Haan, ye sahi hai"), v)
             : <button type="button" className="btn btn-main" onClick={needName}>{extra ? t("Yes, go ahead", "Haan, kar dijiye") : t("Yes, this is right", "Haan, ye sahi hai")}</button>}
-          {extra && send(t("No, leave it out", "Nahi, rehne dijiye"), verdictMessage(site, offer, verdict(false)), false)}
+          {extra && send(t("No, leave it out", "Nahi, rehne dijiye"), verdict(false), false)}
           {ready && <CopyButton label={t("Copy my answer", "Jawab copy kijiye")} text={() => message} />}
           {own && ready && <a className="btn btn-side" href={verdictUrl(site, v)}>Put this in my brief</a>}
         </div>

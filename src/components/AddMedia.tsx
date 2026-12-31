@@ -1,6 +1,7 @@
 "use client";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { FILES, FileProblem, textOf } from "@/lib/file";
+import { isProject } from "./projects";
 import { type Added, clock, decide, isPicture, isVoice, MAX_MEDIA, type Opened, PICTURE, VOICE, voiceType } from "@/lib/media";
 
 const base64 = (b: Blob) => new Promise<string>((yes, no) => { const r = new FileReader(); r.onload = () => yes(String(r.result).split(",")[1] ?? ""); r.onerror = () => no(r.error); r.readAsDataURL(b); });
@@ -61,12 +62,12 @@ export function useMedia(text: string, setText: (t: string) => void, start: Adde
 }
 export type Adding = ReturnType<typeof useMedia>;
 
-export function AddButton({ add, busy, onReady }: { add: Adding; busy: boolean; onReady?: () => void }) {
+export function AddButton({ add, busy, onReady, onProject }: { add: Adding; busy: boolean; onReady?: () => void; /** A project that was saved as one file. */ onProject?: (f: File) => void }) {
   const picker = useRef<HTMLInputElement>(null);
   return (
     <>
       <button type="button" className="btn btn-side" disabled={busy || !!add.reading} onClick={() => picker.current?.click()}>{add.reading === "voice" ? "Listening…" : add.reading === "picture" ? "Reading the picture…" : "Add a voice note, picture or file"}</button>
-      <input ref={picker} type="file" accept={`${FILES},${VOICE},${PICTURE},audio/*,image/*`} aria-label="Add a voice note, a picture, or a chat, Word or PDF file" tabIndex={-1} className="sr-only" onChange={(e) => { void add.load(e.target.files?.[0]).then((r) => { if (r) onReady?.(); }); e.target.value = ""; }} />
+      <input ref={picker} type="file" accept={`${FILES},${VOICE},${PICTURE},audio/*,image/*${onProject ? ",.html" : ""}`} aria-label="Add a voice note, a picture, or a chat, Word or PDF file" tabIndex={-1} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f && onProject && isProject(f)) onProject(f); else void add.load(f).then((r) => { if (r) onReady?.(); }); e.target.value = ""; }} />
     </>
   );
 }

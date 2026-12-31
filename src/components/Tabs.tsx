@@ -3,13 +3,16 @@ import { type KeyboardEvent, type ReactNode, useMemo, useState } from "react";
 import { agreedText, because, briefText, checklistText, confirmText, editLine, type Ask, type Item, type Line, questionsText, SHOWN } from "@/lib/brief";
 import { saysYes } from "@/lib/answers";
 import { type Draft, inLanguage } from "@/lib/draft";
+import { timeOf } from "@/lib/history";
 import { clock, momentOf } from "@/lib/media";
 import { bare, type Lang } from "@/lib/questions";
+import { compared, comparedText } from "@/lib/real";
 import { questionsFor } from "@/lib/review";
 import type { Change, Point } from "@/lib/types";
 import { dayText } from "@/lib/when";
 import { Pause, Play } from "./AddMedia";
 import { AgreeBox, LinkBox } from "./LinkBox";
+import { saveProject } from "./projects";
 import { CopyButton, Field, Icon, Remove } from "./ui";
 import type { Sound } from "./useSound";
 
@@ -117,11 +120,31 @@ export function ReviewTab({ draft, files, sound, set, active, onPick, onTab, not
       {ask.length > 0 && group("unclear", "Unclear", "Mentioned, but not settled. Do not build from these yet.", ask.length, <ul className="-mx-3">{ask.map(row)}</ul>)}
       {gap.length > 0 && group("missing", "Missing", review.engine === "ai" ? "The message does not mention these." : "Not found by the keyword rules. Please check the message yourself.", gap.length,
         <ul className="mt-3 flex flex-wrap gap-2">{gap.map((p) => <li key={p.id} className="gap-tag">{p.title}</li>)}</ul>)}
+      <Real draft={draft} />
       <Actions>
         {n > 0 && <CopyButton main label={n === 1 ? "Copy 1 question" : `Copy ${n} questions`} text={() => questionsText(asks, "chat", lang)} />}
         {n > 0 ? <LinkBox draft={draft} set={set} count={n} /> : <button type="button" className="btn btn-main" onClick={() => onTab("Draft brief")}>Open draft brief</button>}
       </Actions>
     </>
+  );
+}
+
+/** How real clients start. Numbers only where we counted, and only for the first message. */
+function Real({ draft }: { draft: Draft }) {
+  const c = draft.replies.length || draft.agreed ? null : compared(draft.review);
+  if (!c) return null;
+  return (
+    <section aria-label="Compared with 250 real requests" className="mt-8 rounded-lg bg-panel p-4 sm:p-5">
+      <h3 className="text-lg font-bold">Compared with 250 real requests</h3>
+      <p className="mt-1">{comparedText(c)}</p>
+      {c.open.length > 0 && <ul className="mt-3 space-y-2.5">{c.open.map((o) => (
+        <li key={o.field}>
+          <span className="flex justify-between gap-4"><span>{o.percent}% {o.says}</span></span>
+          <span aria-hidden className="mt-1 block h-1.5 rounded-full bg-line"><span className="block h-full rounded-full bg-blue" style={{ width: `${o.percent}%` }} /></span>
+        </li>
+      ))}</ul>}
+      <p className="mt-3 text-sm text-soft">English job posts from Upwork, 2024. We labelled each one before this app read it. <a className="link" href="https://github.com/Ritik650/briefready/tree/main/eval" target="_blank" rel="noreferrer">See the count</a></p>
+    </section>
   );
 }
 
@@ -200,10 +223,18 @@ export function BriefTab({ draft, set, onRemove, onLine }: { draft: Draft; set: 
       {part("Confirmed by the client", "Word for word from the message.", "client")}
       {part("To be confirmed", "Fill these in as answers arrive.", "open")}
       {part("Your own lines", "Not in the client’s message.", "you")}
-      <div className="mt-4 flex gap-2 sm:gap-3">
+      <div className="mt-4 flex flex-wrap gap-2 sm:gap-3">
         <button type="button" className="btn btn-side" onClick={add}>Add a line</button>
         <button type="button" className="btn btn-side" onClick={() => window.print()}>Print or save as PDF</button>
+        <button type="button" className="btn btn-side" onClick={() => void saveProject(draft)}>Save as one file</button>
       </div>
+      <p className="mt-2 max-w-[38rem] text-sm text-soft">The one file holds the brief, the whole conversation, and the voice notes and pictures. It opens in any browser without internet, and you can add it to BriefReady on another device to go on there.</p>
+      {!!draft.log?.length && (
+        <details className="mt-7">
+          <summary className="w-fit cursor-pointer font-semibold">What happened so far</summary>
+          <ol className="mt-2 divide-y divide-line border-y border-line">{[...draft.log].reverse().map((e, i) => <li key={i} className="grid gap-x-5 py-2 sm:grid-cols-[10.5rem_1fr]"><span className="text-soft">{timeOf(e.at)}</span><span>{e.what}</span></li>)}</ol>
+        </details>
+      )}
       <Actions>
         <CopyButton main label="Copy the full brief" text={() => briefText(draft)} />
         <CopyButton label="Copy for the client" text={() => confirmText(draft, draft.lang)} />

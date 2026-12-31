@@ -1,11 +1,14 @@
 "use client";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { clientIn, readChat } from "@/lib/chat";
+import type { Draft } from "@/lib/draft";
 import { EXAMPLES } from "@/lib/examples";
 import { MAX_CHARS } from "@/lib/limits";
 import type { Added } from "@/lib/media";
 import { review } from "@/lib/review";
+import { nameOf, stateOf } from "@/lib/shelf";
 import { AddButton, AddedList, RecordButton, useMedia } from "./AddMedia";
+import { isProject } from "./projects";
 import { Icon } from "./ui";
 import { WhoIsClient } from "./WhoIsClient";
 
@@ -17,12 +20,12 @@ const warm = () => {
   fetch("/api/status", { cache: "no-store" }).catch(() => { /* the review has its own fallback */ });
 };
 
-interface Props { ai: boolean; paid: boolean; busy: boolean; error: string; start: { text: string; added: Added[] }; saved: boolean; onReview: (text: string, client: string | undefined, added: Added[]) => void; onOpen: () => void; onDelete: () => void }
+interface Props { ai: boolean; paid: boolean; busy: boolean; error: string; start: { text: string; added: Added[] }; /** The briefs in this browser, the last one first. */ briefs: Draft[]; onReview: (text: string, client: string | undefined, added: Added[]) => void; onOpen: (d: Draft) => void; onDelete: (d: Draft) => void; onProject: (f: File) => Promise<string | undefined> }
 
 /** Two examples that arrive as a file. They take the same way as a file that you add. */
 const FILE_EXAMPLES = [{ name: "Voice note in Hinglish", file: "voice-note.ogg", type: "audio/ogg" }, { name: "Screenshot of a chat", file: "screenshot.png", type: "image/png" }];
 
-export function PasteScreen({ ai, paid, busy: sending, error, start, saved, onReview, onOpen, onDelete }: Props) {
+export function PasteScreen({ ai, paid, busy: sending, error, start, briefs, onReview, onOpen, onDelete, onProject }: Props) {
   const [text, setText] = useState(start.text);
   const add = useMedia(text, setText, start.added), busy = sending || !!add.reading;
   const [slow, setSlow] = useState(false);
@@ -36,7 +39,8 @@ export function PasteScreen({ ai, paid, busy: sending, error, start, saved, onRe
   const [picked, setPicked] = useState("");
   const client = chat ? clientIn(chat, picked) : undefined;
   const sound = useRef<HTMLAudioElement>(null);
-  const load = (file?: File) => add.load(file).then((r) => { if (r) setPicked(""); });
+  const project = (f: File) => { add.setProblem(""); void onProject(f).then((problem) => { if (problem) add.setProblem(problem); }); };
+  const load = (file?: File) => file && isProject(file) ? project(file) : add.load(file).then((r) => { if (r) setPicked(""); });
   const submit = (e?: FormEvent) => { e?.preventDefault(); if (!busy && over <= 0) onReview(text, client, add.added); };
   const tryFile = async ({ file, type }: (typeof FILE_EXAMPLES)[number]) => {
     const data = await fetch(`/examples/${file}`).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
@@ -74,18 +78,12 @@ export function PasteScreen({ ai, paid, busy: sending, error, start, saved, onRe
           <AddedList add={add} sound={sound} />
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-4">
             <button className="btn btn-main min-w-48 text-lg" onPointerEnter={warm} disabled={busy || over > 0}>{!sending ? "Review message" : slow ? "Still reading…" : "Reading the message…"}</button>
-            <AddButton add={add} busy={sending} onReady={() => setPicked("")} />
+            <AddButton add={add} busy={sending} onReady={() => setPicked("")} onProject={project} />
             {ai && <RecordButton add={add} busy={sending} />}
-            {saved && (
-              <p className="text-sm">
-                <button type="button" className="link" onClick={onOpen}>Open your last brief</button>
-                <span className="text-soft"> or </span>
-                <button type="button" className="link" onClick={onDelete}>delete it</button>
-                <span className="text-soft"> from this browser</span>
-              </p>
-            )}
           </div>
         </form>
+
+        {briefs.length > 0 && <Mine briefs={briefs} onOpen={onOpen} onDelete={onDelete} />}
 
         <div className="mt-7">
           <h2 className="font-semibold">Or try an example</h2>
@@ -105,6 +103,33 @@ export function PasteScreen({ ai, paid, busy: sending, error, start, saved, onRe
         <Path />
       </div>
     </main>
+  );
+}
+
+/** Every project in this browser. A freelancer has more than one client. */
+function Mine({ briefs, onOpen, onDelete }: Pick<Props, "briefs" | "onOpen" | "onDelete">) {
+  const [all, setAll] = useState(false), [sure, setSure] = useState("");
+  return (
+    <section aria-labelledby="mine" className="mt-8">
+      <h2 id="mine" className="font-semibold">{briefs.length === 1 ? "Your last brief" : `Your ${briefs.length} briefs`}</h2>
+      <ul className="mt-2 divide-y divide-line border-y border-line">
+        {briefs.slice(0, all ? undefined : 4).map((d) => {
+          const name = nameOf(d);
+          return (
+            <li key={d.id ?? "last"} className="flex items-center justify-between gap-5 py-2">
+              <button type="button" onClick={() => onOpen(d)} className="group min-w-0 flex-1 rounded-sm py-1 text-left">
+                <span className="block truncate font-semibold text-blue group-hover:underline">{name}</span>
+                <span className="block text-sm text-soft">{stateOf(d)}</span>
+              </button>
+              {sure === (d.id ?? "last")
+                ? <span className="flex shrink-0 gap-4 text-sm"><button type="button" autoFocus className="link" aria-label={`Yes, delete ${name}`} onClick={() => { setSure(""); onDelete(d); }}>Yes, delete</button><button type="button" className="link" onClick={() => setSure("")}>Keep it</button></span>
+                : <button type="button" aria-label={`Delete ${name}`} className="link shrink-0 text-sm" onClick={() => setSure(d.id ?? "last")}>Delete</button>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 flex flex-wrap justify-between gap-x-5 text-sm text-soft"><span>Kept in this browser only.</span>{briefs.length > 4 && !all && <button type="button" className="link" onClick={() => setAll(true)}>Show all {briefs.length}</button>}</p>
+    </section>
   );
 }
 
