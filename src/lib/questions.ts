@@ -7,7 +7,7 @@ const short = (s: string) => (s.length > 90 ? s.slice(0, 87).replace(/\s+\S*$/, 
 
 export type Lang = "en" | "hi";
 /** The words do not say if the client wants it, so the question must fit a yes, a no and a later. */
-const DOUBT = /not sure|may be a no|may mean this too|may not be sure/;
+const DOUBT = /not sure|may be a no|may mean this too|may not be sure|in two ways|of two readers/;
 
 /**
  * Questions come from fixed templates with the client's own phrase filled in.
@@ -15,11 +15,12 @@ const DOUBT = /not sure|may be a no|may mean this too|may not be sure/;
  */
 function ask(d: Decision, open: Point, points: Point[], text: string, kind: Kind, lang: Lang): { way: Way; text: string } {
   const hi = lang === "hi", t = (en: string, hindi: string) => (hi ? hindi : en), q = (way: Way, words: string) => ({ way, text: words });
-  const wrote = (words: string) => t(`You wrote ${words}. `, `Aapne ${words} likha hai. `);
-  const said = open.quotes.length ? wrote(open.quotes.map((x) => `“${short(x)}”`).join(", ")) : "";
+  // In a voice note nothing is written.
+  const told = (p: Point | undefined, words: string) => (p?.heard ? t(`You said ${words}. `, `Aapne ${words} kaha hai. `) : t(`You wrote ${words}. `, `Aapne ${words} likha hai. `));
+  const said = open.quotes.length ? told(open, open.quotes.map((x) => `“${short(x)}”`).join(", ")) : "";
   if (/^Two different/.test(open.why)) {
     const both = points.filter((p) => p.field === d && p.why === open.why).map((p) => `“${short(p.quotes[0])}”`);
-    return q("which", t(`You wrote ${both.join(" and ")}. Which one is right?`, `Aapne ${both.join(" aur ")} dono likha hai. Sahi kaun sa hai?`));
+    return q("which", t(`You ${open.heard ? "said" : "wrote"} ${both.join(" and ")}. Which one is right?`, `Aapne ${both.join(" aur ")} dono ${open.heard ? "kaha" : "likha"} hai. Sahi kaun sa hai?`));
   }
   // A language we cannot read. A "yes, that is right" would leave us as blind as before, so ask for the same thing in words we can check.
   if (open.why === NOT_READ) return q("text", said + t("Could you say this in English or Hindi for me?", "Kya aap ye Hindi ya English me likh sakte hain?"));
@@ -29,7 +30,7 @@ function ask(d: Decision, open: Point, points: Point[], text: string, kind: Kind
   switch (d) {
     case "pages":
       if (kind === "other") return q("deliver", said + t("What exactly should I deliver? For example how many, in what size and in which format?", "Mujhe exactly kya banana hai? Jaise kitne, kis size me aur kis format me?"));
-      if (open.title === "Page names") return q("pages", wrote(`“${short(points.find((p) => p.field === "pages" && p.label === "confirmed")!.quotes[0])}”`) + t("Which pages are they?", "Wo pages kaun kaun se hain?"));
+      if (open.title === "Page names") return q("pages", told(points.find((p) => p.field === "pages" && p.label === "confirmed"), `“${short(points.find((p) => p.field === "pages" && p.label === "confirmed")!.quotes[0])}”`) + t("Which pages are they?", "Wo pages kaun kaun se hain?"));
       if (/^Says/.test(open.why)) return q("count", said + t(`${open.why.replace("Says", "That says").replace("but names", "but lists")}. Which is right?`, `Isme ${open.why.replace(/^Says (\d+) pages but names (\d+)$/, "$1 pages likhe hain par naam $2 ke hain")}. Sahi kya hai?`));
       if (/whole site/.test(open.why)) return q("onepage", said + t("Is that one page, or a site with several pages?", "Ye ek hi page hai, ya kai pages ki site?"));
       if (kind === "app") return q("screens", said + t("Which screens do you need in the first version?", "Pehle version me kaun kaun si screens chahiye?"));
@@ -43,7 +44,7 @@ function ask(d: Decision, open: Point, points: Point[], text: string, kind: Kind
     case "content": {
       if (open.why === IN_DESIGN) return q("indesign", said + t("Are the final text and photos in it, or will you send them?", "Kya final text aur photos usi me hain, ya aap alag se bhejenge?"));
       const got = points.find((p) => p.field === "content" && p.label === "confirmed" && p.quotes.length);
-      const lead = said || (got ? wrote(`“${short(got.quotes[0])}”`) : "");
+      const lead = said || (got ? told(got, `“${short(got.quotes[0])}”`) : "");
       if (open.title === "Page text") return q("writer", lead + t("Who will write the text for the pages?", "Pages ka text kaun likhega?"));
       if (open.title === "Images") return q("photos", lead + t("Who will supply the photos and images?", "Photos aur images kaun dega?"));
       return kind === "other" ? q("text", lead + t("What text, images or files will you give me, and when?", "Aap mujhe kaun sa text, photos ya files denge, aur kab?")) : q("both", lead + t("Who will supply the text and the images, and when will they be ready?", "Text aur photos kaun dega, aur wo kab tak ready honge?"));
@@ -71,7 +72,7 @@ function ask(d: Decision, open: Point, points: Point[], text: string, kind: Kind
 }
 
 /** The question without the client's own words in front of it. */
-export const bare = (asked: string) => asked.replace(/^(?:You wrote|Aapne) [\s\S]*?”(?: (?:dono )?likha hai)?\. /, "").replace(/\s+/g, " ").trim();
+export const bare = (asked: string) => asked.replace(/^(?:You wrote|You said|Aapne) [\s\S]*?”(?: (?:dono )?(?:likha|kaha) hai)?\. /, "").replace(/\s+/g, " ").trim();
 
 /** One question per open decision, costliest wrong guess first. */
 export function askAll(points: Point[], text: string, kind: Kind, lang: Lang = "en"): Question[] {
@@ -90,7 +91,7 @@ export function askAll(points: Point[], text: string, kind: Kind, lang: Lang = "
   });
   const thing = points.find((p) => p.field === "project" && p.label !== "confirmed"), said = thing?.quotes.map((x) => `“${short(x)}”`).join(", ");
   if (thing) ranked.push({ cost: 200, q: { id: "q-project", field: "project", way: "project", because: thing.quotes.join("”, “") || undefined, text: said
-    ? lang === "hi" ? `Aapne ${said} likha hai. Website chahiye, app chahiye, ya kuch aur?` : `You wrote ${said}. Should it be a website, an app or something else?`
+    ? lang === "hi" ? `Aapne ${said} ${thing!.heard ? "kaha" : "likha"} hai. Website chahiye, app chahiye, ya kuch aur?` : `You ${thing!.heard ? "said" : "wrote"} ${said}. Should it be a website, an app or something else?`
     : lang === "hi" ? "Aapko kya banwana hai, aur kiske liye?" : "What do you need me to make, and who is it for?" } });
   // One phrase can be open under two decisions. Asking about it once is enough.
   return ranked.sort((a, b) => b.cost - a.cost).map((r) => r.q).filter((q, i, all) => all.findIndex((x) => x.text === q.text) === i);

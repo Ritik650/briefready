@@ -5,9 +5,10 @@ import { titleOf } from "./decisions";
 import type { Lang } from "./questions";
 import { type Later, sortOut } from "./later";
 import { type Answers, layOut, type Link, type Sent } from "./link";
+import type { Media } from "./media";
 import { followUp, type Updated } from "./reply";
 import { questionsFor, writesHindi } from "./review";
-import type { Change, Proposal, Review, Span } from "./types";
+import type { Change, Proposal, Review, Source, Span } from "./types";
 import { dayFrom } from "./when";
 
 /** Everything on screen. It is saved in this browser only and never sent anywhere. */
@@ -22,6 +23,8 @@ export interface Draft {
   replies: Span[]; changes: Change[];
   /** The links that were made for the client, newest first, so their answers find the right questions. */
   links?: Link[];
+  /** Voice notes and pictures that parts of the conversation came from. The files are kept in this browser, next to the draft. */
+  media?: Media[];
   /** The client said yes to exactly this text, on this day. */
   agreed?: { on: string; text: string };
   /** The brief before the last reply, for Undo. */
@@ -30,9 +33,13 @@ export interface Draft {
 
 export const DRAFT_KEY = "briefready-draft";
 
-export function newDraft(text: string, review: Review, client?: string): Draft {
+/** What arrived as sound or as a picture, for the check and for the brief. */
+export interface Arrived { media: Media[]; from?: Source }
+const withMedia = (d: Draft, a?: Arrived): Draft => (a?.media.length ? { ...d, media: [...(d.media ?? []), ...a.media] } : d);
+
+export function newDraft(text: string, review: Review, client?: string, arrived?: Arrived): Draft {
   const chat = client ? readChat(text) : null, words = chat && client ? clientOnly(text, chat, client) : text;
-  return { v: 2, text, words, client: chat ? client : undefined, review, lines: draftBrief(review), items: draftChecklist(review), asks: draftQuestions(review), lang: writesHindi(words) ? "hi" : "en", replies: [], changes: [] };
+  return withMedia({ v: 2, text, words, client: chat ? client : undefined, review, lines: draftBrief(review), items: draftChecklist(review), asks: draftQuestions(review), lang: writesHindi(words) ? "hi" : "en", replies: [], changes: [] }, arrived);
 }
 
 /** The questions that were sent, in the order they were sent, with the point each one is about. */
@@ -49,8 +56,8 @@ export function askedIn(d: Draft, sent: Pick<Sent, "id" | "field" | "text" | "be
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Bring a reply into the brief. What the person typed or ticked stays, unless the client has now answered it. */
-export function applyReply(d: Draft, reply: string, ai: Proposal[] | null, client = d.client): Draft {
-  return take(d, followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, reply, askedIn(d), ai, client), ai);
+export function applyReply(d: Draft, reply: string, ai: Proposal[] | null, client = d.client, arrived?: Arrived): Draft {
+  return withMedia(take(d, followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, reply, askedIn(d), ai, client, undefined, false, arrived?.from), ai), arrived);
 }
 
 /** The client answered on the link. Every answer goes to the question it was given under, so nothing has to be guessed. */
@@ -73,9 +80,9 @@ export function typedIn(link: Link, a: Answers): string {
 }
 
 /** A message after the yes. It is compared with the brief first. Nothing changes until the person says so. */
-export function checkLater(d: Draft, message: string, ai: Proposal[] | null, client = d.client): Later {
-  const u = followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, message, [], ai, client, undefined, true);
-  return { ...sortOut(u), next: take(d, u, ai) };
+export function checkLater(d: Draft, message: string, ai: Proposal[] | null, client = d.client, arrived?: Arrived): Later {
+  const u = followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, message, [], ai, client, undefined, true, arrived?.from);
+  return { ...sortOut(u), next: withMedia(take(d, u, ai), arrived) };
 }
 
 function take(d: Draft, u: Updated, ai: Proposal[] | null): Draft {

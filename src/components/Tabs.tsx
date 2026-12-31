@@ -3,12 +3,15 @@ import { type KeyboardEvent, type ReactNode, useMemo, useState } from "react";
 import { agreedText, because, briefText, checklistText, confirmText, editLine, type Ask, type Item, type Line, questionsText, SHOWN } from "@/lib/brief";
 import { saysYes } from "@/lib/answers";
 import { type Draft, inLanguage } from "@/lib/draft";
+import { clock, momentOf } from "@/lib/media";
 import { bare, type Lang } from "@/lib/questions";
 import { questionsFor } from "@/lib/review";
 import type { Change, Point } from "@/lib/types";
 import { dayText } from "@/lib/when";
+import { Pause, Play } from "./AddMedia";
 import { LinkBox } from "./LinkBox";
 import { CopyButton, Field, Icon, Remove } from "./ui";
+import type { Sound } from "./useSound";
 
 export const TABS = ["Review", "Draft brief", "Checklist", "Questions"] as const;
 export type Tab = (typeof TABS)[number];
@@ -70,15 +73,22 @@ function Changes({ draft, set, onPick, onUndo }: { draft: Draft; set: Set; onPic
 
 const agreeOn = (d: Draft): Partial<Draft> => ({ agreed: { on: dayText(new Date()), text: agreedText(d) } });
 
-interface ReviewProps { draft: Draft; set: Set; active: string; onPick: (id: string) => void; onTab: (t: Tab) => void; notice: ReactNode; onUndo?: () => void }
-export function ReviewTab({ draft, set, active, onPick, onTab, notice, onUndo }: ReviewProps) {
+interface ReviewProps { draft: Draft; files: Map<string, string>; sound: Sound; set: Set; active: string; onPick: (id: string) => void; onTab: (t: Tab) => void; notice: ReactNode; onUndo?: () => void }
+export function ReviewTab({ draft, files, sound, set, active, onPick, onTab, notice, onUndo }: ReviewProps) {
   const { review, asks, lang } = draft;
   const by = (l: Point["label"]) => review.points.filter((p) => p.label === l);
   const [yes, ask, gap] = [by("confirmed"), by("unclear"), by("missing")];
   const n = asks.filter((a) => a.on && a.text.trim()).length;
+  /** The words came from a voice note, so you can hear the client say them. */
+  const listen = (p: Point) => {
+    const m = p.heard ? momentOf(draft.media, p.spans.at(-1)) : null, url = m && files.get(m.media.id), sec = m?.piece.sec;
+    if (!url || sec === undefined) return null;
+    const on = sound.on(url, sec);
+    return <button type="button" aria-label={`${on ? "Stop" : "Listen to"} “${p.quotes.join(", ")}” at ${clock(sec)}`} onClick={() => sound.play(url, sec, m!.till)} className="mt-1.5 mr-3 flex shrink-0 items-center self-start rounded-md border border-line px-2.5 py-1.5 text-sm font-semibold text-blue hover:border-blue">{on ? <Pause /> : <Play />}{clock(sec)}</button>;
+  };
   const row = (p: Point) => (
-    <li key={p.id}>
-      <button type="button" aria-pressed={active === p.id} onClick={() => onPick(p.id)} className="grid w-full gap-x-5 rounded-md px-3 py-2.5 text-left hover:bg-panel aria-pressed:bg-tint sm:grid-cols-[8.5rem_1fr]">
+    <li key={p.id} className="flex gap-2">
+      <button type="button" aria-pressed={active === p.id} onClick={() => onPick(p.id)} className="grid min-w-0 flex-1 gap-x-5 rounded-md px-3 py-2.5 text-left hover:bg-panel aria-pressed:bg-tint sm:grid-cols-[8.5rem_1fr]">
         <span className="font-semibold">{p.title}</span>
         <span>
           <span className="font-serif text-[1.08rem]">{p.quotes.map((x) => `“${x}”`).join(", ")}</span>
@@ -87,6 +97,7 @@ export function ReviewTab({ draft, set, active, onPick, onTab, notice, onUndo }:
           {p.was && <span className="block text-sm text-soft">Before: “{p.was.join("”, “")}”</span>}
         </span>
       </button>
+      {listen(p)}
     </li>
   );
   const group = (mark: "confirmed" | "unclear" | "missing", name: string, note: string, count: number, body: ReactNode) => (

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { clientIn, readChat } from "@/lib/chat";
 import { EXAMPLES } from "@/lib/examples";
 import { AiError, aiIsOn, readWithGemini } from "@/lib/gemini";
+import { mayUseAi, visitor } from "@/lib/limit";
 import { MAX_CHARS } from "@/lib/limits";
 import { reviewChat } from "@/lib/reply";
 import { review } from "@/lib/review";
@@ -10,16 +11,6 @@ import { hideContacts } from "@/lib/text";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
-
-// A small per-visitor limit on AI calls. Past it the review still works, on keyword rules.
-const WINDOW = 10 * 60_000, LIMIT = 60;
-const calls = new Map<string, number[]>();
-function mayUseAi(ip: string): boolean {
-  const now = Date.now(), recent = (calls.get(ip) ?? []).filter((t) => now - t < WINDOW);
-  if (calls.size > 5000) calls.clear();
-  calls.set(ip, [...recent, now]);
-  return recent.length < LIMIT;
-}
 
 /** The examples never change, so Gemini reads each of them once a day and the answer is kept. Real messages are never kept. */
 const readExample = unstable_cache((text: string, client?: string) => readWithGemini(text, { client }), ["example-2"], { revalidate: 86_400 });
@@ -45,7 +36,7 @@ export async function POST(req: Request) {
   const readable = hideContacts(text);
   let ai = null, reason = "";
   const started = Date.now(), example = aiIsOn() && EXAMPLES.some((x) => x.text === text);
-  if (example || mayUseAi(req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local")) {
+  if (example || mayUseAi(visitor(req))) {
     try { ai = await (example ? readExample(readable, client) : readWithGemini(readable, { client, questions })); }
     catch (e) {
       reason = e instanceof AiError ? e.message : "unknown";

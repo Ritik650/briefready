@@ -2,9 +2,10 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { clientIn, readChat } from "@/lib/chat";
 import { EXAMPLES } from "@/lib/examples";
-import { FILES, FileProblem, textOf } from "@/lib/file";
 import { MAX_CHARS } from "@/lib/limits";
+import type { Added } from "@/lib/media";
 import { review } from "@/lib/review";
+import { AddButton, AddedList, useMedia } from "./AddMedia";
 import { Icon } from "./ui";
 import { WhoIsClient } from "./WhoIsClient";
 
@@ -16,34 +17,39 @@ const warm = () => {
   fetch("/api/status", { cache: "no-store" }).catch(() => { /* the review has its own fallback */ });
 };
 
-interface Props { ai: boolean; paid: boolean; busy: boolean; error: string; start: string; saved: boolean; onReview: (text: string, client?: string) => void; onOpen: () => void; onDelete: () => void }
+interface Props { ai: boolean; paid: boolean; busy: boolean; error: string; start: { text: string; added: Added[] }; saved: boolean; onReview: (text: string, client: string | undefined, added: Added[]) => void; onOpen: () => void; onDelete: () => void }
 
-export function PasteScreen({ ai, paid, busy, error, start, saved, onReview, onOpen, onDelete }: Props) {
-  const [text, setText] = useState(start);
+/** Two examples that arrive as a file. They take the same way as a file that you add. */
+const FILE_EXAMPLES = [{ name: "Voice note in Hinglish", file: "voice-note.ogg", type: "audio/ogg" }, { name: "Screenshot of a chat", file: "screenshot.png", type: "image/png" }];
+
+export function PasteScreen({ ai, paid, busy: sending, error, start, saved, onReview, onOpen, onDelete }: Props) {
+  const [text, setText] = useState(start.text);
+  const add = useMedia(text, setText, start.added), busy = sending || !!add.reading;
   const [slow, setSlow] = useState(false);
   useEffect(() => {
-    if (!busy) return setSlow(false);
+    if (!sending) return setSlow(false);
     const t = setTimeout(() => setSlow(true), 4000);
     return () => clearTimeout(t);
-  }, [busy]);
+  }, [sending]);
   const over = text.length - MAX_CHARS;
   const chat = useMemo(() => readChat(text.slice(0, MAX_CHARS)), [text]);
   const [picked, setPicked] = useState("");
   const client = chat ? clientIn(chat, picked) : undefined;
-  const picker = useRef<HTMLInputElement>(null);
-  const [problem, setProblem] = useState("");
-  const load = async (file?: File) => {
-    if (!file) return;
-    setProblem("");
-    try { setText(await textOf(file)); setPicked(""); } catch (e) { setProblem(e instanceof FileProblem ? e.message : "This file could not be opened. Please paste the text."); }
+  const sound = useRef<HTMLAudioElement>(null);
+  const load = (file?: File) => add.load(file).then((r) => { if (r) setPicked(""); });
+  const submit = (e?: FormEvent) => { e?.preventDefault(); if (!busy && over <= 0) onReview(text, client, add.added); };
+  const tryFile = async ({ file, type }: (typeof FILE_EXAMPLES)[number]) => {
+    const data = await fetch(`/examples/${file}`).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+    if (!data) return add.setProblem("The example did not load. Please check your connection and try again.");
+    const r = await add.load(new File([data], file, { type }), true);
+    if (r) onReview(r.text, readChat(r.text)?.client, r.added);
   };
-  const submit = (e?: FormEvent) => { e?.preventDefault(); if (!busy && over <= 0) onReview(text, client); };
 
   return (
     <main className="mx-auto max-w-[82rem] px-5 pt-8 pb-20 sm:pt-12 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16">
       <div>
         <h1 className="text-[2rem] leading-[1.12] font-bold tracking-[-0.02em] text-balance sm:text-[2.75rem]">Find out what your client forgot to say</h1>
-        <p className="mt-4 max-w-[38rem] text-lg text-soft">Paste a message or a whole WhatsApp chat, in English, Hindi or Hinglish. You get a draft brief, a checklist, and questions your client can answer with a tap.</p>
+        <p className="mt-4 max-w-[38rem] text-lg text-soft">Paste a message or a whole WhatsApp chat, or add a voice note or a screenshot, in English, Hindi or Hinglish. You get a draft brief, a checklist, and questions your client can answer with a tap.</p>
 
         <form onSubmit={submit} className="mt-7">
           <div className="flex items-baseline justify-between gap-4">
@@ -51,24 +57,24 @@ export function PasteScreen({ ai, paid, busy, error, start, saved, onReview, onO
             <span className={`text-sm ${over > 0 ? "font-semibold text-[#a3261b]" : "text-soft"}`}>{text.length.toLocaleString("en")} / {MAX_CHARS.toLocaleString("en")}</span>
           </div>
           <p id="where" className="mt-1 text-sm text-soft">
-            {ai ? "Read by our server and Google’s Gemini. Phone numbers and emails are hidden from Gemini. We do not store the message." : "Read by keyword rules on our server, because the AI reader is off. We do not store the message."}
+            {ai ? "Read by our server and Google’s Gemini. Phone numbers and emails are hidden from Gemini, but not in a voice note or a picture. We do not store the message." : "Read by keyword rules on our server, because the AI reader is off. We do not store the message."}
             {ai && !paid && " Google may use the text to improve its products, so leave out anything private."}
           </p>
           <textarea
-            id="message" value={text} onFocus={warm} onChange={(e) => { warm(); setText(e.target.value); setProblem(""); }} rows={5}
+            id="message" value={text} onFocus={warm} onChange={(e) => { warm(); setText(e.target.value); add.setProblem(""); }} rows={5}
             onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); void load(f); } }} aria-describedby="where message-error"
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(); }}
             placeholder="Paste the chat, message, email or job post here"
             className="mt-2 block max-h-[60vh] min-h-40 w-full resize-y rounded-md border border-[#aab4ca] bg-white p-4 font-serif text-[1.15rem] leading-relaxed placeholder:font-sans placeholder:text-[1rem] placeholder:text-[#69748c] focus:outline-3 focus:outline-blue"
           />
           <p id="message-error" role="alert" className="mt-2 font-semibold text-[#a3261b] empty:hidden">
-            {over > 0 ? `That is ${over.toLocaleString("en")} characters too long. Please trim it. Nothing is cut for you.` : problem || error}
+            {over > 0 ? `That is ${over.toLocaleString("en")} characters too long. Please trim it. Nothing is cut for you.` : add.problem || error}
           </p>
           <WhoIsClient id="who" chat={chat} client={client} onPick={setPicked} />
+          <AddedList add={add} sound={sound} />
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-4">
-            <button className="btn btn-main min-w-48 text-lg" onPointerEnter={warm} disabled={busy || over > 0}>{!busy ? "Review message" : slow ? "Still reading…" : "Reading the message…"}</button>
-            <button type="button" className="btn btn-side" onClick={() => picker.current?.click()}>Open a file</button>
-            <input ref={picker} type="file" accept={FILES} aria-label="Open a chat, Word or PDF file" tabIndex={-1} className="sr-only" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ""; }} />
+            <button className="btn btn-main min-w-48 text-lg" onPointerEnter={warm} disabled={busy || over > 0}>{!sending ? "Review message" : slow ? "Still reading…" : "Reading the message…"}</button>
+            <AddButton add={add} busy={sending} onReady={() => setPicked("")} />
             {saved && (
               <p className="text-sm">
                 <button type="button" className="link" onClick={onOpen}>Open your last brief</button>
@@ -84,9 +90,11 @@ export function PasteScreen({ ai, paid, busy, error, start, saved, onReview, onO
           <h2 className="font-semibold">Or try an example</h2>
           <ul onPointerEnter={warm} className="mt-2.5 flex flex-wrap gap-2.5">
             {EXAMPLES.map((x) => (
-              <li key={x.name}><button type="button" className="btn btn-side" disabled={busy} onClick={() => { setText(x.text); onReview(x.text, readChat(x.text)?.client); }}>{x.name}</button></li>
+              <li key={x.name}><button type="button" className="btn btn-side" disabled={busy} onClick={() => { setText(x.text); add.clear(); onReview(x.text, readChat(x.text)?.client, []); }}>{x.name}</button></li>
             ))}
+            {ai && FILE_EXAMPLES.map((x) => <li key={x.name}><button type="button" className="btn btn-side" disabled={busy} onClick={() => tryFile(x)}>{x.name}</button></li>)}
           </ul>
+          <p role="status" className="mt-2.5 text-soft empty:hidden">{add.reading === "voice" ? "Two AI models are listening to the voice note…" : add.reading === "picture" ? "Two AI models are reading the picture…" : ""}</p>
         </div>
         <p className="mt-8 max-w-[38rem] border-t border-line pt-5 text-sm text-soft">
           Checked on 250 real client posts. It showed 1,820 points, and every one was in the client’s own words. <a className="link" href="https://github.com/Ritik650/briefready/tree/main/eval" target="_blank" rel="noreferrer">See how it was tested</a>
