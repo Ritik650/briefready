@@ -110,4 +110,10 @@ describe("a short answer in a chat belongs to the question before it", () => {
     const r = read(talk("Client: need a website for my yoga studio", `Me: ${q}`, `Client: ${a}`));
     expect(find(r, "look", "confirmed")).toEqual([]);
   });
+  it("reads “haan online” as a yes to the question, and as the answer to a choice", () => {
+    const yes = read(talk("Client: Mujhe tuition ke liye website chahiye", "Me: Kya parents fees online bharenge?", "Client: haan online"));
+    expect(find(yes, "payments", "confirmed")).toMatchObject([{ quotes: ["Kya parents fees online bharenge", "haan online"], agreed: true }]);
+    const one = read(talk("Client: need a website for my shop", "Me: Pay online or cash?", "Client: online ok"));
+    expect(find(one, "payments").map((p) => [p.label, p.why])).not.toContainEqual(["unclear", "“online ok” does not say which one"]);
+  });
 });
