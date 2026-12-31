@@ -1,23 +1,28 @@
 # BriefReady
 
-**Try it:** https://briefready-alpha-red.vercel.app (no login, five examples ready to press)
+**Try it:** https://briefready-alpha-red.vercel.app (no login, seven examples ready to press)
 
-Paste a client's message or a whole WhatsApp chat, in English, Hindi or Hinglish. BriefReady shows what is **confirmed**, what is **unclear** and what is **missing**, each with the client's exact words. It drafts a brief you can edit, a deliverables checklist, and the questions to send back.
+Paste a client's message or a whole WhatsApp chat, or add a voice note or a screenshot, in English, Hindi or Hinglish. BriefReady shows what is **confirmed**, what is **unclear** and what is **missing**, each with the client's exact words. You get a draft brief to edit, a deliverables checklist, and the questions to send back.
 
-It stays with the project after that. Your client answers by tapping on a link, and the brief updates itself. Once they say yes, every later message is checked for extra work.
+It stays with the project after that:
+
+- Your client **answers by tapping** on a link, and the brief updates itself.
+- They **say yes on their own phone**, and you both keep the same dated copy.
+- Every **later message is checked** against that brief, and extra work gets a price before it starts.
 
 "Build a modern website quickly" confirms one thing: it is a website. BriefReady says so, instead of inventing the pages, the features and the date.
 
-![A message is reviewed, the client taps the answers on a phone, the brief updates, and a later message is found to ask for two things beyond the agreed brief](docs/round.gif)
+![A voice note is reviewed, the client taps the answers and says yes on a phone, and a later message with extra work gets a price](docs/round.gif)
 
 ## Try this in three minutes
 
-1. Press **Bakery website**. Five questions are ready.
-2. Press **Send as a link**, then **See what they see**. This is your client's page. Tap a few answers and press **Put these answers in my brief**.
-3. In **Draft brief**, press **The client said yes**. Then press **Check a later message** and paste: `Looks great! Can we also add a login for regular customers? Same budget please.`
-4. Open **Try to fool the check**, play the AI, and claim something the client never said.
+1. Press **Voice note in Hinglish**. Press ▶ beside a point, and you hear the client say it.
+2. Press **New message**, then **Screenshot of a chat**. Every point has a frame around its message.
+3. In **Draft brief**, press **Ask for their yes**, then **See what they see**. This is your client's page. Write a name and press **Put this in my brief**.
+4. Press **Check a later message** and paste: `Can we also add a gift card page? Same budget please.` Then press **Send a price for it**.
+5. Open **How the AI was checked**, play the AI, and claim something the client never said.
 
-For a chat, press **WhatsApp chat in Hinglish**. "haan" confirms the date and the price, because the app reads it together with the question before it.
+To see the answers by tapping, open any example and press **Send as a link**.
 
 No account is needed. Your draft stays in your browser.
 
@@ -27,6 +32,8 @@ The AI only *suggests*: "this phrase is about the deadline". Plain code decides 
 
 ```mermaid
 flowchart LR
+  V[Voice note or picture] --> W[Two AI models read it,<br>each on its own]
+  W -- the text, and where they differ --> B
   A[Message, chat or reply] --> B[Keep the client's lines,<br>hide phone numbers and emails]
   B --> C[Gemini suggests<br>decision + exact quote]
   B --> D[Keyword rules]
@@ -40,8 +47,9 @@ flowchart LR
   F & G & J --> K[Brief, checklist, questions]
   K -- link --> L[The client taps answers]
   L -. their words .-> A
-  K --> M[The client says yes]
+  K -- link --> M[The client says yes]
   M --> N[Later messages:<br>agreed, changed or new]
+  N -- price --> M
 ```
 
 | Check | Example | Result |
@@ -53,16 +61,21 @@ flowchart LR
 | Do the words settle the decision? | "ASAP" as a deadline | Unclear: no date given |
 | Was a number added? | AI reads "Five pages" as 8 | Unclear |
 | Do both readers agree? | Our code reads a yes, the AI heard a doubt | Unclear |
+| Did both models hear the same? | One hears "15 February" in a voice note, the other "50 February" | Unclear: listen at 0:07 |
 | Can we read the language? | A line in Marathi or Tamil | Unclear: please check this one yourself |
 | Did the AI skip something? | AI says nothing about pages, a keyword search finds "5 pages" | Unclear, never Missing |
 
 A short answer is read with its question. "me" settles "Who gives the final yes?", and "yes" settles nothing when the question was "20k or 25k?".
 
-**The client's link** holds the questions behind the `#`, a part of an address that browsers never send to a server. So there is no account and no database, and we store nothing. A ready answer has one fixed meaning and needs no AI. Typed words go through the same nine checks.
+**Voice notes and pictures.** A wrong word in the text would pass every other check, because then the quote is "in the message". So two models read each file on their own, and our code compares them word by word. A different number, date, "no" or "maybe" can never be Confirmed. You listen or look, and tap what is right. The file stays in your browser.
 
-**After the yes**, a message no longer changes the brief by itself. Each point is sorted into New, Changed, Not clear or In the brief, "same budget please" is pointed out, and a polite answer is ready to send. What the app cannot match is handed to you to read. In our 51 test messages no extra work passed without a word, not even when the AI skipped it.
+**The client's links** hold the questions, or the brief, behind the `#`. Browsers never send that part of an address to a server. So there is no account and no database, and we store nothing. A tapped answer has one fixed meaning and needs no AI. Typed words go through the same ten checks.
 
-If the AI is off, slow, down or answers nonsense, the same rules read the message alone and the page says so. If our server is down, they run in the browser.
+**The client's yes** is a message with the agreed brief, a name, the date and a check code. The code is worked out from the words. Change one word, and it no longer fits. Anyone can check a copy at [/agree](https://briefready-alpha-red.vercel.app/agree). It is a record that both sides hold, not a legal signature.
+
+**After the yes**, a message no longer changes the brief by itself. Each point is sorted into New, Changed, Not clear or In the brief, "same budget please" is pointed out, and a polite answer is ready to send. What the app cannot match is handed to you to read. With one more click, the client gets your price and new date for the extra work and says yes or no.
+
+If the AI is off, slow, down or answers nonsense, keyword rules read the message alone and the page says so. If our server is down, they run in the browser. Voice notes and pictures need the AI.
 
 More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -81,6 +94,7 @@ npm run dev                  # http://localhost:3000
 | `npm test` | Unit tests. In one of them an AI lies 4,000 times, and nothing it made up may appear |
 | `npm run build && npm run e2e` | Browser tests on desktop and phone sizes, with the AI lying, silent, down and broken |
 | `npm run eval` | Scores the reader on 250 real client requests. See [eval/README.md](eval/README.md) |
+| `npx tsx eval/media.ts voice` | Scores the 20 voice notes, with the answers of the live site. Also `pictures`. No key needed |
 | `npx tsx eval/later.ts --ai` | Scores the check on later messages, with the answers Gemini gave. No key needed |
 
 ## Results
@@ -107,6 +121,17 @@ The first target is met. The other two are not. Without the AI, the keyword rule
 
 Today's version does better on all 250: 98 wrongly confirmed become 31, and 53 wrongly Missing become 14. It was fixed with these posts, so the table above is the fair one.
 
+**20 voice notes and 20 pictures**, in English and Hinglish, with facts that we wrote down before anything read them. First runs on the live site:
+
+| | Voice notes, 73 facts | Pictures, 77 facts |
+|---|---|---|
+| Read right: a yes, a no or a maybe | **68 (93%)** | **67 (87%)** |
+| Too careful: Unclear although it was clear, or not found | 5 | 9 |
+| Wrong | **0** | 1 |
+| Usual time to read a file | 3.6 s | 4.6 s |
+
+After the fixes we ran the voice notes once more on the live site: 72 of 73, nothing wrong. We know these files now, so the first runs are the fair figures. The voices are computer voices and the pictures are drawn by us. A real voice in a noisy shop will score lower.
+
 **51 messages after the client's yes**, for two projects, written and labelled before the app read them. 36 things in them go beyond the agreed brief:
 
 | | Keyword rules only | With Gemini |
@@ -116,7 +141,7 @@ Today's version does better on all 250: 98 wrongly confirmed become 31, and 53 w
 | Missed without a word | 1 | **0** |
 | False alarms in 17 messages that ask for nothing new | 8 | **1** |
 
-These are first runs too. The keyword part had been fixed with these messages before Gemini read them, so other messages will do a little worse. Later we made the AI skip each request in turn, or say nothing at all. Four requests were lost at first, because only the keyword rules had seen them. Now none is lost, and a test keeps it that way.
+These are first runs too. The keyword part had been fixed with these messages before Gemini read them, so other messages will do a little worse. We also made the AI skip each request in turn, or say nothing at all. None is lost, and a test keeps it that way. Trying it by hand still showed a gap: after a yes to "pay when they collect it", a request for online payment was called agreed. That is fixed, and 36 pairs of an answer and a later message are tests now.
 
 **30 messages in Hindi and Hinglish**, with 127 facts to read. We wrote and labelled them before the app could read Hindi, and ran them once on the live site:
 
@@ -131,12 +156,13 @@ The Hindi and the later messages are our own, not from real clients, so real one
 ## What does not work yet
 
 - Indirect wording in English job posts. About one stated point in five is not found in the same words, even with the AI on.
-- Other languages. Marathi, Tamil and others are marked Unclear and never Confirmed.
+- Other languages. Marathi, Tamil and others are marked Unclear and never Confirmed. The client's pages are in English and Hinglish only.
 - "By Friday" stays Unclear. The link offers the days it can mean, and the client taps the right one.
 - Vague words come from a list, so an unusual one can slip through.
-- Voice notes and pictures. A scanned PDF has no text to read.
-- You mark the client's yes yourself. The client does not sign anything.
-- The draft lives in one browser. The answers from the link have to come back to that browser.
+- Real recordings. Loud places, several people at once and strong accents are not tested yet.
+- Scanned PDFs. A picture of the page works.
+- The draft lives in one browser. The client's answers and their yes have to come back to that browser.
+- The client's yes is a name on a page. We do not check who wrote it.
 - The limit on AI calls per visitor is kept in memory on each server, so it is approximate.
 
 ## Built with
@@ -144,11 +170,12 @@ The Hindi and the later messages are our own, not from real clients, so real one
 | Part | Used |
 |---|---|
 | App | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Zod 4 |
-| AI model | Google Gemini 3.5 Flash-Lite, with 3.1 Flash-Lite as the second runner, through the Gemini API |
-| PDF files | pdf.js (Apache 2.0), loaded only when a PDF is opened. Files are read in the browser and never uploaded |
+| AI model | Google Gemini 3.5 Flash-Lite and 3.1 Flash-Lite through the Gemini API. For text, the second steps in when the first is slow. For voice notes and pictures, both read |
+| PDF files | pdf.js (Apache 2.0), loaded only when a PDF is opened. PDF, Word and chat files are read in the browser and never uploaded |
 | Tests | Vitest, Playwright, axe-core |
 | Hosting | Vercel |
 | Fonts | Schibsted Grotesk and Source Serif 4 (SIL Open Font License) |
+| Voices | Kokoro 82M (Apache 2.0) speaks the example and the 20 test notes. The app does not use it |
 | Data | [Upwork job postings, 50k records](https://www.kaggle.com/datasets/asaniczka/upwork-job-postings-dataset-2024-50k-records) from Kaggle, for the audit and the test set only |
 
 No template was used. The Hindi phrase book in `src/lib/hindi.ts` is our own.

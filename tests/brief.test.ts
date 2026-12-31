@@ -28,6 +28,8 @@ describe("page names", () => {
     ["Five pages: Home, Menu, About, Gallery and Contact", ["Home", "Menu", "About", "Gallery", "Contact"]],
     ["4 pages needed home classes fees and contact", ["home", "classes", "fees", "contact"]],
     ["4 pages needed please make it nice", []],
+    ["Home, Admission, Fees and Contact, these 4 pages", ["Home", "Admission", "Fees", "Contact"]],
+    ["Home, About, 3 pages for services", ["Home", "About", "3 pages for services"]],
     ["5 pages", []],
     ["5 pages. Please make it nice", []],
   ])("in “%s”", (said, names) => expect(pageNames(said)).toEqual(names));

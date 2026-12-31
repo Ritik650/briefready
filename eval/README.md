@@ -1,6 +1,6 @@
 # How BriefReady was tested
 
-Two questions: does it find what the client said, and does it ever claim something the client did not say? We checked with 250 real requests in English and 50 messages in Hindi and Hinglish. Every request was labelled before BriefReady read it.
+Two questions: does it find what the client said, and does it ever claim something the client did not say? We checked with 250 real requests in English, 50 messages in Hindi and Hinglish, 20 voice notes, 20 pictures and 51 messages after the client's yes. Each one was labelled before BriefReady read it.
 
 ## Run it yourself
 
@@ -105,6 +105,25 @@ We fixed the rules after the first column and again after the second. Gemini rea
 
 **When the AI skips something.** We took Gemini's real answers and removed each of the 36 requests in turn. Four were lost without a word, because only the keyword rules had seen them and the app kept quiet about it. Now 26 are named, 10 are handed over and none is lost. The same holds when the AI says nothing at all. `tests/later.test.ts` checks both.
 
+**What these messages did not show.** On the live site we tapped "pay when they collect it", said yes to the brief, and asked for online payment. The app called it agreed, because both speak of paying. A later "I will write it myself" after "you write the text" was not pointed out either. Both are fixed. 36 pairs of a tapped answer and a later message are tests now, 26 that go beyond the brief and 10 that do not.
+
+## Voice notes and pictures
+
+`voice/` holds 20 voice notes and `pictures/` 20 pictures, in English and Hinglish: 16 chats in light and dark mode, 2 emails and 2 notes. `facts.json` in each folder says what is in them. We committed the files with their facts first, and ran them after that, once, on the live site, on 31 December 2026. The commits are in [pull request 14](https://github.com/Ritik650/briefready/pull/14). `answers.json` is what the site gave back, so `npx tsx eval/media.ts voice` and `npx tsx eval/media.ts pictures` count again without a key.
+
+| First run | Voice notes | Pictures |
+|---|---|---|
+| Facts | 73 | 77 |
+| Right: shown as the yes, no or maybe it is | 68 (93%) | 67 (87%) |
+| Unclear although it was clear | 3 | 6 |
+| Not found | 2 | 3 |
+| Wrong | 0 | 1 |
+| Time to read a file, middle and longest | 3.6 s, 9.9 s | 4.6 s, 22.7 s |
+
+The wrong one: "modern" stood inside a confirmed phrase, "ek modern website". Now only "website" is confirmed. The two models disagreed once on a date in the voice notes, and that was a false alarm: "March 12" against "12 March". Both are fixed. With today's code the same answers give 70 of 73 and 72 of 77, and nothing wrong. We also changed how we ask the AI for a voice note, and ran all 20 once more on the live site that evening: 72 of 73, nothing wrong, and no disagreement between the two models (`answers-second-run.json`). We know these files now, so the first runs are the fair figures.
+
+**What this test does not show.** The voices come from a computer (Kokoro, with a little noise added and saved the way WhatsApp saves a voice note). The pictures are drawn by our own script and do not copy the look of a real app. Real voices, loud places and photos of a screen are harder. One word in a picture was misread ("bhejegj" for "bhejegi"), and nothing warned about it, because the comparison lets one wrong letter pass as spelling. Two models can also make the same mistake. That is why each point has a play button or a frame on the picture.
+
 ## Keyword rules only
 
 This is what a user gets when the AI is down.
@@ -133,7 +152,7 @@ Points shown without the client's words: 0 of 178. `hindi-score.mjs` does the co
 ## What to keep in mind
 
 - All labels were made with an AI assistant and checked by script for exact wording. No second person has checked them.
-- The Hindi and the later messages were written with the assistant too. They are not from real clients, so real ones will score lower.
+- The Hindi, the later messages, the voice notes and the pictures were written with the assistant too. They are not from real clients, so real ones will score lower.
 - The English posts are job ads from February 2024. The dataset lost its line breaks, so sentences are glued together ("SmallDuration: Under 1 month").
 - Most of the wrongly Confirmed points are "responsive" and "SEO". The client did write them, but the labels do not count them as something the site must do.
 - In the first sample we had fixed a few keyword rules before Gemini read it. After the first run of the rules we also corrected the scorer: "landing page" in the title and "landing page" in the text now count as the same words. All figures here use the corrected scorer.
@@ -149,4 +168,5 @@ Points shown without the client's words: 0 of 178. `hindi-score.mjs` does the co
 | `reproduce.py` | Redraws all four from the public dataset |
 | `run.ts`, `score.ts` | Reads the posts, and scores the result |
 | `later.json`, `later-answers.json`, `later.ts` | The messages after the yes with their labels, what Gemini said about them, and their scorer |
+| `voice/`, `pictures/`, `media.ts` | The voice notes and pictures with their facts, what the live site made of them, and their scorer |
 | `hindi.json`, `hindi-score.mjs` | The Hindi and Hinglish messages with their labels, and their scorer |

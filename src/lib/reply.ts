@@ -1,6 +1,6 @@
 import { answerPoint, type Asked, chatAnswers, onlyYesOrNo, SENDS, speaksOf, splitAnswers, tapPoints } from "./answers";
 import { type Chat, clientIn, clientOnly, readChat } from "./chat";
-import { IMAGE_PART, pageNames, TEXT_PART, titleOf } from "./decisions";
+import { IMAGE_PART, PAY, pageNames, TEXT_PART, titleOf } from "./decisions";
 import { gloss } from "./hindi";
 import type { Given } from "./link";
 import { bare } from "./questions";
@@ -24,23 +24,37 @@ const alike = (a: Point, b: Point) => { const k = keys(b); return [...keys(a)].s
 const PART = new Set<Field>(["pages", "functions", "payments"]);
 const against = (no: Point, n: Point) => (no.field === n.field || (PART.has(no.field) && PART.has(n.field))) && alike(no, n);
 const stem = (w: string) => w.replace(/^payments?$/, "pay").replace(/ies$/, "y").replace(/(?<=\w{4})(?:ing|ed)$/, "");
-const WHO = /^(?:come|get|go|receive|see|view|visible|show|shown|display|customer|user|visitor|client|people|guest|member|student|patient|parent|buyer|everyone|able|also|still|just|check|checking|right|okay|thing|please|the?y|he|she|bas?|jaa?ye|aa?ye|jayeg[ai]|sake|saken|hona|bhi|dena|lena|rahe|raha)$/;
+const WHO = /^(?:too|includ|part|come|get|go|receive|see|view|visible|show|shown|display|customer|user|visitor|client|people|guest|member|student|patient|parent|buyer|everyone|able|also|still|just|check|checking|right|okay|thing|please|the?y|he|she|bas?|jaa?ye|aa?ye|jayeg[ai]|sake|saken|hona|bhi|dena|lena|rahe|raha)$/;
+/** "Pay online" and "pay when they collect it" share a word, and they are two ways to pay. */
+const ONLINE = /\bonline\b|\bupi\b|\bcards?\b|\brazorpay\b|\bpaytm\b|\bg ?pay\b|\bgoogle pay\b|\bphone ?pe\b|\bnet ?banking\b|\bgateway\b|\bstripe\b|\bpaypal\b|ऑनलाइन|यूपीआई/i;
+const BY_HAND = /\bcash\b|\bcod\b|\bnagad\b|\bon (?:the )?(?:delivery|arrival|spot|pick[ -]?up|collection)\b|\b(?:receives?|collects?|arrives?|picks? (?:\w+ )?up)\b|\b(?:milne|delivery|aane|pahunchne) (?:par|pe|ke baad)\b|\b(?:shop|store|dukaa?n|counter|clinic|studio|office|desk) (?:par|pe|me|mein)\b|\b(?:at|in) (?:the|our|my) (?:shop|store|counter|clinic|studio|office|desk)\b|नकद|कैश/i;
+function payWay(p: Point): "online" | "by hand" | "both" | "" {
+  const said = p.quotes.map((q) => `${q} ${languageOf(q) === "hi" ? gloss(q).out : ""}`).join(" ");
+  if (p.field !== "payments" && !PAY.test(said)) return "";
+  const online = ONLINE.test(said), hand = BY_HAND.test(said);
+  return (online && hand) || (/\bboth\b|\bdono\b|दोनों/i.test(said) && PAY.test(p.asked ?? "")) ? "both" : online ? "online" : hand ? "by hand" : "";
+}
+const PAY_WORDS = /^(?:pay|cash|cod|delivery|collect|receive|arrive|arrival|pick|when|order|milne|take|accept|too)$/;
 /** "Customers can order cakes online, right?" asks for nothing that "customers should be able to order cakes online" does not say already. */
 export function covers(p: Point, n: Point): boolean {
-  const mine = new Set([...keys(p)].map(stem)), asked = [...keys(n)].map(stem).filter((w) => !WHO.test(w));
+  const mine = new Set([...keys(p)].map(stem)), asked = [...keys(n)].map(stem).filter((w) => !WHO.test(w)), has = payWay(p), wants = payWay(n);
+  if (has && wants && has !== wants) return has === "both" && asked.every((w) => PAY_WORDS.test(w));
   return asked.length > 0 && asked.every((w) => mine.has(w));
 }
 const words = (p: Point[]) => p.flatMap((x) => x.quotes);
-/** Who sends the text, who gives the yes: "I will write it" and "text main likh dungi" name the same person. */
-function person(p: Point): string {
-  const said = p.quotes.map((q) => (languageOf(q) === "hi" ? gloss(q).out : q)).join(" ").toLowerCase(), other = said.match(/\b(?:my|our) (?!own\b|side\b|end\b)(\w+)/)?.[1];
+const inEnglish = (q: string) => (languageOf(q) === "hi" ? gloss(q).out : q);
+/** Who sends the text, who gives the yes: "I will write it" and "text main likh dungi" name the same person. "I will send the photos, you write the text" names one for each half. */
+function person(p: Point, part = ""): string {
+  const bits = part ? p.quotes.flatMap((q) => q.split(/\s*[,;]\s*/)).map(inEnglish) : [], own = bits.filter((b) => (part === "Images" ? IMAGE_PART : TEXT_PART).test(b));
+  const said = (own.length ? own : p.quotes.map(inEnglish)).join(" ").toLowerCase(), other = said.match(/\b(?:my|our) (?!own\b|side\b|end\b)(\w+)/)?.[1];
   return other ?? (/\b(?:i|we|me|us|my|our)\b/.test(said) ? "client" : /\byou\b/.test(said) ? "you" : "");
 }
 /** "Home, Menu, About": a list of pages. Saying no to one of them leaves the others. */
 const isList = (p: Point) => p.field === "pages" && p.quotes.flatMap((q) => pageNames(q)).length > 1;
 /** "Looks great, thank you!" is kind, and asks for nothing. */
 export const PRAISE = /^\W*(?:(?:hi+|hey|hello|wow|ok(?:ay)?|yes|haa?n|thanks?|thank you)[\s,!.]+)*(?:(?:it|this|that|everything|all|the (?:design|site|website|app|brief|page))(?:'s| is| are)? ?)?(?:(?:really|very|so|all) )*(?:looks?|sounds?|seems?|is|are)? ?(?:(?:really|very|so|absolutely|all) )*(?:great|good|nice|perfect|amazing|awesome|lovely|beautiful|excellent|fine|wonderful|cool|badhiya|badiya|mast|sahi)\b(?:[\s,]*(?:thanks?|thank you|work|job|so far|now|to me|yaar|bhai|sir|hai|laga|lag raha hai))*\W*$/i;
-const half = (p: Point) => { const s = p.quotes.join(" "); return p.asked ? p.title : TEXT_PART.test(s) ? (IMAGE_PART.test(s) ? "" : "Page text") : "Images"; };
+/** Which half of the content a point is about. Empty when it speaks of both, like "I will send the photos, you write the text". */
+const half = (p: Point) => { const s = p.quotes.map(inEnglish).join(" "); return /^(?:Page text|Images)$/.test(p.title) ? p.title : p.asked || (TEXT_PART.test(s) && IMAGE_PART.test(s)) ? "" : TEXT_PART.test(s) ? "Page text" : "Images"; };
 
 /** "When will you send the first design?" is for you to answer. It asks for no new work. */
 const ASKS_YOU = /^\W*(?:(?:hi|hello|hey|ok(?:ay)?|and|so|also|thanks?|thank you|bhai|sir)[\s,.!]+)*(?:when|how (?:long|soon|is|are|was|did)|where|why|who|what(?:'s| is| about| time)|kab|kahan?|kyu?n|kaisa|kaisi)\b/i;
@@ -111,11 +125,18 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
   const back = points.filter((p) => p.excluded && against(p, n)); // "no login" and then "add a login for staff"
   if (back.length) return drop(back, "changed");
   if (n.field === "content") {
-    const mine = same.filter((p) => !half(p) || !half(n) || half(p) === half(n)), settled = mine.filter((p) => p.label === "confirmed");
-    if (settled.some((p) => p.quotes.join() === n.quotes.join() || (person(n) !== "" && person(p) === person(n)))) return points;
-    return drop(mine, settled.length ? "changed" : "settled");
+    const part = half(n), mine = same.filter((p) => !half(p) || !part || half(p) === part), settled = mine.filter((p) => p.label === "confirmed");
+    if (settled.some((p) => p.quotes.join() === n.quotes.join() || (person(n) !== "" && person(p, part) === person(n)))) return points;
+    // "I will send both", and now "please find the photos": the text is still theirs.
+    const rest = part ? settled.filter((p) => !half(p)).map((p) => ({ ...p, id: `${p.id}-rest`, title: part === "Images" ? "Page text" : "Images" })) : [];
+    return [...drop(mine, settled.length ? "changed" : "settled"), ...rest];
   }
-  if (n.field === "done" && sure.some((p) => person(n) === "client" && person(p) === "client")) return points;
+  if (n.field === "done") {
+    // The keyword rules find "final yes" and nothing more. Whose yes it is stands around it.
+    const whose = person(n.by === "rules" ? { ...n, quotes: [clauseAround(text, n)] } : n), theirs = sure.filter((p) => person(p) === "client");
+    if (whose === "client" && theirs.length) return points;
+    if (whose && whose !== "client" && theirs.length) { if (n.by === "rules") { const at = tidy(text, clauseOf(text, n.spans[0])); n = { ...n, spans: [at], quotes: [slice(text, at)] }; } return drop([], "new"); }
+  }
   if (points.some((p) => p.label === "confirmed" && !p.excluded && !fresh.has(p.id) && covers(p, n))) return points;
   if (sure.some((p) => p.quotes.some((q) => n.quotes.some((m) => q.toLowerCase().includes(m.toLowerCase()))))) return points;
   const near = open.filter((p) => alike(p, n));
