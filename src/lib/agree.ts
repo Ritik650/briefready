@@ -1,7 +1,7 @@
 import { agreedText, type Line } from "./brief";
 import { codeOf } from "./code";
 import type { Draft } from "./draft";
-import { isExtra, type Later } from "./later";
+import { isExtra, type Later, wasOpen } from "./later";
 import { decode, dial, encode, newId, text } from "./link";
 import type { Lang } from "./questions";
 import type { Field } from "./types";
@@ -47,7 +47,7 @@ export function makeExtra(d: Draft, later: Later, extra: Extra): Pact {
   const line: Line = { id: `extra-${id}`, field: "extra", title: "Extra work", text: [...later.unread.map((u) => `“${u}”`), price && `price ${price}`, date && `new date ${date}`].filter(Boolean).join(", ") || "agreed", from: "you", quote: "", why: "", note: "", start: { text: "", from: "you" } };
   const next: Draft = { ...then, lines: [...then.lines, line] };
   return { id, lang: d.lang, extra: { price, date }, base: agreedText(d), text: agreedText(next), next, rows: [
-    ...later.rows.filter(isExtra).map((r): PactRow => ({ part: "new", field: "functions", title: squash(r.title), text: squash(r.now) })),
+    ...later.rows.filter((r) => isExtra(r) || wasOpen(r)).map((r): PactRow => ({ part: "new", field: "functions", title: squash(r.title), text: squash(r.now) })),
     // Nothing we check for, but you read it and it is work.
     ...later.unread.map((u): PactRow => ({ part: "new", field: "extra", title: "", text: squash(u) })),
   ] };

@@ -276,6 +276,6 @@ export function splitAnswers(reply: string, asked: string[]): { n: number; at: S
     }).filter((x) => x.at.end > x.at.start);
   }
   const lines = [...reply.matchAll(/[^\n]+/g)].map((m) => ({ start: m.index, end: m.index + m[0].length })).filter((s) => !GREETING.test(slice(reply, s)));
-  if (lines.length === asked.length && (lines.length > 1 || slice(reply, lines[0]).split(/\s+/).length <= 14)) return lines.map((at, n) => ({ n, at: tidy(reply, at), sure: false }));
+  if (asked.length && lines.length === asked.length && (lines.length > 1 || slice(reply, lines[0]).split(/\s+/).length <= 14)) return lines.map((at, n) => ({ n, at: tidy(reply, at), sure: false }));
   return [];
 }
