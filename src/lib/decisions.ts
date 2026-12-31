@@ -123,6 +123,8 @@ export function pageNames(said: string): string[] {
     .replace(new RegExp(`^\\W*${NUM}[\\s-]+(?:\\w+\\s){0,2}?pages?(?:\\s*,|(?:\\s+${PAGES_ARE})?\\s*[,.](?=[^.!?\\n]*(?<![\\w-])(?:${PAGE_NAMES})(?![\\w-]))|\\s+${PAGES_ARE}\\s+(?=(?:${PAGE_NAMES})\\s*,))\\s*(?:(?:they are|namely|like)\\s+)?`, "i"), "")
     .replace(/^[\s\S]*?(?:\bpages?|पेज|पन्ने)(?: [\p{L}\p{M}]+){0,3}\s*[:–-]\s*/iu, "").replace(/\s*[,;—–-]?\s*(?:\b(?:bas|sirf|chahiye|needed|only)\b|बस|सिर्फ|चाहिए|यही)[\s\S]*$/iu, "")
     .replace(/^[\s\S]*?\bpages?\b\s*(?:[:\-–(]|like|such as|including|includes?|are|will be|would be|namely)\s*/i, "")
+    // "Home, Fees and Contact, these 3 pages": the count can stand at the end as well.
+    .replace(new RegExp(`(?<=[\\p{L}\\p{M}])\\s*(?:,\\s*(?:(?:ye|yeh|these|it|so|total)\\s+)?|\\s(?:ye|yeh|these)\\s+)${NUM}\\s*(?:pages?|पेज)(?:\\s+(?:${PAGES_ARE}|chahiye|in all|in total|total|please))?\\W*$`, "iu"), "")
     .replace(/\([^)]*\)/g, "").replace(/terms (?:and|&) conditions/i, "Terms");
   const known = [...list.matchAll(new RegExp(`(?<![\\w-])(?:${PAGE_NAMES})(?![\\w-])`, "gi"))].map((m) => m[0].trim());
   const parts = list.split(/\s*(?:[,;\n•/+&]|\b(?:and|aur)\b|(?<=\s)और(?=\s))\s*/i).map((p) => p.replace(/^(?:the|an?|\d+[.)])\s+|[\s.):]+$/gi, "")).filter(Boolean);
