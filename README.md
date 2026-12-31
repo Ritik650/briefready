@@ -4,26 +4,30 @@
 
 Paste a client's message or a whole WhatsApp chat, or add a voice note or a screenshot, in English, Hindi or Hinglish. BriefReady shows what is **confirmed**, what is **unclear** and what is **missing**, each with the client's exact words. You get a draft brief to edit, a deliverables checklist, and the questions to send back.
 
-It stays with the project after that:
+It stays with the project, from the first message to the last yes:
 
-- Your client **answers by tapping** on a link. For "modern" they point at a picture. The answers appear in your brief by themselves.
+- Your client **answers by tapping** on a link, in one of **eight languages**. For "modern" they point at a picture. The answers appear in your brief by themselves.
+- Clear words can still be **two different jobs**. "Order online" can be a message to you, or a shop with a cart. The app says so, and offers the question.
 - They **say yes on their own phone**, and you both keep the same dated copy.
 - Every **later message is checked** against that brief. "But we agreed on that!" is looked up in the chat, with the day it was said. Extra work gets a price before it starts.
+- When the work is done, they **check it point by point** and say the last yes.
 - The whole project fits in **one file** that opens without internet, with the client's voice in it.
 
 "Build a modern website quickly" confirms one thing: it is a website. BriefReady says so, instead of inventing the pages, the features and the date.
 
-![A voice note is reviewed, the client taps the answers and says yes on a phone, and a later message with extra work gets a price](docs/round.gif)
+![The client's phone stands beside the brief. They tap the answers, say yes, ask for more, get a price, and check the finished work](docs/both.gif)
 
 ## Try this in three minutes
 
-1. Press **Voice note in Hinglish**. Press ▶ beside a point, and you hear the client say it.
-2. Press **New message**, then **Bakery website**, then **Send as a link** and **See what they see**. This is your client's page. Tap a few answers, press **Send my answers**, and go back to the first tab. They are there.
-3. In **Draft brief**, press **The client said yes**.
-4. Press **Check a later message** and paste: `But we agreed on a blog! And can we add a gift card page? Same budget please.` See what was really said, then press **Send a price for it**.
-5. Open **How the AI was checked**, play the AI, and claim something the client never said.
+1. On a computer, press **See the whole way in a minute**. You play both sides: your client's phone on the left, your brief on the right.
+2. Press **New message**, then **Voice note in Hinglish**. Press ▶ beside a point, and you hear the client say it.
+3. Press **Ask what was said**, and type `Do they pay online?` You get their words and the time, or hear that nobody said it.
+4. Open **How the AI was checked**, play the AI, and claim something the client never said.
+5. Paste a message from a client of your own.
 
 **Screenshot of a chat** puts a frame around the message that every point comes from.
+
+On a phone, press **Bakery website**, **Send as a link** and **See what they see** to get the client's page.
 
 No account is needed. Your projects stay in your browser.
 
@@ -51,6 +55,7 @@ flowchart LR
   K -- link --> M[The client says yes]
   M --> N[Later messages:<br>agreed, changed or new]
   N -- price --> M
+  N --> O[The last yes:<br>every point checked]
 ```
 
 | Check | Example | Result |
@@ -70,6 +75,10 @@ A short answer is read with its question. "me" settles "Who gives the final yes?
 
 **Voice notes and pictures.** A wrong word in the text would pass every other check, because then the quote is "in the message". So two models read each file on their own, and our code compares them word by word. A different number, date, "no" or "maybe" can never be Confirmed. You listen or look, and tap what is right. The file stays in your browser.
 
+**Clear words, two jobs.** "Book a class online" is Confirmed, and it stays so. But it can be a form that sends you a request, or a calendar with your free times. The app knows five of these pairs: orders, bookings, payments, chats and tracking. It stays silent when the client has already said which one.
+
+**Eight languages for the client.** They pick English, Hinglish, Hindi, Marathi, Bengali, Tamil, Telugu or Gujarati on their page. A tap travels as a number, so you read the same answer whatever they read. No AI translates anything while they answer. The six new languages were made with AI beforehand and are not yet checked by native speakers, and the page says so.
+
 **The client's links** hold the questions, or the brief, behind the `#`. Browsers never send that part of an address to a server. So there is no account and no database. A tapped answer has one fixed meaning and needs no AI. Typed words go through the same ten checks.
 
 **The way back.** The answers open in WhatsApp as a message, and they also come back by themselves. They are locked on the client's phone (AES-GCM) with a key that stands only in the link. Our server passes on something that it cannot read, and forgets it when it is picked up, or after 12 hours. You can switch this off, and then only WhatsApp is used.
@@ -79,6 +88,10 @@ A short answer is read with its question. "me" settles "Who gives the final yes?
 **After the yes**, a message no longer changes the brief by itself. Each point is sorted into New, Changed, Not clear or In the brief, "same budget please" is pointed out, and a polite answer is ready to send. What the app cannot match is handed to you to read. With one more click, the client gets your price and new date for the extra work and says yes or no. Type the days and your day price, and both are worked out.
 
 **"But we agreed on that!"** The app looks through the whole conversation. It shows who said it, when, and plays it if it was a voice note. It also tells you when your client is right, and when you promised it yourself. If nobody wrote it, it says so, and asks if it was on a call.
+
+**Ask what was said.** "Who sends the photos?" gets the client's own words with the day and the time, or "Nobody has mentioned this yet". It never writes an answer of its own, and no AI is asked. Another number does not pass: ask for 40k when they said 30k, and it says that nothing says exactly this.
+
+**The last yes.** The client gets your checklist when the work is done. They press "Not yet" where something is missing, and that stands at its point in your list. When everything works, their yes gets a date and a check code like the first one.
 
 **Your projects.** Each one has its place in this browser, with a list of what happened when. **Save as one file** puts the brief, the conversation, the voice notes and the pictures into one web page. It opens without internet, and it checks by itself that no word of the agreed copy was changed. Add the file on another device, and you go on there.
 
@@ -161,14 +174,18 @@ These are first runs too. The keyword part had been fixed with these messages be
 | Too careful: Unclear although it was clear, or not found | 88 | 10 |
 | Wrong: a no shown as a yes, or the other way round | 2 | **0** |
 
-**40 messages in which a client claims something**, such as "you promised a WhatsApp button", in English, Hindi and Hinglish. We labelled them before the look-up read them. The first run named the right place in 30. In five of the ten misses the client was right, and the app showed the old message without saying so. After the fixes it is 39, and in none of the 40 does it say that something was written when it was not.
+**40 messages in which a client claims something**, such as "you promised a WhatsApp button", in English, Hindi and Hinglish. We labelled them before the look-up read them. The first run named the right place in 30. In five of the ten misses the client was right, and the app showed the old message without saying so. After the fixes it is 39. With what Gemini answered on the live site it is 38. In none of the 40 does it say that something was written when it was not.
 
 The Hindi, the later messages and the claims are our own, not from real clients, so real ones will score lower.
 
 ## What does not work yet
 
 - Indirect wording in English job posts. About one stated point in five is not found in the same words, even with the AI on.
-- Other languages. Marathi, Tamil and others are marked Unclear and never Confirmed. The client's pages are in English and Hinglish only.
+- Messages in other languages. A line in Marathi or Tamil is marked Unclear and never Confirmed. The client's page speaks these languages, but what they type there is shown as they wrote it, for you to check.
+- The translations of the client's page were made with AI. A native speaker has not read them yet.
+- "Two different jobs" knows five kinds of wishes. In the 250 English posts it spoke up in 9, so most messages do not get it.
+- "Ask what was said" looks for words, not for meaning. It can miss a wish that was put in quite other words.
+- Both sides on one screen need a wide screen. On a phone, the client's page opens in a new tab.
 - "By Friday" stays Unclear. The link offers the days it can mean, and the client taps the right one.
 - Vague words come from a list, so an unusual one can slip through.
 - Real recordings. Loud places, several people at once and strong accents are not tested yet.
@@ -178,7 +195,7 @@ The Hindi, the later messages and the claims are our own, not from real clients,
 - "We agreed on that" is looked up in what you pasted. A phone call leaves no trace there.
 - The file with the whole project was tested in Chrome only. A phone's file preview may show it without the ▶ buttons.
 - The numbers from 250 real requests come from English job posts of 2024. Indian clients on WhatsApp may forget other things.
-- The client's yes is a name on a page. We do not check who wrote it.
+- The client's yes is a name on a page. We do not check who wrote it. The last yes is the client's own check, and nobody looks at the website itself.
 - The limit on AI calls per visitor is kept in memory on each server, so it is approximate.
 
 ## Built with
