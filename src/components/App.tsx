@@ -1,29 +1,36 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readChat } from "@/lib/chat";
-import { readVerdict, type Verdict } from "@/lib/agree";
+import { makeExtra, makeFinal, makePact, offerUrl, type Pact, readVerdict, type Verdict } from "@/lib/agree";
 import { agreedText } from "@/lib/brief";
-import { applyAnswers, applyReply, askedIn, changesIn, checkAnswers, checkLater, type Draft, DRAFT_KEY, loadDraft, newDraft, saveDraft, takeYes, typedIn } from "@/lib/draft";
+import { applyAnswers, applyReply, askedIn, changesIn, checkAnswers, checkLater, type Draft, DRAFT_KEY, loadDraft, newDraft, saveDraft, takeCheck, takeYes, typedIn } from "@/lib/draft";
+import { AFTER, EXAMPLES } from "@/lib/examples";
 import { logOf } from "@/lib/history";
 import type { Later } from "@/lib/later";
-import { type Answers, layOut, type Link, newId, readAnswers } from "@/lib/link";
+import { type Answers, layOut, type Link, makeLink, newId, readAnswers, sheetUrl } from "@/lib/link";
 import { type Added, sourcesOf } from "@/lib/media";
+import { workOut } from "@/lib/price";
 import { idOf } from "@/lib/relay";
 import { reviewChat } from "@/lib/reply";
 import { review as readWithRules } from "@/lib/review";
 import { isShelf, nameOf, putAway, sameMessage, shelved, throwAway } from "@/lib/shelf";
 import { fileOf, keepFile, keepOnly } from "@/lib/store";
 import { hideContacts } from "@/lib/text";
+import { tongueName } from "@/lib/tongue";
+import { type Step, stepOf, TRIED } from "@/lib/tour";
 import type { Point, Proposal, Review, Source, Span } from "@/lib/types";
 import { Arrived, markOf, useLetters } from "./Arrived";
 import { ask } from "./ask";
+import { AskBox } from "./AskBox";
 import { Checked } from "./Checked";
 import { LaterBox } from "./LaterBox";
 import { Message } from "./Message";
 import { PasteScreen } from "./PasteScreen";
 import { Printed } from "./Printed";
+import { onTry, Phone } from "./Phone";
 import { openProject } from "./projects";
 import { ReplyBox } from "./ReplyBox";
+import { known } from "./Share";
 import { BriefTab, ChecklistTab, QuestionsTab, ReviewTab, type Tab, TabBar } from "./Tabs";
 import { useFiles, useSound } from "./useSound";
 
@@ -66,6 +73,8 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
   const [active, setActive] = useState("");
   const [undo, setUndo] = useState<{ what: string; back: Partial<Draft> } | null>(null);
   const [replying, setReplying] = useState(false);
+  /** The box that finds what was said is open. */
+  const [finding, setFinding] = useState(false);
   const [kept, setKept] = useState(true);
   const [note, setNote] = useState("");
   const [later, setLater] = useState<Later | null>(null);
@@ -73,6 +82,9 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
   const [look, setLook] = useState<Span | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLElement>(null), said = useRef<HTMLElement>(null);
+  /** The client's page, shown beside the brief to try both sides. */
+  const [phone, setPhone] = useState("");
+  useEffect(() => onTry(setPhone), []);
   const fresh = useRef(false);
 
   const sound = useSound(), files = useFiles(draft?.media);
@@ -87,13 +99,13 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
   }, [put]);
   const change = (c: Partial<Draft>) => { if (draft) save({ ...draft, ...c }); setUndo(null); };
   const removed = (what: string, back: Partial<Draft>) => setUndo({ what: `Removed ${what}`, back });
-  const show = (d: Draft) => { sound.stop(); save(d); tidyFiles(d); setPasting(false); setTab("Review"); setActive(""); setUndo(null); setReplying(false); setNote(""); setLater(null); fresh.current = true; };
+  const show = (d: Draft) => { sound.stop(); save(d); tidyFiles(d); setPasting(false); setTab("Review"); setActive(""); setUndo(null); setReplying(false); setFinding(false); setNote(""); setLater(null); setLook(null); fresh.current = true; };
 
   /** Put the open brief on the shelf before another one takes its place. */
   const shelve = (d: Draft | null) => { const room = !d || putAway({ ...d, id: d.id ?? newId() }); setOthers(shelved()); return room; };
   const swap = (d: Draft, from = draft) => {
     if (from && from.id !== d.id && !shelve(from)) return setNote("This browser has no room for one more brief. Please delete an old one first.");
-    throwAway(d.id!); setOthers(shelved()); show(d);
+    throwAway(d.id!); setOthers(shelved()); setPhone(""); show(d);
   };
   /** A project that was saved as one file, here or on another device. If it is here already, it opens beside it. */
   const bring = async (f: File): Promise<string | undefined> => {
@@ -105,13 +117,14 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
   };
   const forget = (id: string) => { if (draft?.id === id) save(null); else { throwAway(id); tidyFiles(draft); } setOthers(shelved()); };
 
-  const run = async (text: string, client?: string, added: Added[] = []) => {
+  const run = async (text: string, client?: string, added: Added[] = [], both = false) => {
     setBusy(true); setError("");
     const [r] = await Promise.all([read({ text, client }), ...added.map((a) => keepFile(a.id, a.blob))]);
     setBusy(false);
     if ("error" in r) return setError(r.error);
     const arrived = sourcesOf(added, text), result = arrived.from ? doubted(text, client, r.result, arrived.from) : r.result;
-    const next = newDraft(text, result.notice || !added.some((a) => a.open.once) ? result : { ...result, notice: ONCE }, client, arrived);
+    const made = newDraft(text, result.notice || !added.some((a) => a.open.once) ? result : { ...result, notice: ONCE }, client, arrived), link = both ? makeLink(made) : undefined, next = link ? { ...made, links: [link] } : made;
+    setPhone(link ? sheetUrl(location.origin, link, known()) : "");
     // The same message with a word changed stays the same project. Anything else is a new one, and the last one is kept.
     if (draft && (draft.text === text || (start.edit && sameMessage(draft.text.slice(0, draft.replies[0]?.start), text)))) return show({ ...next, id: draft.id });
     const room = shelve(draft);
@@ -133,6 +146,7 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     if (d.agreed) return compared({ ...checkAnswers(d, link, a, said), notice });
     const next = applyAnswers(d, link, a, said);
     show({ ...next, review: { ...next.review, notice } });
+    if (a.in) setNote(`Your client read the questions in ${tongueName(a.in)}, translated by AI. What they tapped is shown in the words of your link. What they typed is as they wrote it.`);
   };
   /** The client's yes, or what they want changed, from the brief page. */
   const hear = (d: Draft | null, v: Verdict) => {
@@ -141,12 +155,21 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     if (p.got === mark) return setNote("This answer is already in your brief.");
     const pacts = (d.pacts ?? []).map((x) => (x.id === p.id ? { ...x, got: mark } : x));
     if (!v.yes) { show({ ...d, pacts }); return setNote(`${who} said no to the extra work. Your brief stays as it was agreed.`); }
+    if (p.final) {
+      const next = takeCheck(d, p, v), n = v.changes.length;
+      if (!next) return setNote("This yes does not fit the list you sent. A word was changed on the way, so it does not count. Please ask your client to open the link again.");
+      show(next); setTab("Checklist");
+      if (!phone) setNote(next.finished ? `${who} checked the finished work and said yes on ${v.on}.` : `${who} checked the finished work.${n ? ` ${n === 1 ? "One point is" : `${n} points are`} not finished yet.` : ""}`);
+      // "And please add a map" can be a missing point or new work. The agreed brief knows.
+      if (v.also && next.agreed) compared(checkLater(next, v.also, null));
+      return;
+    }
     if (v.changes.length || v.also) { const { link, a } = changesIn(p, v); return void fill({ ...d, pacts }, a, link); }
     if (p.base && p.base !== agreedText(d)) return setNote("Your brief has changed since you sent this price, so nothing was added. Please check their message again and send the price once more.");
     const next = takeYes(d, p, v);
     if (!next) return setNote("This yes does not fit the text you sent. A word was changed on the way, so it does not count. Please ask your client to open the link again.");
     show(next); setTab("Draft brief");
-    setNote(`${who} said yes on ${v.on}. ${p.extra ? "The extra work is in your brief." : "Your brief is agreed."}`);
+    if (!phone) setNote(`${who} said yes on ${v.on}. ${p.extra ? "The extra work is in your brief." : "Your brief is agreed."}`);
   };
   /** After the client's yes, nothing changes the brief by itself. It is compared with it first. */
   const compared = (l: Later) => {
@@ -196,6 +219,16 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     const next = applyReply(draft, text, said, client, arrived);
     show({ ...next, review: { ...next.review, notice } });
   };
+  /** The next step for one person who tries both sides. */
+  const step = async (act: NonNullable<Step["act"]>) => {
+    if (!draft) return;
+    const send = (p: Pact) => { change({ pacts: [p, ...(draft.pacts ?? [])].slice(0, 4) }); setPhone(offerUrl(location.origin, p, known())); };
+    if (act === "own") write("");
+    else if (act === "later") await reply(AFTER);
+    else if (act === "brief") { open("Draft brief"); send(makePact(draft)); }
+    else if (act === "final") { open("Checklist"); send(makeFinal(draft)); }
+    else if (later) send(makeExtra(draft, later, { price: "", date: "", ...workOut(draft, TRIED) }));
+  };
   // Once a new review is on screen, start at the top and let a screen reader hear the summary.
   useEffect(() => {
     if (!fresh.current || !heading.current) return;
@@ -209,7 +242,7 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     const end = draft.replies[0]?.start ?? draft.text.length, media = (draft.media ?? []).filter((m) => m.pieces[0].start < end);
     write(draft.text.slice(0, end).trimEnd(), await Promise.all(media.map(async (m) => ({ id: m.id, name: m.name, open: m.open, blob: (await fileOf(m.id)) ?? new Blob() }))));
   };
-  const write = (text: string, added: Added[] = []) => { sound.stop(); setStart({ text, added, edit: !!text }); setOthers(shelved()); setError(""); setNote(""); setLater(null); setPasting(true); setReplying(false); window.scrollTo(0, 0); };
+  const write = (text: string, added: Added[] = []) => { sound.stop(); setPhone(""); setStart({ text, added, edit: !!text }); setOthers(shelved()); setError(""); setNote(""); setLater(null); setPasting(true); setReplying(false); setFinding(false); setLook(null); window.scrollTo(0, 0); };
 
   const open = (t: Tab) => {
     setTab(t);
@@ -220,7 +253,7 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
   };
 
   const r = draft?.review;
-  const seen = useMemo((): Point[] => [...(r?.points ?? []), ...(look && later ? [{ id: `look-${look.start}`, field: "functions" as const, title: "Said before", label: "confirmed" as const, spans: [look], quotes: [], why: "", by: "rules" as const }] : [])], [r, look, later]);
+  const seen = useMemo((): Point[] => [...(r?.points ?? []), ...(look ? [{ id: `look-${look.start}`, field: "functions" as const, title: "Said before", label: "confirmed" as const, spans: [look], quotes: [], why: "", by: "rules" as const }] : [])], [r, look]);
   const count = (l: string) => r?.points.filter((p) => p.label === l).length ?? 0;
 
   const notice = r?.notice && (
@@ -234,11 +267,12 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
       <header className="border-b border-line print:hidden">
         <div className="mx-auto flex max-w-[82rem] items-center justify-between gap-4 px-5 py-3.5">
           <button type="button" onClick={() => write("")} className="text-xl font-bold tracking-tight">BriefReady</button>
-          {!pasting && <button type="button" className="btn btn-side" onClick={() => write("")}>New message</button>}
+          {!pasting ? <button type="button" className="btn btn-side" onClick={() => write("")}>New message</button>
+            : <button type="button" className="btn btn-side max-lg:hidden" disabled={busy} onClick={() => void run(EXAMPLES[0].text, undefined, [], true)}>See the whole way in a minute</button>}
         </div>
       </header>
 
-      <Arrived waiting={waiting} open={draft?.id} busy={busy} onOpen={({ l }) => {
+      <Arrived waiting={waiting} open={draft?.id} busy={busy} now={phone} onOpen={({ l }) => {
         const d = owner(draft, idOf(l));
         take(l); setNote("");
         if (d !== draft) { put(d); setOthers(shelved()); }
@@ -253,13 +287,17 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
         <main className="mx-auto max-w-[82rem] px-5 pt-6 print:hidden lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
           <h1 ref={heading} tabIndex={-1} className="sr-only">Review ready: {count("confirmed")} confirmed, {count("unclear")} unclear, {count("missing")} missing</h1>
 
-          <section ref={said} aria-label="Original message" className="lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100vh-3rem)] lg:flex-col lg:self-start">
+          <section ref={said} aria-label="Original message" className="lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100vh-3rem)] lg:flex-col lg:self-start" style={phone ? { height: "calc(100vh - 7rem)" } : undefined}>
+            {phone ? <Phone url={phone} step={stepOf(draft, later, phone)} busy={busy} onStep={(a) => void step(a)} onClose={() => setPhone("")} /> : <>
             <div className="flex items-baseline justify-between gap-4 pb-2">
               <h2 className="font-semibold">{draft.client ? `Chat with ${draft.client}` : draft.media?.[0]?.pieces[0].start === 0 && draft.media[0].open.kind === "voice" ? "Client’s voice note" : "Client’s message"}</h2>
               <button type="button" className="link text-sm" onClick={again}>Edit and review again</button>
             </div>
             <Message short={tab !== "Review"} text={draft.text} words={draft.words} replies={draft.replies} points={seen} active={active} media={draft.media} files={files} sound={sound} onPick={(id) => { setTab("Review"); setActive(id === active ? "" : id); }} />
-            <ReplyBox open={replying} agreed={!!draft.agreed} known={draft.client} again={draft.replies.length > 0} busy={busy} error={pasting ? "" : error} onOpen={() => { setError(""); setReplying(true); }} onClose={() => setReplying(false)} onSend={reply} />
+            <div className={finding ? "min-h-0 lg:flex lg:flex-col" : replying ? "" : "mt-3 flex flex-wrap gap-2"}>
+            {!finding && <ReplyBox open={replying} agreed={!!draft.agreed} known={draft.client} again={draft.replies.length > 0} busy={busy} error={pasting ? "" : error} onOpen={() => { setError(""); setReplying(true); }} onClose={() => setReplying(false)} onSend={reply} />}
+            {!replying && <AskBox open={finding} draft={draft} files={files} sound={sound} onLook={(at) => { setLook(at); setActive(`look-${at.start}`); }} onOpen={() => setFinding(true)} onClose={() => { setFinding(false); setLook(null); setActive(""); }} />}
+            </div>
             <div className="mt-3 border-t border-line pt-3 pb-2 text-sm text-soft">
               <p className="flex flex-wrap gap-x-5 gap-y-1">
                 <span><span className="hl hl-confirmed text-ink">Confirmed</span> in their words</span>
@@ -267,6 +305,7 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
               </p>
               <Checked review={r} words={draft.words} />
             </div>
+            </>}
           </section>
 
           <section ref={panel} aria-label="Your brief" className="mt-6 min-w-0 lg:mt-0">

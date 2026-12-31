@@ -51,7 +51,7 @@ async function toClipboard(text: string): Promise<boolean> {
   try { return document.execCommand("copy"); } catch { return false; } finally { box.remove(); }
 }
 
-export function CopyButton({ label, text, main, disabled }: { label: string; text: () => string; main?: boolean; disabled?: boolean }) {
+export function CopyButton({ label, done = "Copied", text, main, disabled }: { label: string; done?: string; text: () => string; main?: boolean; disabled?: boolean }) {
   const [state, setState] = useState<"" | "done" | "failed">("");
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -70,10 +70,10 @@ export function CopyButton({ label, text, main, disabled }: { label: string; tex
         <span className="grid">
           {/* Both words take up space, so the button does not jump when it changes. */}
           <span className={`col-start-1 row-start-1 ${state === "done" ? "invisible" : ""}`}>{label}</span>
-          <span aria-hidden={state !== "done"} className={`col-start-1 row-start-1 ${state === "done" ? "" : "invisible"}`}>Copied</span>
+          <span aria-hidden={state !== "done"} className={`col-start-1 row-start-1 ${state === "done" ? "" : "invisible"}`}>{done}</span>
         </span>
       </button>
-      <span role="status" className="sr-only">{state === "done" ? "Copied" : ""}</span>
+      <span role="status" className="sr-only">{state === "done" ? done : ""}</span>
       <dialog ref={dialog} className="m-auto w-[min(92vw,40rem)] rounded-lg border border-line p-5 backdrop:bg-ink/40">
         <p className="mb-3 font-semibold">This browser blocked copying. Select the text and copy it yourself.</p>
         <textarea readOnly value={state === "failed" ? text() : ""} onFocus={(e) => e.currentTarget.select()} className="h-64 w-full border border-line p-3" aria-label="Text to copy" />

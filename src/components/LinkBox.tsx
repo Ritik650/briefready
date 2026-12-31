@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { type Later } from "@/lib/later";
-import { type Extra, makeExtra, makePact, offerUrl, type Pact } from "@/lib/agree";
+import { type Extra, makeExtra, makeFinal, makePact, offerUrl, type Pact } from "@/lib/agree";
 import type { Draft } from "@/lib/draft";
 import { type Link, makeLink, sheetUrl } from "@/lib/link";
 import { agreedDay, workOut } from "@/lib/price";
@@ -46,6 +46,23 @@ export function AgreeBox({ draft, set, main }: { draft: Draft; set: Set; main?: 
       foot={BACK}
       url={(me) => (pact ? offerUrl(location.origin, keyed(pact, me), me) : "")}
       message={(url) => (hi ? `Hi! Ye raha aapka brief. Ek baar padh lijiye. Kuch badalna ho to wahin badal dijiye, warna haan bol dijiye: ${url}` : `Hi! Here is your brief. Please read it once. Change what is not right, or say yes, right on the page: ${url}`)} />
+  );
+}
+
+/** When the work is done, the client checks every point. Then the last yes has a date and a code as well. */
+export function FinalBox({ draft, set, main }: { draft: Draft; set: Set; main?: boolean }) {
+  const [pact, setPact] = useState<Pact | null>(null), hi = draft.lang === "hi";
+  const make = () => {
+    const fresh = { ...makeFinal(draft), key: newKey() }, old = draft.pacts?.find((p) => p.final && !p.got && p.lang === fresh.lang && JSON.stringify(p.rows) === JSON.stringify(fresh.rows)), use = old ?? fresh;
+    if (!old) set({ pacts: [use, ...(draft.pacts ?? [])].slice(0, 4) });
+    setPact(use);
+  };
+  return (
+    <Share button="Ask for the final yes" main={main} disabled={!draft.items.some((i) => i.from !== "open" && i.text.trim())} title="Let your client check the finished work" onOpen={make}
+      about="The link opens your checklist on your client’s phone. They press “Not yet” where something is missing, or say yes with their name. You both keep the same dated copy with a check code."
+      foot={BACK}
+      url={(me) => (pact ? offerUrl(location.origin, keyed(pact, me), me) : "")}
+      message={(url) => (hi ? `Hi! Kaam poora ho gaya. Yahan har point check kar lijiye. Kuch baaki ho to wahin likh dijiye, warna haan bol dijiye: ${url}` : `Hi! The work is finished. Please check each point here. Write what is still missing, or say yes, right on the page: ${url}`)} />
   );
 }
 

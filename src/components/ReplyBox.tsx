@@ -20,7 +20,7 @@ export function ReplyBox({ open, agreed, again, busy, error, known, onOpen, onCl
   const over = text.length - MAX_CHARS;
   const send = (e?: FormEvent) => { e?.preventDefault(); if (!busy && !add.reading && over <= 0 && text.trim()) onSend(text.trim(), client, add.added); };
 
-  if (!open) return <button type="button" className="btn btn-side mt-3 self-start" onClick={onOpen}>{agreed ? "Check a later message" : again ? "Paste another reply" : "Paste their reply"}</button>;
+  if (!open) return <button type="button" className="btn btn-side" onClick={onOpen}>{agreed ? "Check a later message" : again ? "Paste another reply" : "Paste their reply"}</button>;
   return (
     <form onSubmit={send} className="mt-3 rounded-md bg-panel p-3">
       <label htmlFor="reply" className="font-semibold">{agreed ? "Client’s later message" : "Client’s reply"}</label>

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Later, Row } from "@/lib/later";
 import { isExtra, laterReply, wasOpen } from "@/lib/later";
 import { type Case, type Heard, verdictOf } from "@/lib/claim";
@@ -13,12 +13,13 @@ import type { Sound } from "./useSound";
 
 const NAME: Record<Row["kind"], string> = { agreed: "In the brief", new: "New", changed: "Changed", dropped: "Dropped", reopened: "Open again", open: "Not clear", settled: "Now settled" };
 
-interface Look { draft: Draft; files: Map<string, string>; sound: Sound; onLook: (at: Span) => void }
+export interface Look { draft: Draft; files: Map<string, string>; sound: Sound; onLook: (at: Span) => void }
 /** Words from earlier, with the day they were written and a way to hear or see them in their place. */
-function Before({ h, draft, files, sound, onLook }: Look & { h: Heard }) {
+export function Before({ h, draft, files, sound, onLook, children }: Look & { h: Heard; children?: ReactNode }) {
   const m = momentOf(draft.media, h.at), url = m && files.get(m.media.id), sec = m?.piece.sec, on = !!url && sec !== undefined && sound.on(url, sec);
   return (
-    <li className="mt-1.5">
+    <li className={children ? "py-2" : "mt-1.5"}>
+      {children}
       <span className="font-serif">“{h.quote}”</span>{h.answer && <span className="block">They answered: <span className="font-serif">“{h.answer}”</span></span>}
       <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-soft">
         <span>{h.by === "you" ? "You" : "Client"}, {h.when}</span>

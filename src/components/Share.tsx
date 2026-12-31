@@ -1,6 +1,7 @@
 "use client";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { dial } from "@/lib/link";
+import { tryBeside } from "./Phone";
 import { CopyButton } from "./ui";
 
 /** Your name and number. The same word names the event when they change. */
@@ -41,6 +42,7 @@ export function Share({ button, main, disabled, title, about, foot, onOpen, url,
           <div className="mt-4 flex flex-wrap gap-2">
             <CopyButton main label="Copy the message" text={() => text} />
             <a className="btn btn-side" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Open WhatsApp</a>
+            <button type="button" className="btn btn-side max-lg:hidden" onClick={() => { box.current?.close(); tryBeside(link); }}>Try it side by side</button>
             <a className="btn btn-side" href={link} target="_blank" rel="noreferrer">See what they see</a>
           </div>
           <p className="mt-4 text-sm text-soft">{foot}</p>

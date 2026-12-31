@@ -2,16 +2,17 @@
 import { type KeyboardEvent, type ReactNode, useMemo, useState } from "react";
 import { agreedText, because, briefText, checklistText, confirmText, editLine, type Ask, type Item, type Line, questionsText, SHOWN } from "@/lib/brief";
 import { saysYes } from "@/lib/answers";
-import { type Draft, inLanguage } from "@/lib/draft";
+import { askWhich, type Draft, inLanguage } from "@/lib/draft";
 import { timeOf } from "@/lib/history";
 import { clock, momentOf } from "@/lib/media";
 import { bare, type Lang } from "@/lib/questions";
 import { compared, comparedText } from "@/lib/real";
 import { questionsFor } from "@/lib/review";
+import { twoWays } from "@/lib/twoways";
 import type { Change, Point } from "@/lib/types";
 import { dayText } from "@/lib/when";
 import { Pause, Play } from "./AddMedia";
-import { AgreeBox, LinkBox } from "./LinkBox";
+import { AgreeBox, FinalBox, LinkBox } from "./LinkBox";
 import { saveProject } from "./projects";
 import { CopyButton, Field, Icon, Remove } from "./ui";
 import type { Sound } from "./useSound";
@@ -81,7 +82,9 @@ export function ReviewTab({ draft, files, sound, set, active, onPick, onTab, not
   const { review, asks, lang } = draft;
   const by = (l: Point["label"]) => review.points.filter((p) => p.label === l);
   const [yes, ask, gap] = [by("confirmed"), by("unclear"), by("missing")];
-  const n = asks.filter((a) => a.on && a.text.trim()).length;
+  const sent = asks.filter((a) => a.on && a.text.trim()), n = sent.length;
+  /** Clear words that are two different jobs. After a yes, the price stands and this comes too late. */
+  const two = useMemo(() => (draft.agreed || review.kind === "other" ? [] : twoWays(review.points, draft.words, lang)), [draft.agreed, review, draft.words, lang]);
   /** The words came from a voice note, so you can hear the client say them. */
   const listen = (p: Point) => {
     const m = p.heard ? momentOf(draft.media, p.spans.at(-1)) : null, url = m && files.get(m.media.id), sec = m?.piece.sec;
@@ -90,7 +93,8 @@ export function ReviewTab({ draft, files, sound, set, active, onPick, onTab, not
     return <button type="button" aria-label={`${on ? "Stop" : "Listen to"} “${p.quotes.join(", ")}” at ${clock(sec)}`} onClick={() => sound.play(url, sec, m!.till)} className="mt-1.5 mr-3 flex shrink-0 items-center self-start rounded-md border border-line px-2.5 py-1.5 text-sm font-semibold text-blue hover:border-blue">{on ? <Pause /> : <Play />}{clock(sec)}</button>;
   };
   const row = (p: Point) => (
-    <li key={p.id} className="flex gap-2">
+    <li key={p.id}>
+      <div className="flex gap-2">
       <button type="button" aria-pressed={active === p.id} onClick={() => onPick(p.id)} className="grid min-w-0 flex-1 gap-x-5 rounded-md px-3 py-2.5 text-left hover:bg-panel aria-pressed:bg-tint sm:grid-cols-[8.5rem_1fr]">
         <span className="font-semibold">{p.title}</span>
         <span>
@@ -101,6 +105,11 @@ export function ReviewTab({ draft, files, sound, set, active, onPick, onTab, not
         </span>
       </button>
       {listen(p)}
+      </div>
+      {two.filter((t) => t.point === p.id).map((t) => {
+        const at = sent.findIndex((a) => a.id === (t.covered ?? t.id));
+        return <p key={t.id} className="-mt-1 px-3 pb-2.5 text-sm sm:pl-[10.5rem]"><b>Two ways to build this:</b> {t.jobs[0]}, or {t.jobs[1]}. {at >= 0 ? `Question ${at + 1} asks which one.` : <button type="button" className="link" onClick={() => set(askWhich(draft, t))}>Ask which one</button>}</p>;
+      })}
     </li>
   );
   const group = (mark: "confirmed" | "unclear" | "missing", name: string, note: string, count: number, body: ReactNode) => (
@@ -263,6 +272,7 @@ export function ChecklistTab({ draft, set, onRemove }: { draft: Draft; set: Set;
       <div className="min-w-0 flex-1">
         <Field autoFocus={i.id === fresh} aria-label="Deliverable" placeholder="What will you deliver?" value={i.text} onChange={(e) => edit(i, e.target.value)} className={i.done ? "text-soft line-through" : ""} />
         {i.from === "you" && i.text.trim() && <span className="mt-1 inline-block"><Yours /></span>}
+        {i.lacks && <span className="mt-1 block text-sm text-ask-ink">Your client says it is not finished: <span className="font-serif">“{i.lacks}”</span></span>}
       </div>
       <Remove name={i.text || "this item"} onClick={() => { set({ items: items.filter((x) => x !== i) }); onRemove(i.text || "item", { items }); }} />
     </li>
@@ -271,6 +281,12 @@ export function ChecklistTab({ draft, set, onRemove }: { draft: Draft; set: Set;
   const sure = items.filter((i) => i.start !== "open"), open = items.filter((i) => i.start === "open");
   return (
     <>
+      {draft.agreed && sure.length > 0 && (
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg bg-panel p-4">
+          {draft.finished ? <p className="flex min-w-60 flex-1 items-start gap-2"><span className="pt-0.5"><Icon mark="confirmed" /></span><span><b>{draft.finished.by} checked the finished work and said yes on {draft.finished.on}.</b> Check code <span className="font-mono whitespace-nowrap">{draft.finished.code}</span>. <a className="link" href="/agree" target="_blank" rel="noreferrer">Check a copy</a>.</span></p>
+            : <><p className="min-w-60 flex-1">Is the work done? Your client checks it point by point on their own phone.</p><FinalBox draft={draft} set={set} /></>}
+        </div>
+      )}
       <section className="mt-7" aria-label="Deliverables">
         <h3 className="text-lg font-bold">What you will deliver</h3>
         <p className="text-soft">Made from confirmed details only. Tick each one when it is done.</p>
@@ -294,7 +310,7 @@ export function QuestionsTab({ draft, set }: { draft: Draft; set: Set }) {
   const { asks, review, lang } = draft;
   const [fresh, setFresh] = useState("");
   const put = (id: string, change: Partial<Ask>) => set({ asks: asks.map((a) => (a.id === id ? { ...a, ...change } : a)) });
-  const original = useMemo(() => new Map(questionsFor(review.points, draft.words, review.kind, lang).map((a) => [a.id, a.text])), [review, draft.words, lang]);
+  const original = useMemo(() => new Map([...questionsFor(review.points, draft.words, review.kind, lang), ...twoWays(review.points, draft.words, lang)].map((a) => [a.id, a.text])), [review, draft.words, lang]);
   const on = asks.filter((a) => a.on && a.text.trim()).length;
   const row = (a: Ask) => (
     <li key={a.id} className="flex items-start gap-3 py-1.5">
@@ -310,7 +326,8 @@ export function QuestionsTab({ draft, set }: { draft: Draft; set: Set }) {
     set({ asks: [{ id, field: "project", text: "", on: true }, ...asks] });
     setFresh(id);
   };
-  const first = asks.filter((a, i) => i < SHOWN || a.id.startsWith("new-")), later = asks.filter((a) => !first.includes(a));
+  // Your own questions, and the one for two ways, stand first. They push none of the five away.
+  const own = (a: Ask) => /^(?:new|two)-/.test(a.id), ranked = asks.filter((a) => !own(a)), first = [...asks.filter(own), ...ranked.slice(0, SHOWN)], later = ranked.slice(SHOWN);
   if (!asks.length) return <p className="mt-7">Every decision is settled. There is nothing to ask.</p>;
   return (
     <>
