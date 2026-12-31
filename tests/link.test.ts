@@ -171,7 +171,7 @@ describe("a client who opens the link again", () => {
     expect(checkLater(one, "Please make it 8 pages", null).rows.map((r) => [r.kind, r.now, r.was])).toEqual([["changed", "8 pages", "Home"]]);
   });
   it("keeps “no online payment” when the client taps who gives the final yes", () => {
-    const d = start(EXAMPLES[3].text, "hi"), l = makeLink(d, TODAY), n = l.asks.findIndex((a) => a.field === "done"), next = send(d, l, only(l, n, { taps: [0] }));
+    const d = start(EXAMPLES.find((x) => x.name === "WhatsApp chat in Hinglish")!.text, "hi"), l = makeLink(d, TODAY), n = l.asks.findIndex((a) => a.field === "done"), next = send(d, l, only(l, n, { taps: [0] }));
     expect(sure(next)).toContain("payments not: Customers online payment karenge + abhi nahi, shayad baad me");
     expect(sure(next)).toContain("done: Final haan hum karenge");
   });

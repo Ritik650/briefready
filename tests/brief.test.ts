@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { briefText, checklistText, draftBrief, draftChecklist, draftQuestions, editLine, questionsText } from "@/lib/brief";
+import { pageNames } from "@/lib/decisions";
 import { newDraft } from "@/lib/draft";
 import { review } from "@/lib/review";
 import { BAKERY, COACHING, ONE_LINE } from "./helpers";
@@ -17,6 +18,17 @@ describe("the draft brief", () => {
     expect(d).toHaveLength(1);
     expect(d[0].quote).toBe("live by 10 February 2027”, “live by 1 February");
   });
+});
+
+describe("page names", () => {
+  it.each([
+    ["5 pages. Home, Shop, About, Reviews and Contact", ["Home", "Shop", "About", "Reviews", "Contact"]],
+    ["3 pages, home, prices and contact", ["home", "prices", "contact"]],
+    ["4 pages needed home, about, services and contact", ["home", "about", "services", "contact"]],
+    ["Five pages: Home, Menu, About, Gallery and Contact", ["Home", "Menu", "About", "Gallery", "Contact"]],
+    ["5 pages", []],
+    ["5 pages. Please make it nice", []],
+  ])("in “%s”", (said, names) => expect(pageNames(said)).toEqual(names));
 });
 
 describe("editing", () => {

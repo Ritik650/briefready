@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { draftChecklist } from "@/lib/brief";
 import { check, isPoint } from "@/lib/check";
+import { gloss } from "@/lib/hindi";
 import { review } from "@/lib/review";
 import type { Field } from "@/lib/types";
 import { ai, find, quotes } from "./helpers";
@@ -69,6 +71,19 @@ describe("a whole message", () => {
   it("needs both readers for a yes: when the AI heard a no, it is not Confirmed", () => {
     const heard = (stance: "wants" | "refuses" | "unsure") => find(review("Website chahiye, blog bhi chahiye", { proposals: [{ field: "functions", quote: "blog bhi chahiye", by: "ai", stance }] }), "functions")[0].label;
     expect([heard("wants"), heard("refuses"), heard("unsure")]).toEqual(["confirmed", "unclear", "unclear"]);
+  });
+  it("reads “or” typed for “aur” in a list, and leaves it alone between two options", () => {
+    const list = review("Website chahiye. 4 pages chahiye, Home, Classes, Fees or Contact", ai(["pages", "4 pages chahiye, Home, Classes, Fees or Contact"]));
+    expect(find(list, "pages").map((p) => [p.label, p.title])).toEqual([["confirmed", "Pages"]]);
+    expect(draftChecklist(list).filter((i) => i.from === "client").map((i) => i.text)).toEqual(["Home page", "Classes page", "Fees page", "Contact page"]);
+    expect(gloss("Razorpay or Paytm lagana hai").out).toMatch(/Razorpay or Paytm/);
+    expect(gloss("budget 20k, 22k or 25k rahega").out).toMatch(/22k or 25k/);
+  });
+  it("keeps “shayad ek app” on the page when the AI files it under a project that is settled", () => {
+    const text = "Mujhe ek website chahiye. Or baad me shayad ek app bhi banvayenge.";
+    const r = review(text, { proposals: [{ field: "project", quote: "website chahiye", by: "ai", stance: "wants" }, { field: "project", quote: "baad me shayad ek app bhi banvayenge", by: "ai", stance: "unsure" }] });
+    expect(quotes(r, "project", "confirmed")).toEqual(["website"]);
+    expect(quotes(r, "functions", "unclear").join()).toContain("shayad ek app");
   });
   it("splits one quote that holds two facts", () => {
     const r = review("Website chahiye. 5 pages login nahi chahiye", ai(["pages", "5 pages login nahi chahiye"]));
