@@ -49,6 +49,7 @@ const PHRASES = [
   "What is your budget for this project?", "Is kaam ke liye aapka budget kitna hai?", "Do you already have a domain name and hosting?", "Kya domain name aur hosting pehle se hai?",
   "After launch, who will update the site?", "Launch ke baad site ko kaun update karega?", "After launch, who will update the app?", "Launch ke baad app ko kaun update karega?",
   "Should it be a website, an app or something else?", "Website chahiye, app chahiye, ya kuch aur?", "What do you need me to make, and who is it for?", "Aapko kya banwana hai, aur kiske liye?",
+  "You said “", "” kaha hai. ", "” dono kaha hai. ",
 ];
 const SIGN = 0xe000, longest = PHRASES.map((p, i) => ({ p, sign: String.fromCharCode(SIGN + i) })).sort((a, b) => b.p.length - a.p.length);
 const shrink = (s: string) => longest.reduce((out, { p, sign }) => out.split(p).join(sign), s.replace(/[\ue000-\uf8ff]/g, ""));

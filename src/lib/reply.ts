@@ -4,10 +4,10 @@ import { IMAGE_PART, pageNames, TEXT_PART, titleOf } from "./decisions";
 import { gloss } from "./hindi";
 import type { Given } from "./link";
 import { bare } from "./questions";
-import { CLASH, complete, ONE_READER, review, sameValue, valueOf } from "./review";
+import { CLASH, complete, ONE_READER, review, sameValue, unsettle, valueOf } from "./review";
 import { findProject } from "./rules";
 import { clauseOf, hideContacts, locate, overlaps, sentences, slice, tidy } from "./text";
-import type { Change, Field, Kind, Point, Proposal, Question, Rejected, Review, Span } from "./types";
+import type { Change, Field, Kind, Point, Proposal, Question, Rejected, Review, Source, Span } from "./types";
 import { languageOf, REMOVE, SAME_PRICE } from "./words";
 
 /** Decisions with one answer. A newer answer replaces the older one. */
@@ -149,7 +149,7 @@ function withoutQuestions(text: string, asked: string[]): string {
  * and a short answer such as "me" or "yes" is read together with the question it belongs to.
  * The reply can be a piece of the chat as well. Then `client` says whose lines count.
  */
-export function followUp(before: Talk, pasted: string, asked: Asked[], ai: Proposal[] | null, client?: string, link?: { given: Given[]; also?: Span }, afterYes = false): Updated {
+export function followUp(before: Talk, pasted: string, asked: Asked[], ai: Proposal[] | null, client?: string, link?: { given: Given[]; also?: Span }, afterYes = false, from?: Source): Updated {
   const chat = link ? null : readChat(pasted), who = chat ? clientIn(chat, client) : "";
   const reply = link ? theirs(pasted, [...link.given.map((g) => g.at), ...(link.also ? [link.also] : [])]) : chat ? clientOnly(pasted, chat, who) : withoutQuestions(pasted, asked.map((a) => a.text));
   const start = before.text.length + 2, text = `${before.text}\n\n${pasted}`, all = `${before.words}\n\n${reply}`;
@@ -158,8 +158,8 @@ export function followUp(before: Talk, pasted: string, asked: Asked[], ai: Propo
   const move = (p: Point): Point => ({ ...p, id: `${p.field}-${p.spans[0].start + start}`, spans: p.spans.map((s) => ({ start: s.start + start, end: s.end + start })) });
 
   const fresh = new Set<string>();
-  const add = (p: Point, about?: Point) => {
-    const was = points;
+  const add = (read: Point, about?: Point) => {
+    const was = points, [p] = unsettle([read], from, before.kind, start);
     points = settle(points, p, all, changes, about, fresh, afterYes);
     if (points === was) known.push(p); else fresh.add(p.id);
   };
@@ -229,7 +229,7 @@ export function followUp(before: Talk, pasted: string, asked: Asked[], ai: Propo
 }
 
 /** A chat: the client's own words are read as one message, then the short answers are matched with what was asked. */
-export function reviewChat(text: string, chat: Chat, client: string, ai: { kind?: Kind; proposals: Proposal[] } | null): Review {
+export function reviewChat(text: string, chat: Chat, client: string, ai: { kind?: Kind; proposals: Proposal[] } | null, from?: Source): Review {
   const own = clientOnly(text, chat, client), r = review(own, ai, hideContacts(own));
   let points = r.points.filter((p) => p.label !== "missing");
   // "No login" and, ten messages later, "actually login chahiye": a chat has an order, so the newer words win.
@@ -254,5 +254,5 @@ export function reviewChat(text: string, chat: Chat, client: string, ai: { kind?
   }
   // The AI saw both sides of the chat. If it quoted the wrong one, say so.
   const rejected = r.rejected.map((x) => (locate(x.quote, text) ? { ...x, why: "The client did not write this" } : x));
-  return { ...r, rejected, ...complete(points, own, r.kind) };
+  return { ...r, rejected, ...complete(unsettle(points, from, r.kind), own, r.kind) };
 }

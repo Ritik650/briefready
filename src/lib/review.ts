@@ -4,7 +4,7 @@ import { askAll, type Lang } from "./questions";
 import { gloss } from "./hindi";
 import { ATTRIBUTE, comparisons, findProject, guessKind, names, propose } from "./rules";
 import { clauseOf, clauses, locate, overlaps, slice, tidy, view } from "./text";
-import { DECISIONS, type Decision, type Field, type Kind, type Point, type Proposal, type Question, type Rejected, type Review, type Span } from "./types";
+import { DECISIONS, type Decision, type Field, type Kind, type Point, type Proposal, type Question, type Rejected, type Review, type Source, type Span } from "./types";
 import { aims, hurry, untestable, vagueStyle } from "./vague";
 import { languageOf, numberForms, numbersIn } from "./words";
 
@@ -26,8 +26,19 @@ const TOPIC: Partial<Record<Field, RegExp>> = {
 /** The keyword rules are sure of it, and the AI did not list it. */
 export const ONE_READER = "Found by keyword search. Please check";
 
+/** Words from a voice note or a picture. What two readers heard or read differently is nobody's word yet, whatever the check said. */
+export function unsettle(points: Point[], from: Source | undefined, kind: Kind, shift = 0): Point[] {
+  if (!from) return points;
+  const hit = (p: Point, at: Span) => p.spans.some((s) => overlaps(s, { start: at.start + shift, end: at.end + shift }));
+  return points.map((p) => {
+    if (!p.spans.length) return p;
+    const heard = from.spoken.some((s) => hit(p, s)), doubt = p.label === "confirmed" || p.why === ONE_READER ? from.doubts.find((d) => hit(p, d.at)) : undefined;
+    return doubt ? { ...p, label: "unclear", why: doubt.why, excluded: undefined, title: p.excluded ? titleOf(p.field, kind) : p.title, ...(heard && { heard }) } : heard ? { ...p, heard } : p;
+  });
+}
+
 /** Turn proposals into a review. `ai` is null when only the keyword rules could read the message. */
-export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } | null, readable = text, known?: Kind): Review {
+export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } | null, readable = text, known?: Kind, from?: Source): Review {
   const all = clauses(text), seen = view(text, all), en = reader(text);
   const has = (p: Point, re: RegExp) => p.quotes.some((x) => re.test(en(x)));
   const project = findProject(seen.out);
@@ -126,7 +137,7 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
   // "Fees online bhar sake" is about paying. Once is enough.
   points = points.filter((p) => !(p.field === "functions" && p.label === "confirmed" && points.some((q) => q.field === "payments" && q.label === "confirmed" && !q.excluded === !p.excluded && covers(p.spans, q.spans))));
 
-  const { points: full, questions } = complete(points, text, kind);
+  const { points: full, questions } = complete(unsettle(points, from, kind), text, kind);
   return { kind, engine: ai ? "ai" : "rules", points: full, questions, suggested: ai?.proposals.length ?? 0, raw: ai?.proposals.map(({ field, quote, value, stance }) => ({ field, quote, value, stance })), rejected, downgraded };
 }
 
