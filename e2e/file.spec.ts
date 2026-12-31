@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-const open = async (page: Page, name: string) => { await page.goto("/"); await page.getByLabel("Open a chat, Word or PDF file").setInputFiles(`e2e/files/${name}`); };
+const open = async (page: Page, name: string) => { await page.goto("/"); await page.getByLabel("Add a voice note, a picture, or a chat, Word or PDF file").setInputFiles(`e2e/files/${name}`); };
 const box = (page: Page) => page.getByLabel("Client’s message");
 
 test("an exported WhatsApp chat opens as a chat, from Android and from an iPhone", async ({ page }) => {
