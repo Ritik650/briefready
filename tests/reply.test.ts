@@ -245,3 +245,12 @@ describe("what you copy after a reply", () => {
     expect(next.words).toHaveLength(next.text.length);
   });
 });
+
+it("does not take a line for an answer only because it stands in that place", () => {
+  // Five lines, five questions, and none of the lines says who sends the text.
+  const d = draft("Build a modern website quickly"), next = applyReply(d, "Hello, mujhe apne yoga studio ke liye ek website chahiye\n4 page chahiye, Home, Classes, Fees aur Contact\nLog online class book kar saken\nLogin nahi chahiye\nWebsite 20 February tak live honi chahiye", null);
+  const no = next.review.points.find((p) => p.quotes.includes("Login nahi chahiye"))!;
+  expect(no).toMatchObject({ label: "confirmed", excluded: true });
+  expect(no.asked).toBeUndefined();
+  expect(next.review.points.some((p) => p.field === "content" && p.label === "missing")).toBe(true);
+});
