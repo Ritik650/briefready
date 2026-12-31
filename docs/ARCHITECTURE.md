@@ -43,7 +43,18 @@ A chat uses the same `answerPoint` for "How many pages?" and "5". A "yes" confir
 2. **`sheetUrl`** packs the questions behind the `#` of the address. Our own sentences become one sign each, so five questions fit in about 300 characters.
 3. **`AnswerPage`** unpacks them on the client's phone. "By Friday" comes with the days it can mean, worked out in `when.ts`.
 4. The answers go back as a WhatsApp message that a person can read. A link in it holds the number of each tapped answer. Opening it, or pasting the whole message, does the same thing.
+   For "modern" and other words that look different in every head, the page shows six small websites (`StylePicture.tsx`), and the client points at one.
 5. **`tapPoints`** gives each tapped answer its one meaning. Only typed words are read by the AI and the rules. The questions in the text are blanked, so our own words never count as the client's.
+
+### The same answers, by themselves
+
+1. A link also carries a random key (`newKey`), behind the `#` like everything else.
+2. **`post`** locks the answers on the client's phone with that key (AES-GCM, from the browser itself) and hands them to `/api/letter`. The name of the letter box is a SHA-256 of the key, so the server cannot work out the key from it.
+3. The route keeps the letter in the host's cache, reads it back before it says "sent", and forgets it when it is picked up, or after 12 hours. It takes only text in the locked form, at most 16 KB each, and 30 letters per visitor in 10 minutes.
+4. **`listen`** looks into the letter boxes while the app is open: every 4 seconds at first, then every 20, never while the page is hidden, and at once when you come back to it. One request covers up to 12 links.
+5. **`Arrived`** says what came. Nothing changes until you open it. Then it takes the same way as the link in the WhatsApp message.
+
+If any of this fails, the client's page says so, and WhatsApp is still there.
 
 The brief remembers its links, so answers find their questions even when the questions have changed since. A client can open the link again: the same answer changes nothing, and a new one takes the place of the old one. After the client's yes, answers from the link are compared with the brief first, like any other message.
 
@@ -67,6 +78,28 @@ From then on `checkLater` runs a message through the same steps as a reply, but 
 
 Two readers look at every message, and they may disagree. When the keyword rules see a request that the AI did not list, it is shown as Not clear. The app never drops it.
 
+### "But we agreed on that!"
+
+`claim.ts` works without the AI. It knows the usual ways to say it, such as "as I told you", "you promised", "pehle hi bola tha" and "baat hui thi". It takes these words away, and looks for what is left in every earlier message, in both languages: Hindi goes through the phrase book first, and "blog" also finds "articles". Numbers, dates and prices are compared by their value. Then it gives one of five answers:
+
+| What it finds | What it says |
+|---|---|
+| All of it in a confirmed point of the agreed brief | They are right |
+| The client's own earlier words | They did say this before, with the day, and whether the brief has it |
+| Your question and their answer | You asked them about this, and they answered: "abhi nahi, shayad baad me" |
+| Your own words | You wrote this yourself, so they have a point |
+| Nothing | None of the earlier messages says this. Was it on a call? |
+
+When only a part of the words is there, it shows the closest place and says that it is only the closest. "Show it" marks the words in the conversation, and a voice note plays from that second.
+
+## Projects
+
+- **`shelf.ts`** gives every project its own place in `localStorage`. The open one stays where it always was, and the others wait. An answer that arrives for a project that is not open opens that project.
+- **`history.ts`** compares the brief before and after each step, and writes down what happened. Nobody has to keep a log.
+- **`project.ts`** writes one web page with the brief, the words, the sound and the pictures inside. It also holds the project itself, so BriefReady can open it again. A checksum stands beside it. If the file was changed, it is not opened. Everything in it is escaped, so no client can put code into it.
+- **`price.ts`** works out a price from days of work and the price of one day, and moves the agreed date by those days.
+- **`real.ts`** holds five counts from the 250 labelled requests. A test counts them again from the label files.
+
 ## Files
 
 | File | Job |
@@ -85,6 +118,10 @@ Two readers look at every message, and they may disagree. When the keyword rules
 | `src/lib/agree.ts`, `code.ts` | The client's yes, the price for extra work, and the check code |
 | `src/lib/when.ts` | The days that "by Friday" or "before Diwali" can mean |
 | `src/lib/later.ts` | Sorts a message after the yes, and writes the answer |
+| `src/lib/claim.ts` | Looks up "we agreed on that" in the whole conversation |
+| `src/lib/relay.ts` | Locks the answers on the way back, and picks them up |
+| `src/lib/shelf.ts`, `project.ts`, `history.ts` | Several projects, one project as one file, and what happened when |
+| `src/lib/price.ts`, `real.ts` | A price from days of work, and the counts from 250 real requests |
 | `src/lib/file.ts` | Opens an exported chat, a Word file or a PDF in the browser |
 | `src/lib/rules.ts` | The keyword reader |
 | `src/lib/decisions.ts` | The 12 decisions, and when a phrase settles one |
@@ -95,7 +132,7 @@ Two readers look at every message, and they may disagree. When the keyword rules
 | `src/lib/brief.ts` | Brief, checklist, edit rule, copied text |
 | `src/lib/draft.ts` | Everything on screen, saved in the browser |
 | `src/lib/gemini.ts` | The only file that talks to the AI |
-| `src/app/api` | `review` does the work, `open` reads a voice note or a picture, `status` says which reader is on |
+| `src/app/api` | `review` does the work, `open` reads a voice note or a picture, `letter` passes on locked answers, `status` says which reader is on |
 | `src/components` | The screens |
 
 ## Main decisions
@@ -120,7 +157,9 @@ Two readers look at every message, and they may disagree. When the keyword rules
 
 **Rules and AI together.** Rules alone miss indirect wording. AI alone skips things and sometimes breaks. Together, a gap has to get past both.
 
-**No database, also for the links.** Client messages are private, so a link carries the questions, the answers or the brief itself. The price: links are long, answers have to be opened in the browser that holds the brief, and there is no sync between devices.
+**No database, also for the links.** Client messages are private, so a link carries the questions, the answers or the brief itself. The price: links are long, and there is no sync between devices. A project moves as one file.
+
+**A server that cannot read.** Live answers usually mean a database with everybody's briefs in it. We did not want to hold them. So the client's phone locks the answers, the key never reaches us, and what we pass on is noise. We first tried a public relay (ntfy.sh). It refused to take messages from our own internet connection in India, so we use the cache of our own host.
 
 **A ready answer is not read by the AI.** We wrote it, so we know what it means. That makes the usual round instant, free, and the same every time.
 
@@ -137,6 +176,9 @@ Two readers look at every message, and they may disagree. When the keyword rules
 | The connection died without the browser knowing, as on weak mobile networks | The page sends a ping along with the message. No ping back in 1.5 seconds, and it asks again over a new connection |
 | Our server does not answer in 8 seconds | The same rules run in the browser, with a notice. The same goes for a reply |
 | A link was cut off, or its answers belong to a brief that is not in this browser | The page says which of the two it is, and what to do |
+| The locked answers cannot be delivered, or nobody picks them up in 12 hours | The client's page says to press send in WhatsApp. That message holds everything |
+| This browser has no room for one more project | The page says so, and the open one stays |
+| A project file was changed, or is another web page | It is not opened, and the page says why |
 | The client's phone closes the page while WhatsApp is open | The answers are still there. They are kept in the client's own browser |
 | A PDF is a scan without text | The page says so, and asks to type or paste the words |
 | Only one of the two models can read a voice note or a picture | The text is used, and the page says that nothing was compared |
@@ -157,6 +199,8 @@ Two readers look at every message, and they may disagree. When the keyword rules
 - Chat, Word and PDF files are opened in the browser and never uploaded.
 - Voice notes and pictures go through our server to Google's Gemini. We cannot hide phone numbers or names in them, and the page says so. We do not keep them.
 - Messages are not stored or logged. Only the reason for an AI failure is logged.
+- Answers that come back by themselves are locked on the client's phone. The key stands behind the `#` of their link and never reaches a server. Whoever has the link can also read the letter, as with the WhatsApp message.
+- A project file holds the whole conversation, with names and sound. The app says so. Share it with care.
 - The seven examples are our own. Gemini reads each of them once a day and that reading is kept, so an example opens fast. Nothing that a visitor adds is kept.
 - Each answer carries a `server-timing` header with the AI's time, the model and the number of tries, so slow reviews can be traced without seeing the text.
 - The key stays on the server and travels in a header, not in the address.
@@ -164,4 +208,4 @@ Two readers look at every message, and they may disagree. When the keyword rules
 
 ## Accessibility
 
-Each label has a word, a sign and a colour. Highlights differ by underline as well as colour. Everything works by keyboard. axe-core reports no problems on the paste screen, the chat, the reply box, the result of a reply, the link box, the client's pages, the check on later messages, a voice note, a picture and all four tabs, on desktop and phone sizes. We have not tested with a screen reader yet.
+Each label has a word, a sign and a colour. Highlights differ by underline as well as colour. Everything works by keyboard. axe-core reports no problems on the paste screen, the chat, the reply box, the result of a reply, the link box, the client's pages, the check on later messages, a claim, the list of projects, an answer that arrived, a voice note, a picture and all four tabs, on desktop and phone sizes. We have not tested with a screen reader yet.
