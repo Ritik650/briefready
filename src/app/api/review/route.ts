@@ -1,7 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { NextResponse } from "next/server";
 import { clientIn, readChat } from "@/lib/chat";
-import { EXAMPLES } from "@/lib/examples";
+import { AFTER, EXAMPLES } from "@/lib/examples";
 import { AiError, aiIsOn, readWithGemini } from "@/lib/gemini";
 import { mayUseAi, visitor } from "@/lib/limit";
 import { MAX_CHARS } from "@/lib/limits";
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
 
   const readable = hideContacts(text);
   let ai = null, reason = "";
-  const started = Date.now(), example = aiIsOn() && EXAMPLES.some((x) => x.text === text);
+  const started = Date.now(), example = aiIsOn() && !questions.length && (text === AFTER || EXAMPLES.some((x) => x.text === text));
   if (example || mayUseAi(visitor(req))) {
     try { ai = await (example ? readExample(readable, client) : readWithGemini(readable, { client, questions })); }
     catch (e) {
