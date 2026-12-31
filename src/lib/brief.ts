@@ -1,9 +1,9 @@
 import { check, isPoint } from "./check";
-import { DONE, keptPages, pageNames } from "./decisions";
+import { DONE, keptPages, PAGE_COUNT, pageNames, THIS_PAGE } from "./decisions";
 import { gloss } from "./hindi";
 import { bare, type Lang } from "./questions";
-import type { Field, Point, Question, Review } from "./types";
-import { languageOf } from "./words";
+import type { Field, Point, Question, Review, Span } from "./types";
+import { languageOf, REMOVE } from "./words";
 
 /** Where a line of the brief came from. This is not a label: "you" can never become "client". */
 export type From = "client" | "open" | "you";
@@ -12,7 +12,7 @@ export interface Line {
   /** The question this answers, the client's "yes" to it, and what they had said before. */
   asked?: string; yes?: string; was?: string;
 }
-export interface Item { id: string; text: string; from: From; start: From; quote: string; done: boolean; /** The client checked the finished work, and this is what they still miss. */ lacks?: string }
+export interface Item { id: string; text: string; from: From; start: From; quote: string; done: boolean; /** The client checked the finished work, and this is what they still miss. */ lacks?: string; /** When this point counts as finished: "a test order arrives". */ test?: string }
 export interface Ask extends Question { on: boolean }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -47,19 +47,27 @@ export function editLine(line: Line, text: string, message: string): Line {
   return { ...line, text, from: "you" };
 }
 
-const LEAD = /^(?:(?:we|i|they|it|the (?:site|website|app)|this (?:site|website))\s+(?:also\s+)?(?:will |would |should |must )?(?:need|want|require|like|have|has|include|be)(?:s)?(?: to)?(?: have)?\s+|(?:need|want|must have|should have|include|have|add)\s+|(?:the\s+)?(?:customers?|users?|visitors?|people|clients?|they|members?|students?|patients?|guests?)\s+(?:should|must|can|could|will|may|need to|want to)\s+(?:be able to\s+)?(?:also\s+)?)/i;
+const LEAD = /^(?:(?:we|i)(?:['’](?:d|ll))?\s+(?:also\s+)?(?:need|want|like|prefer)\s+(?:it|them|this)\s+(?=(?:in|as|with)\s)|(?:we|i|they|it|the (?:site|website|app)|this (?:site|website))(?:['’](?:d|ll))?\s+(?:also\s+)?(?:will |would |should |must )?(?:need|want|require|like|have|has|include|be)(?:s)?(?: to)?(?: have)?\s+|(?:(?:we|i)\s+)?(?:(?:need|want|looking for)\s+)?(?:someone|somebody|an? (?:developer|designer|freelancer|person))\s+(?:to|who can)\s+|(?:please\s+)?(?:give|send|provide|show|share with)\s+(?:us|me)\s+|(?:need|want|must have|should have|include|have|add)\s+|(?:the\s+)?(?:customers?|users?|visitors?|people|clients?|they|members?|students?|patients?|guests?)\s+(?:should|must|can|could|will|may|need to|want to)\s+(?:be able to\s+)?(?:also\s+)?)/i;
 /** "Can we also add a gift card page?" asks for a gift card page. */
 const PLEASE = /^(?:(?:can|could|would|will) (?:we|you|u)\s+|(?:please|pls|also|and)\s+)+(?:also\s+|please\s+)?(?:add|have|make|include|put(?: in)?|create|get|design|build|do)\s+/i;
 export const wishOf = (s: string) => trimLead(squash(s).replace(PLEASE, "").replace(/\s*\?+$/, ""));
 /** A tick-list item is the client's phrase without the run-up: "order cakes online". */
 const trimLead = (s: string) => cap(squash(s).replace(LEAD, "").replace(/^(?:a|an|the)\s+/i, ""));
 
-/** "a gift card page" is listed as "Gift card page". */
-const pageItem = (n: string) => `${cap(n.replace(/^(?:a|an|the)\s+(?=\S+\s)/i, "").replace(/\s+page$/i, "").replace(/\bfaqs?\b/i, "FAQ"))} page`;
+/** "a gift card page" is listed as "Gift card page". A contact form stays a contact form. */
+const pageItem = (n: string) => /^home ?page$/i.test(n) ? "Home page" : /\b(?:form|map|button|widget|calendar|feed)$/i.test(n) ? cap(n.replace(/^(?:a|an|the)\s+/i, "")) : `${cap(n.replace(/^(?:a|an|the)\s+(?=\S+\s)/i, "").replace(/\s+page$/i, "").replace(/\bfaqs?\b/i, "FAQ"))} page`;
 /** Deliverables from confirmed details only. What is still open is listed separately. */
 export function draftChecklist(r: Review): Item[] {
-  const items: Item[] = [];
-  const add = (text: string, from: From, quote = "") => { if (text && !items.some((i) => i.text.toLowerCase() === text.toLowerCase())) items.push({ id: `i${items.length}`, text, from, start: from, quote, done: false }); };
+  const items: Item[] = [], at = new Map<Item, Span>(), name = (s: string) => s.toLowerCase().replace(/\s+page$/, "");
+  const add = (text: string, from: From, quote = "", span?: Span) => {
+    if (!text || items.some((i) => name(i.text) === name(text))) return;
+    // "Donation page" and "donation page with Razorpay" are the same words of the client, so only the longer one is listed.
+    const within = (a: Span, b: Span) => a.start >= b.start && a.end <= b.end, twin = span && from === "client" ? items.find((i) => { const s = at.get(i); return s && (within(s, span) || within(span, s)); }) : undefined;
+    if (twin && within(span!, at.get(twin)!) && text.length <= twin.text.length) return;
+    const item: Item = twin ?? { id: `i${items.length}`, text, from, start: from, quote, done: false };
+    if (twin) Object.assign(twin, { text, quote }); else items.push(item);
+    if (span) at.set(item, span);
+  };
   const live = r.points.filter((p) => !p.excluded).map((p) => ({ ...p, quotes: named(p) }));
   // Hinglish has its own ways to list pages: "4 pages chahiye home classes fees or contact". The names stay the client's own words.
   const hindi = r.points.some((p) => p.quotes.some((q) => languageOf(q) === "hi"));
@@ -71,31 +79,40 @@ export function draftChecklist(r: Review): Item[] {
     return !off.some((q) => new RegExp(`(?<![\\p{L}])${name}(?: us| me)?(?:\\s+(?:page|section|tab)|$)`, "iu").test(q.trim()) && (/\bpages?\b/i.test(q) || q.split(/\s+/).length <= 4));
   };
   // "Make it 6 pages, add an FAQ page" after "Five pages: Home, Menu…": the five old names and the new one make six.
-  const kept = r.kind === "other" ? [] : keptPages(yes("pages"));
+  // For a logo or a video the job itself comes first, unless its parts are listed one by one: "3 banners and 1 intro video".
+  const job = yes("project")[0], parts = job && r.kind === "other" ? yes("pages").filter((p) => p.spans.some((s) => job.spans.some((x) => x.start <= s.start && s.end <= x.end))) : [];
+  if (job && r.kind === "other" && !parts.length) add(cap(job.quotes[0]), "client", job.quotes[0]);
+  const kept = r.kind === "other" ? [] : keptPages(yes("pages")), listed = r.kind !== "other" && yes("pages").some((p) => p.quotes.flatMap(pagesIn).length > 1);
   kept.filter(stays).forEach((n) => add(pageItem(n), "client", yes("pages").flatMap((p) => [...(p.was ?? []), ...p.quotes]).find((q) => q.toLowerCase().includes(n.toLowerCase()))));
   if (!kept.length) for (const p of yes("pages")) {
     const names = r.kind === "other" ? [] : p.quotes.flatMap(pagesIn);
-    if (names.length) names.filter(stays).forEach((n) => add(pageItem(n), "client", p.quotes.join(" ")));
-    else p.quotes.forEach((x) => add(cap(squash(x).replace(/^(?:a|an|the)\s+/i, "")), "client", x));
+    // "Redesign our homepage only" says more than "Home page".
+    // "Remove the old team page" is a job, and no page to build.
+    if (REMOVE.test(p.quotes[0]) || (names.length === 1 && THIS_PAGE.test(p.quotes[0]))) add(trimLead(p.quotes[0]), "client", p.quotes[0], p.spans[0]);
+    else if (names.length) names.filter(stays).forEach((n) => add(pageItem(n), "client", p.quotes.join(" "), names.length === 1 && p.spans.length === 1 ? p.spans[0] : undefined));
+    // "5 page site: Home, About…": the names say it all.
+    else p.quotes.forEach((x, i) => { if (!(listed && PAGE_COUNT.test(x) && x.split(/\s+/).length < 5)) add(trimLead(x), "client", x, p.asked ? undefined : p.spans[i]); });
   }
-  for (const f of ["functions", "payments"] as const) for (const p of yes(f)) p.quotes.forEach((x) => add(trimLead(x), "client", x));
+  for (const f of ["functions", "payments"] as const) for (const p of yes(f)) p.quotes.forEach((x, i) => add(trimLead(x), "client", x, p.asked ? undefined : p.spans[i]));
   for (const p of yes("done")) p.quotes.filter((x) => /source|figma|files?|documentation|training|hand/i.test(x) && DONE.test(x)).forEach((x) => add(trimLead(x), "client", x));
-  if (!items.length || r.kind === "other") yes("project").forEach((p) => add(cap(p.quotes[0]), "client", p.quotes[0]));
+  if (!items.length && job) add(cap(squash(job.quotes[0]).replace(/^(?:(?:i|we)\s+)?(?:urgently\s+)?(?:need|want|looking for)\s+(?:someone|somebody|an? \w+)\s+(?:to|who can)\s+/i, "")), "client", job.quotes[0]);
   for (const p of live) if (p.label !== "confirmed" && ["pages", "functions", "content", "payments"].includes(p.field))
     add(p.label === "unclear" ? `${p.title}: ${squash(p.quotes.join(", "))}` : p.title, "open", p.quotes.join(" "));
   return items;
 }
 
+/** "Order cakes online (done when a test order arrives)" */
+export const withTest = (i: Pick<Item, "text" | "test">, lang: Lang = "en") => `${squash(i.text)}${i.test?.trim() ? ` (${lang === "hi" ? "poora tab, jab" : "done when"} ${squash(i.test)})` : ""}`;
 /** What the client says yes to: the lines and the deliverables. Ticking something off does not change it. */
 export const agreedText = (d: { lines: Line[]; items: Item[] }) =>
-  [...d.lines.filter((l) => l.text.trim()).map((l) => `${l.title}: ${l.text}`), ...d.items.filter((i) => i.from !== "open" && i.text.trim()).map((i) => `- ${i.text}`)].join("\n").replace(/[ \t]+/g, " ");
+  [...d.lines.filter((l) => l.text.trim()).map((l) => `${l.title}: ${l.text}`), ...d.items.filter((i) => i.from !== "open" && i.text.trim()).map((i) => `- ${i.test?.trim() ? withTest(i) : i.text}`)].join("\n").replace(/[ \t]+/g, " ");
 
 export const SHOWN = 5;
 export const draftQuestions = (r: Review): Ask[] => r.questions.map((x, i) => ({ ...x, on: i < SHOWN }));
 
 // ---------- Text for the clipboard. Plain, so it pastes cleanly into WhatsApp, Gmail or a document.
 const list = (name: string, rows: string[]) => (rows.length ? `${name}\n${rows.join("\n")}` : "");
-const deliver = (items: Item[]) => items.filter((i) => i.from !== "open" && i.text.trim()).map((i) => `[${i.done ? "x" : " "}] ${squash(i.text)}${i.from === "you" ? " (added by us, please confirm)" : ""}`);
+const deliver = (items: Item[]) => items.filter((i) => i.from !== "open" && i.text.trim()).map((i) => `[${i.done ? "x" : " "}] ${withTest(i)}${i.from === "you" ? " (added by us, please confirm)" : ""}`);
 const later = (items: Item[]) => items.filter((i) => i.from === "open" && i.text.trim()).map((i) => `[ ] ${squash(i.text)}`);
 const chosen = (asks: Ask[]) => asks.filter((a) => a.on && a.text.trim()).map((a, i) => `${i + 1}. ${squash(a.text)}`);
 
@@ -145,7 +162,7 @@ export function confirmText({ lines, items, asks }: { lines: Line[]; items: Item
   const row = (l: Line) => `- ${l.asked && !l.yes && l.text.trim().split(/\s+/).length < 4 && !/\d/.test(l.text) ? `${bare(l.asked)} ` : `${squash(l.title)}: `}${quote(l)}`;
   return [
     t("Hi! This is what I understood. Please reply “yes” if it is right, or tell me what to change.", "Hi! Maine ye samjha hai. Sahi ho to “yes” bhej dijiye, warna bata dijiye kya badalna hai."),
-    list(t("What I will make:", "Isme ye banega:"), items.filter((i) => i.from !== "open" && i.text.trim()).map((i) => `- ${squash(i.text)}`)),
+    list(t("What I will make:", "Isme ye banega:"), items.filter((i) => i.from !== "open" && i.text.trim()).map((i) => `- ${withTest(i, lang)}`)),
     list(t("In your words:", "Aapke shabdon me:"), said.filter((l) => l.from === "client" && !no.includes(l) && !listed.has(l.field)).map(row)),
     list(t("Not included:", "Isme shamil nahi:"), no.map((l) => `- ${quote(l)}`)),
     list(t("I added this, please check:", "Ye maine joda hai, please check kijiye:"), said.filter((l) => l.from === "you").map((l) => `- ${squash(l.title) || t("Note", "Note")}: ${squash(l.text)}`)),

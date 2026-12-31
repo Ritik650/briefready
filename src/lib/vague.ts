@@ -21,18 +21,19 @@ export function vagueStyle(text: string, seen: Gloss, points: Point[], kind: Kin
   const free = outsideRefusals(points), found: { span: Span; why: string }[] = [];
   for (const v of VAGUE) for (const span of all(v.test, seen)) {
     const word = slice(text, span).toLowerCase();
-    if (/\b(?:not|nothing|no)(?: (?:too|very|so|that|really))?\s+$/i.test(text.slice(0, span.start))) continue; // "not too fancy" is no wish for it
+    // "Not too fancy" and "it doesn't have to be fancy" are no wish for it.
+    if (/\b(?:not|nothing|no|(?:doesn['’]?t|does not|don['’]?t|do not|need not|needn['’]?t) (?:\w+ ){0,3}?(?:be|look|anything|something))(?: (?:too|very|so|that|really|super))?\s+$/i.test(text.slice(0, span.start))) continue;
     if (free(span) && !found.some((x) => overlaps(x.span, span) || slice(text, x.span).toLowerCase() === word)) found.push({ span, why: v.why });
   }
   if (!found.length) return points;
   const spans = found.slice(0, 6).map((x) => x.span).sort((a, b) => a.start - b.start);
-  const same = points.find((p) => p.field === "look" && p.label === "unclear" && p.spans.some((s) => spans.some((t) => overlaps(s, t))));
-  return [...points.filter((p) => p !== same), { ...unclear("look", text, spans, new Set(found.map((x) => x.why)).size > 1 ? "Mean different things to different people" : found[0].why, kind), by: same?.by ?? "rules" }];
+  const same = points.filter((p) => p.field === "look" && p.label === "unclear" && p.spans.some((s) => spans.some((t) => overlaps(s, t))));
+  return [...points.filter((p) => !same.includes(p)), { ...unclear("look", text, spans, new Set(found.map((x) => x.why)).size > 1 ? "Mean different things to different people" : found[0].why, kind), by: same[0]?.by ?? "rules" }];
 }
 
 /** "Fast", "secure", "scalable": how would anyone check that it is done? */
 export function untestable(text: string, seen: Gloss, points: Point[], kind: Kind): Point[] {
-  const read = points.filter((p) => p.field === "done").flatMap((p) => p.spans);
+  const read = points.filter((p) => p.field === "done" || p.field === "deadline").flatMap((p) => p.spans);
   const spans = all(QUALITY, seen).filter(outsideRefusals(points)).filter((s) => !read.some((r) => overlaps(r, s))).slice(0, 3);
   return spans.length ? [unclear("done", text, spans, "Cannot be checked as written", kind)] : [];
 }

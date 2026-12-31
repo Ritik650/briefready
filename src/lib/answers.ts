@@ -104,7 +104,7 @@ function answerOnce(asked: Asked, text: string, at: Span, kind: Kind, message: s
   if (GENERAL.test(said)) return point("unclear", "Too general to build from");
   if (field === "hosting" && (yes || no || /\b(?:have|bought|got|own|don't|not|yes|no)\b/i.test(said))) return point("confirmed", "The client’s exact words");
   if (/\b(?:yes|haa?n)\b/i.test(own) && /\b(?:no|nahi)\b/i.test(own)) return point("unclear", "Says yes to one part and no to another");
-  if (field === "project" && !names(said)) return point("unclear", NO_THING);
+  if (field === "project" && !names(said) && !(/^(?:Is this a new website|Ye nayi website hai)/.test(asked.text) && !yes && !no && /[\p{L}\p{M}]{3,}/u.test(said))) return point("unclear", NO_THING);
   if (yes) return point("unclear", "A yes, but to which part?");
   if (no) return field === "payments" || field === "aftercare" || field === "functions"
     ? point("confirmed", "The client said no to this", { excluded: true, title: field === "payments" ? "Payments and logins" : "Not needed" })

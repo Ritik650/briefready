@@ -8,6 +8,7 @@ import { type Later, sortOut } from "./later";
 import { type Answers, layOut, type Link, type Sent } from "./link";
 import type { Event } from "./history";
 import { holds, isField, type Pact, type Verdict } from "./agree";
+import { testIn } from "./finish";
 import type { Media } from "./media";
 import { followUp, type Updated } from "./reply";
 import { questionsFor, writesHindi } from "./review";
@@ -134,7 +135,7 @@ function take(d: Draft, u: Updated, ai: Proposal[] | null): Draft {
   // A line you filled in yourself, and the client has now answered: your words move to a line of their own.
   const yours = edited.filter((e) => !fresh.some((l) => l.id === e.id) && e.text.trim() && !fresh.some((l) => l.field === e.field && l.from === "client" && l.text.toLowerCase().includes(e.text.trim().toLowerCase())))
     .map((e): Line => (e.field === "extra" ? e : { ...e, field: "extra", title: `${e.title}, your note`, from: "you", start: { text: "", from: "you" }, asked: undefined, was: undefined }));
-  const items = draftChecklist(review).map((i) => { const old = d.items.find((o) => (o.quote && o.quote === i.quote && same(o.text, i.text)) || same(o.text, i.text)); return old ? { ...i, done: old.done && i.from !== "open" } : i; });
+  const items = draftChecklist(review).map((i) => { const old = d.items.find((o) => (o.quote && o.quote === i.quote && same(o.text, i.text)) || same(o.text, i.text)); return old ? { ...i, done: old.done && i.from !== "open", ...(old.test === undefined ? {} : { test: old.test }) } : i; });
   const mine = d.items.filter((i) => i.start === "you" && i.text.trim() && !items.some((x) => same(x.text, i.text)));
   const { before: _, ...now } = d;
   return {
@@ -153,7 +154,7 @@ export function askWhich(d: Draft, t: TwoWays): Draft {
 export function inLanguage(d: Draft, lang: Lang): Draft {
   const texts = (l: Lang) => new Map([...questionsFor(d.review.points, d.words, d.review.kind, l), ...twoWays(d.review.points, d.words, l)].map((q) => [q.id, q.text]));
   const from = texts(d.lang), to = texts(lang);
-  return { ...d, lang, asks: d.asks.map((a) => (from.get(a.id) === a.text && to.has(a.id) ? { ...a, text: to.get(a.id)! } : a)) };
+  return { ...d, lang, items: d.items.map((i) => (i.test ? { ...i, test: testIn(i.test, lang) } : i)), asks: d.asks.map((a) => (from.get(a.id) === a.text && to.has(a.id) ? { ...a, text: to.get(a.id)! } : a)) };
 }
 
 export const loadDraft = () => readDraft(DRAFT_KEY);

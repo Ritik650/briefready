@@ -15,7 +15,7 @@ export type Kind = "site" | "app" | "other";
 export interface Span { start: number; end: number }
 
 /** Something the AI or the keyword rules think the client said. It has no label yet. */
-export interface Proposal { field: Field; quote: string; value?: string; at?: Span; by: "ai" | "rules"; stance?: Stance }
+export interface Proposal { field: Field; quote: string; value?: string; at?: Span; by: "ai" | "rules"; stance?: Stance; /** It stands on a list of what a page shows: "my name, what I do, 3 photos". */ listed?: boolean }
 /** What we know about words that did not arrive as text: which ones were spoken, and which ones two readers heard or read differently. */
 export interface Source { spoken: Span[]; doubts: { at: Span; why: string }[] }
 /** The AI's own view of what the client says about a point. Our code has a view too, and Confirmed needs both to agree. */
