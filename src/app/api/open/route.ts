@@ -17,7 +17,7 @@ const WHY: Record<string, string> = {
 };
 
 /** The two examples never change, so they are read once a day. Nothing that a visitor adds is ever kept. */
-const readExample = (name: string, kind: Opened["kind"], mime: string, data: string) => unstable_cache(() => readTwice(kind, mime, data), ["example-media-2", name], { revalidate: 86_400 })();
+const readExample = (name: string, kind: Opened["kind"], mime: string, data: string) => unstable_cache(() => readTwice(kind, mime, data), ["example-media-3", name], { revalidate: 86_400 })();
 
 /** Write down a voice note, or copy the text of a picture. What it settles is checked later, like any other message. */
 export async function POST(req: Request) {
