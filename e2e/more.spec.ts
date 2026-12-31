@@ -196,6 +196,7 @@ test("goes the whole way with both sides on one screen", async ({ page, isMobile
   await expect(side).toContainText("Step 2 of 5.");
   await page.getByRole("button", { name: "Show them the brief" }).click();
   await expect(phone.getByRole("main")).toContainText("Dark, with strong colours");
+  await expect(phone.getByText("Done when: a test order arrives")).toBeAttached();
   await phone.getByLabel("Your name").fill("Priya");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await phone.getByRole("link", { name: "Yes, this is right" }).click();
@@ -215,6 +216,7 @@ test("goes the whole way with both sides on one screen", async ({ page, isMobile
   // 5. The work is done, and the client checks it point by point.
   await page.getByRole("button", { name: "Ask for the final yes" }).first().click();
   await expect(phone.getByRole("heading", { level: 1 })).toHaveText("Your project is finished");
+  await expect(phone.getByText("Done when: a test order arrives")).toBeAttached(); // what to try stands at the point
   // The page that was paid for is on the list too.
   await expect(phone.getByRole("main")).toContainText("Gift card page");
   await phone.getByRole("button", { name: "Not yet: Gallery page" }).click();
@@ -296,4 +298,68 @@ test("asks the conversation, and gets their words or a plain no", async ({ page 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await field.press("Escape");
   await expect(page.getByRole("button", { name: "Paste their reply" })).toBeVisible();
+});
+
+test("the client's name is asked once, and never typed behind the buttons", async ({ page, browser }) => {
+  await example(page, "WhatsApp chat in Hinglish");
+  await tab(page, "Draft brief").click();
+  const brief = await makeLink(page, "Ask for their yes");
+  await page.getByRole("button", { name: "The client said yes" }).click();
+  await (await later(page, "Blog bhi chahiye")).getByRole("button", { name: "Send a price for it" }).click();
+  await page.getByLabel("Price for the extra work").fill("₹8,000");
+  const price = (await page.getByRole("link", { name: "See what they see" }).getAttribute("href"))!;
+
+  const phone = await (await browser.newContext({ viewport: { width: 360, height: 460 }, hasTouch: true })).newPage();
+  await phone.goto(brief);
+  const box = phone.getByLabel("Aapka naam");
+  await box.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight + 8)); // now it is behind the bar with the buttons
+  await phone.getByRole("button", { name: "Haan, ye sahi hai" }).click(); // no name yet, so the box gets the focus
+  await expect(box).toBeFocused();
+  await box.pressSequentially("Priya");
+  // What a finger would touch in the middle of the box is the box itself, not the bar with the buttons.
+  expect(await box.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el; })).toBe(true);
+  await phone.goto("about:blank");
+  await phone.goto(price);
+  await expect(phone.getByLabel("Aapka naam")).toHaveValue("Priya");
+  await expect(phone.getByRole("link", { name: "Haan, kar dijiye" })).toHaveAttribute("href", /Agreed%20by%20Priya|Priya/);
+  // The price is on the first screen.
+  expect((await phone.getByText("₹8,000", { exact: true }).boundingBox())!.y).toBeLessThan(460);
+  await phone.context().close();
+});
+
+test("gives every point a small test, and the client says yes to it as well", async ({ page, browser }) => {
+  await example(page, "Bakery website");
+  await tab(page, "Checklist").click();
+  await expect(page.getByLabel(/^Done when/)).toHaveCount(0); // nothing is filled in before you ask for it
+  await page.getByRole("button", { name: "Add the tests" }).click();
+  await expect(page.getByLabel("Done when: Order cakes online")).toHaveValue("a test order arrives");
+  await page.getByLabel("Done when: Home page").fill("my sister has read it");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await tab(page, "Draft brief").click();
+  const url = await makeLink(page, "Ask for their yes");
+
+  const theirs = await browser.newContext(), phone = await theirs.newPage();
+  await phone.goto(url);
+  await expect(phone.getByText("Done when: a test order arrives")).toBeVisible();
+  await phone.getByLabel("Language").selectOption("ta");
+  await expect(phone.getByText("ஒரு சோதனை ஆர்டர் வந்து சேர்ந்தால்")).toBeVisible();
+  await expect(phone.getByText("my sister has read it")).toBeVisible(); // your own words stay your own words
+  expect((await new AxeBuilder({ page: phone }).analyze()).violations).toEqual([]);
+  await phone.getByLabel("Language").selectOption("en");
+  await phone.getByLabel("Your name").fill("Priya");
+  const back = decodeURIComponent((await phone.getByRole("link", { name: "Yes, this is right" }).getAttribute("href"))!);
+  expect(back).toContain("- Order cakes online. Done when: a test order arrives");
+  await theirs.close();
+  // The yes comes home, and the agreed copy holds the tests.
+  await page.goto(back.match(/http\S+#y=\S+/)![0]);
+  await expect(page.getByRole("tabpanel")).toContainText("Priya agreed on");
+
+  // The window with the link offers the same with one press.
+  await another(page, "Coaching centre");
+  await tab(page, "Draft brief").click();
+  await page.getByRole("button", { name: "Ask for their yes" }).click();
+  const link = page.getByRole("link", { name: "See what they see" }), before = await link.getAttribute("href");
+  await page.getByRole("dialog").getByRole("button", { name: "Add the tests" }).click();
+  await expect(page.getByRole("dialog")).toContainText(/points have a small test|One point has a small test/);
+  expect(await link.getAttribute("href")).not.toBe(before);
 });
