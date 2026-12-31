@@ -14,6 +14,18 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 8. **`complete`** walks through the 12 decisions. Any with no point becomes Missing. Then `askAll` fills fixed question templates with the client's phrase and ranks them by what a wrong guess costs.
 9. **Browser** turns the result into an editable brief, checklist and questions, and saves them in `localStorage`.
 
+## A voice note or a picture
+
+1. **Browser** makes a picture smaller if it needs to, and posts the file to `/api/open`. The limit is 3 MB, and 3 minutes for a recording made on the page.
+2. **`readTwice`** sends the file to two Gemini models at the same time. Each one writes down what it hears or sees, on its own: the sentences with their second, or the messages with their side, name, time and place in the picture.
+3. **`doubts`** lines up both texts word by word. Spelling does not count, because nobody spells Hinglish the same way. "25 hazaar", "25k" and "25,000" are the same, and so are "12 March" and "March 12th". A different number, date, "no", "maybe" or "later" is a doubt, and so is a long stretch that only one of them has.
+4. **`layOutMedia`** makes a normal message or chat out of it. From here on it goes the way of every other message.
+5. **`unsettle`** runs after the quote check. A point with a doubt inside becomes Unclear: "Heard in two ways: “15 February” and “50 February”. Listen at 0:07". The user listens or looks, and taps what is right.
+
+The file itself stays in the browser (IndexedDB). It is there so that a point can play the second where it was said, or put a frame around the message on the picture.
+
+If only one model can read the file, there is nothing to compare, and the page says so.
+
 ## The reply
 
 A reply can be typed or tapped. The browser sends a typed reply to the same route, with the questions that were asked. `followUp` then runs in the browser:
@@ -35,9 +47,21 @@ A chat uses the same `answerPoint` for "How many pages?" and "5". A "yes" confir
 
 The brief remembers its links, so answers find their questions even when the questions have changed since. A client can open the link again: the same answer changes nothing, and a new one takes the place of the old one. After the client's yes, answers from the link are compared with the brief first, like any other message.
 
+## The client's yes
+
+1. **`makePact`** takes the brief as it stands: what will be made, the client's own words, what is not included, what the user added, and what is still open. It goes into a link, behind the `#`, like the questions.
+2. **`AgreePage`** shows it on the client's phone. They can change a line, add what is missing, or say yes with their name.
+3. Changes come back as answers and go through the same checks as typed words.
+4. A yes comes back as a message with the whole agreed text, the name, the date and a check code. The code is the first 60 bits of a SHA-256 of the words. `takeYes` works it out again from the brief that the user sent. If one word differs, the yes does not count.
+5. Both sides keep that message in their chat. `/agree` without a link checks any copy against its code, in the browser.
+
+The code shows that a copy was changed. It does not prove who said yes, and it is not a legal signature.
+
+Extra work goes the same way. `makeExtra` puts the new points, a price and a new date on the client's page. Only their yes brings it into the brief. If the brief changed in the meantime, the answer is not used, and the page says why.
+
 ## After the client's yes
 
-"The client said yes" keeps the exact text of the brief and the date. Edit a line, and the page says that the yes no longer covers it.
+The user can also mark the yes with "The client said yes", when it came by phone. Either way the exact text of the brief and the date are kept. Edit a line, and the page says that the yes no longer covers it.
 
 From then on `checkLater` runs a message through the same steps as a reply, but only shows the result. `settle` knows if a point is new, changes something or repeats it: "live by 15 Feb" repeats "15 February 2027", and "customers can order cakes online" repeats "customers should be able to order cakes online". `later.ts` sorts the points, looks for "same price", lists every part of the message that matched nothing, and writes the answer.
 
@@ -55,6 +79,10 @@ Two readers look at every message, and they may disagree. When the keyword rules
 | `src/lib/reply.ts` | Brings a reply or a chat into the review |
 | `src/lib/options.ts` | The ready answers for each kind of question |
 | `src/lib/link.ts` | Packs questions and answers into links, and reads them back |
+| `src/lib/twice.ts` | Compares what two models heard or read |
+| `src/lib/media.ts` | Turns a voice note or a picture into a message, and knows the second and the place of every quote |
+| `src/lib/store.ts` | Keeps the files in the browser |
+| `src/lib/agree.ts`, `code.ts` | The client's yes, the price for extra work, and the check code |
 | `src/lib/when.ts` | The days that "by Friday" or "before Diwali" can mean |
 | `src/lib/later.ts` | Sorts a message after the yes, and writes the answer |
 | `src/lib/file.ts` | Opens an exported chat, a Word file or a PDF in the browser |
@@ -67,7 +95,7 @@ Two readers look at every message, and they may disagree. When the keyword rules
 | `src/lib/brief.ts` | Brief, checklist, edit rule, copied text |
 | `src/lib/draft.ts` | Everything on screen, saved in the browser |
 | `src/lib/gemini.ts` | The only file that talks to the AI |
-| `src/app/api` | `review` does the work, `status` says which reader is on |
+| `src/app/api` | `review` does the work, `open` reads a voice note or a picture, `status` says which reader is on |
 | `src/components` | The screens |
 
 ## Main decisions
@@ -77,6 +105,8 @@ Two readers look at every message, and they may disagree. When the keyword rules
 **The AI's own wording is never shown.** The screen, the brief and the checklist use the client's phrase. A paraphrase cannot slip in, because there is no place for one.
 
 **"Not" and "maybe" are read from the clause, not the quote.** AI quotes are often too short: "a blog" from "Maybe a blog later". The check reads up to seven words back and three forward, inside the same clause, and widens the quote when it finds one.
+
+**Two models listen.** The quote check asks if the words are in the message. For a voice note, the message is what an AI wrote down. When it writes "50 February" for "15 February", the quote check is happy and wrong. So two models write it down, and where they differ nothing is Confirmed.
 
 **Hindi gets the same checks, not a second set.** The checks know English, so a Hindi clause is first turned into rough English: "login nahi chahiye" becomes "login not needed". Nobody sees that English. It only feeds the checks, and every position maps back to the client's own words. In Hindi the "no" stands at the end of the clause, so the check looks further ahead there and ties it to the words before it.
 
@@ -90,7 +120,7 @@ Two readers look at every message, and they may disagree. When the keyword rules
 
 **Rules and AI together.** Rules alone miss indirect wording. AI alone skips things and sometimes breaks. Together, a gap has to get past both.
 
-**No database, also for the link.** Client messages are private, so the link carries the questions and the answers itself. The price: the answers have to be opened in the browser that holds the brief, and there is no sync between devices.
+**No database, also for the links.** Client messages are private, so a link carries the questions, the answers or the brief itself. The price: links are long, answers have to be opened in the browser that holds the brief, and there is no sync between devices.
 
 **A ready answer is not read by the AI.** We wrote it, so we know what it means. That makes the usual round instant, free, and the same every time.
 
@@ -109,8 +139,11 @@ Two readers look at every message, and they may disagree. When the keyword rules
 | A link was cut off, or its answers belong to a brief that is not in this browser | The page says which of the two it is, and what to do |
 | The client's phone closes the page while WhatsApp is open | The answers are still there. They are kept in the client's own browser |
 | A PDF is a scan without text | The page says so, and asks to type or paste the words |
+| Only one of the two models can read a voice note or a picture | The text is used, and the page says that nothing was compared |
+| No model can read it, or the AI is off | The page says so, and asks to type or paste the words |
+| The words of an agreed copy were changed | The yes does not count, and the page says why |
 | We guess the wrong person as the client | The page asks "Who is the client?" before the review, and the answer can be changed |
-| More than 60 AI reviews in 10 minutes from one visitor | Keyword rules, with a notice |
+| More than 60 AI calls in 10 minutes from one visitor. A voice note or a picture counts as two | Keyword rules, with a notice. A file has to wait |
 | Text over 8,000 characters | How many characters to trim |
 | The message gives orders to the AI | It is read as ordinary text. Even if the AI obeys, the check still needs the client's words |
 | The browser cannot save | A warning to copy the brief before closing |
@@ -121,13 +154,14 @@ Two readers look at every message, and they may disagree. When the keyword rules
 - The page says where the text goes before it is sent.
 - Phone numbers and emails are masked before the AI call. Names and addresses are not.
 - The client's link holds the questions, your name and your WhatsApp number if you typed them. They stand behind the `#`, which browsers do not send. Anyone who has the link can read them.
-- Files are opened in the browser and never uploaded.
+- Chat, Word and PDF files are opened in the browser and never uploaded.
+- Voice notes and pictures go through our server to Google's Gemini. We cannot hide phone numbers or names in them, and the page says so. We do not keep them.
 - Messages are not stored or logged. Only the reason for an AI failure is logged.
-- The five examples are our own text. Gemini reads each of them once a day and that answer is kept, so an example opens fast.
+- The seven examples are our own. Gemini reads each of them once a day and that reading is kept, so an example opens fast. Nothing that a visitor adds is kept.
 - Each answer carries a `server-timing` header with the AI's time, the model and the number of tries, so slow reviews can be traced without seeing the text.
 - The key stays on the server and travels in a header, not in the address.
 - On Gemini's free tier, Google may use the text to improve its products. The page says so, unless `GEMINI_PAID=true` is set for a paid key.
 
 ## Accessibility
 
-Each label has a word, a sign and a colour. Highlights differ by underline as well as colour. Everything works by keyboard. axe-core reports no problems on the paste screen, the chat, the reply box, the result of a reply, the link box, the client's page, the check on later messages and all four tabs, on desktop and phone sizes. We have not tested with a screen reader yet.
+Each label has a word, a sign and a colour. Highlights differ by underline as well as colour. Everything works by keyboard. axe-core reports no problems on the paste screen, the chat, the reply box, the result of a reply, the link box, the client's pages, the check on later messages, a voice note, a picture and all four tabs, on desktop and phone sizes. We have not tested with a screen reader yet.
