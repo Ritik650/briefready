@@ -1,15 +1,20 @@
-import { DATE, DAY_OF, EVENT_DAY, gapIn, HINDI_EVENT, HOW_OFTEN, pageNames, SELF_EDIT, titleOf } from "./decisions";
+import { DATE, DAY_OF, EVENT_DAY, FIRST_LOOK, gapIn, HINDI_EVENT, HOW_OFTEN, pageNames, SELF_EDIT, titleOf } from "./decisions";
 import { gloss, plain } from "./hindi";
-import { clauseOf, clauses, locate, locateParts, sentences, slice, tidy } from "./text";
+import { clauseOf, clauses, locate, locateParts, locateRest, sentences, slice, tidy } from "./text";
 import type { Field, Kind, Point, Proposal, Rejected, Span } from "./types";
 import { BRANDS, daysIn, HAVE_NOT, HEDGE, languageOf, NEGATE, NOT_A_NO, NUM, numberForms, numbersIn, REFUSE, REMOVE, VAGUE } from "./words";
 
+/** "Don't know if website or Instagram is better". */
+export const UNSURE_WHAT = /\b(?:(?:not|un)(?: \w+)? ?sure|don['’]?t (?:\w+ )?know|do not know|no idea|confused|can['’]?t decide|undecided) (?:exactly |about )?(?:if|whether|what|which|between)\b/i;
+export const TAKEN_BACK = "Taken back later in the message";
 export const NOT_READ = "Not in English or Hindi, so please check this one yourself";
 /** Decisions where the sentence around a short quote may hold the answer. */
 const WIDEN = new Set<Field>(["content", "deadline", "done", "payments", "budget", "hosting", "aftercare"]);
 const AFTER_ONLY = /^(?:not (?:\w+ )?(?:need|want|requir|necess|import|includ)|isn'?t|is not|aren'?t|are not)/i;
 /** "Around 50 products", "Rs 40,000 or so": an estimate of a number, which is no doubt about the thing. */
 const ESTIMATE = new RegExp(`\\b(?:around|about|roughly|approx(?:imately)?)\\b(?=\\.?\\s*(?:(?:rs\\.?|inr|₹|\\$|usd|€|£|a|the|max(?:imum)?)\\s*)?(?:\\d|${NUM}\\b))|(?<=\\d\\S*\\s+(?:\\w+\\s+)?)or so\\b`, "i");
+/** "Maybe 20 products, a cart": the "maybe" is about the 20, and not about the cart. */
+const MAYBE_N = /\b(?:maybe|perhaps|possibly|probably)\b(?=\s+(?:about |around )?\d)/gi;
 /** "Not now, maybe later": the client has decided about now. */
 const LATER = /^(?:maybe|perhaps|possibly|probably|might|later|eventually|someday|in (?:the )?future|not decided)/i;
 /** Fields where a bare word in a list may still be refused at the end of it: "login, blog kuch nahi chahiye". */
@@ -20,6 +25,16 @@ const NOW = /\b(?:current(?:ly)?|existing|old|present|right now|at the moment)\b
 
 /** Words that may stand between a thing and its "nahi": "login ka option bhi abhi nahi chahiye". */
 const LINK = /^(?:of|also|now|some|only|for|to|the|a|it|that|option|system|feature|features?|button|page|section|and|such|very|is|all|sab|dono|both|type|jais[aie]|part|thing|jhanjhat|chakkar|tension|must|be|have|can|do|on|in|with|must)$/i;
+
+/** "For 3 months": how long a service runs. */
+const RUNS = new RegExp(`^for (?:the (?:next|first) |about |around )?(?:${NUM}|an?|a few|some)[\\s-]+(?:\\w+ )?(?:weeks?|months?|years?)$`, "i");
+/** "He will send it in 3 days" is about the text or the photos. */
+const THEY_SEND = /\b(?:i|we|he|she|they|(?:my|our|the) \w+)(?: will|['’]ll| can| shall| is going to| are going to) (?:\w+ )?(?:send|share|give|provide|bring|e?mail|whats ?app|upload|supply)\b/i;
+const BEFORE = /\b(?:before|by|until|till|in time for|ahead of) (?:(?:the|our|my|this) )?(?:\w+ ){0,2}?(?:on|of|from) (?:the )?\d/i;
+/** "Add dark mode to our existing React app": the new part is built where the old one is. */
+const EXTENDS = /\b(?:add|put|integrate|build|finish|complete|fix|extend|improve|update|connect)\w*\b[^.!?\n]{0,70}\b(?:to|into|in|on|for|of|with) (?:our|my|the|an?) (?:\w+ )?(?:existing|current)\b/i;
+/** "It runs on WordPress and we want to keep it." */
+const STAYS = /\b(?:keep(?:ing)? (?:it|this|that|using)|stay(?:ing)? (?:on|with)|stick(?:ing)? (?:with|to)|leave it (?:there|on))\b/i;
 
 interface Hit { word: string; start: number; end: number }
 /** Does a "not" or "maybe" in the clause reach the quote? Before it: yes. After it: only "X is not needed". */
@@ -33,8 +48,26 @@ function reach(re: RegExp, clause: string, from: number, to: number, after: RegE
   return null;
 }
 
+/** "Make my website better" is the whole job. "Website better" would be no English. */
+const BETTER = /^\W*(?:please |pls |can you )?(?:make|get) (?:my|our|the|this) [^.!?\n]{2,40}? (?:better|faster|nicer|prettier|modern|new again|responsive|professional|look [^.!?\n]{3,20}|work[^.!?\n]{0,20})\W*$/i;
+
+/** "Our website is slow and crashes": the client says what is wrong, and that is the job. */
+export const BROKEN = /\b(?:(?:web ?site|site|page|app|store|shop|checkout|form|login|it) (?:is|are|keeps?|does(?: not|n['’]?t)|has|gets|got|was|crashes|breaks|hangs|stopped)|(?:fix|repair|solve|debug)\w* .{0,40}\b(?:bugs?|errors?|issues?|problems?|crash\w*))\b/i;
+const HAS_ONE = /^\W*(?:i|we)(?:['’]ve)? (?:already |currently |now )?(?:have|got|own|run) (?:already )?(?:an?|our|my|one|the) (?:\w+ ){0,2}(?:web ?site|site|app|store|shop|blog|page)\b/i;
+
 /** "Build a modern website for our bakery, like X" is a "website for our bakery". The rest belongs to other decisions. */
 function trimProject(text: string, s: Span): Span {
+  const said = slice(text, s);
+  if (BETTER.test(said) || /^\W*(?:my|our) (?:\w+ )?\w+ (?:set up|fixed|repaired|redesigned|redone|updated|rebuilt|moved|migrated)\W*$|^\W*(?:my|our|the) (?:\w+ ){1,3}(?:wants?|needs?|requires?|is looking for)\b/i.test(said)) return s;
+  // "Our website is slow and crashes. Please fix it.", "I have a website but I want to add a blog": the job is in the words that follow.
+  const line = sentences(text).find((x) => x.start <= s.start && x.end >= s.end);
+  // The keyword rules find "website" alone, and the rest of the line says what is wrong with it.
+  const broken = !!line && (BROKEN.test(said) || (/^\W*(?:my|our|the) (?:\w+ )?$/i.test(text.slice(line.start, s.start)) && BROKEN.test(slice(text, line))));
+  if (line && (broken || HAS_ONE.test(said))) {
+    const next = broken ? sentences(text).find((x) => x.start >= line.end && /^\W*(?:please |pls |can you |could you |kindly )*(?:fix|repair|solve|help|sort|look into)\b/i.test(slice(text, x)) && slice(text, x).split(/\s+/).length < 9) : undefined;
+    const wide = { start: line.start, end: (next && text.slice(line.end, next.start).trim().length < 3 ? next : line).end };
+    if (slice(text, wide).split(/\s+/).length <= 24) return wide;
+  }
   let { start, end } = s;
   const cut = slice(text, s).search(/,\s|(?<!\bwould|['’]d)\s(?:like|similar to|but)\s/i);
   if (cut > 0) end = start + cut;
@@ -60,6 +93,8 @@ function trimProject(text: string, s: Span): Span {
 export function check(p: Proposal, text: string, kind: Kind = "site", readable = text, all = clauses(text)): Point | Rejected {
   // 1. The words must be in the message.
   const found: Span[] = p.at ? [p.at] : p.quote.split(/\s*(?:\.\.\.|…)\s*/).filter(Boolean).map((q) => locate(q, readable)).filter((s) => s !== null);
+  // "Finish the dashboard" from "finish the login and the dashboard": the thing itself is in the message, and so is the verb before it.
+  if (!found.length && p.field !== "project") found.push(...locateRest(p.quote, readable, all));
   const joined = found.length || p.field === "project" ? [] : locateParts(p.quote, readable);
   const spans = (found.length ? found : joined).map((s) => tidy(text, p.field === "project" ? trimProject(text, s) : s)).filter((s) => s.end > s.start);
   if (!spans.length) return { field: p.field, quote: p.quote, why: "These words are not in the message" };
@@ -67,6 +102,8 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   const whole = clauseOf(text, spans[0], all);
   // "link it" means nothing on its own, so show the thought it belongs to.
   if (spans.length === 1 && /^(?:[\w']+ ){0,2}(?:it|this|that|them|these|those)$/i.test(slice(text, spans[0]))) spans[0] = tidy(text, whole);
+  // "That I can change myself" belongs to the page it is about: "an offers page that I can change myself".
+  if (spans.length === 1 && p.field === "functions" && /^(?:that|which|where|whose|on|with)\s/i.test(slice(text, spans[0])) && slice(text, whole).split(/\s+/).length <= 14) spans[0] = tidy(text, { start: whole.start, end: Math.max(spans[0].end, whole.start) });
   const point = (label: Point["label"], why: string, over: Partial<Point> = {}): Point => {
     const at = over.spans ?? spans;
     return { id: `${p.field}-${at[0].start}`, field: p.field, title: titleOf(p.field, kind), label, spans: at, quotes: at.map((s) => slice(text, s)), why, by: p.by, ...over };
@@ -92,6 +129,7 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   // "Around 50 products, payment gateway": the "around" is about the number behind it, and about nothing else on the list. It leaves a number of pages or a date open, but 50 products are clear enough.
   const loose = p.field === "pages" || p.field === "deadline", before = clause;
   clause = clause.replace(new RegExp(ESTIMATE.source, "gi"), (m, at: number) => (loose && !/[,;]/.test(at < from ? before.slice(at, from) : before.slice(to, at)) ? m : blank(m)));
+  clause = clause.replace(MAYBE_N, (m, at: number) => (at < from && /[,;]/.test(before.slice(at, from))) || (!loose && /^\s+(?:about |around )?\d{2}/.test(before.slice(at + m.length))) ? blank(m) : m);
   // In Hindi the "no" stands at the end: "login aur payment nahi chahiye".
   const far = hindi ? 6 : 3, hedge = p.field === "project" ? null : reach(HEDGE, clause, from, to, "any", far);
   const refused = p.field === "project" ? null : reach(REFUSE, clause, from, to, hindi ? "any" : AFTER_ONLY, far);
@@ -106,18 +144,26 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   // "We have the copy, design is up to you" leaves the design to you, and not the copy.
   const free = clause.match(/[^,;]*\b(?:up to you|your call)\b/i), theirCall = !!free && free.index! < to && free.index! + free[0].length > from && (p.field === "look" || !/\b(?:design|look|style|theme|colou?rs?|layout)\b/i.test(free[0]));
   if (p.field !== "platform" && p.field !== "project" && (theirCall || /\byou decide\b/i.test(clause))) return point("unclear", "The client leaves this to you, so agree on it first", { spans: thought() });
-  if (reach(HAVE_NOT, clause, from, to, hindi ? "any" : /^$/, far) && !/\bneed|\bwant/i.test(clause)) return point("unclear", "The client does not have this yet", { spans: thought() });
+  if (reach(HAVE_NOT, clause, from, to, hindi ? "any" : /^$/, far) && !/\bneed|\bwant/i.test(clause)) return point("unclear", p.field === "budget" ? "No figure given" : "The client does not have this yet", { spans: thought() });
   if (no && hindi && !REFUSABLE.has(p.field) && p.field !== "pages") return point("unclear", gapIn(p.field, words(spans), kind, hindi) ?? "This may be a no, so please check", { spans: thought() });
   if (no) return hindi && p.stance === "wants"
     ? point("unclear", "This may be a no, so please check", { spans: thought() })
     : point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: thought() });
+  // "Serious, not flashy": the AI took "not flashy" as a no, and the words say so themselves.
+  if (p.stance === "refuses" && p.field !== "project" && !hindi && /^(?:not|nothing|never)\s+(?:\S+\s*){1,5}$/i.test(slice(text, spans[0]))) {
+    // "Not for images" alone does not say what: "You may use AI for writing but not for images" does.
+    const line = /^not (?:for|in|on|with|to|by|from|as)\b/i.test(slice(text, spans[0])) ? sentences(text).find((x) => x.start <= whole.start && x.end >= whole.end) : undefined;
+    if (line && slice(text, line).trim().split(/\s+/).length <= 18) return point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: [tidy(text, line)] });
+    return point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", ...(!/[,;]/.test(own) && own.trim().split(/\s+/).length < 9 && { spans: thought() }) });
+  }
   const not = p.field === "project" ? null : refused ?? reach(NEGATE, clause, from, to, hindi ? "any" : /^$/, far);
   if (not) return point("unclear", gapIn(p.field, words(spans), kind, hindi) ?? `The sentence around it says “${hindi ? slice(text, theirs(not)).toLowerCase() : "not"}”`, { spans: thought() });
   // "The blog" from "Remove the blog" would say the opposite, so the whole thought is shown.
   const gone = p.field === "project" ? null : reach(REMOVE, clause, from, to, hindi ? "any" : /^$/, far);
   if (gone && hindi && kind !== "other") return point("confirmed", "The client said no to this", { excluded: true, title: "Not needed", spans: thought() });
   if (gone && (gone.end <= from || gone.start >= to)) {
-    const [wide] = thought();
+    // "Fix the header, change the phone number and remove the team page": only the last part is about the page.
+    const [full] = thought(), wide = !hindi && gone.end <= from && full !== spans[0] ? tidy(text, { start: whole.start + gone.start, end: spans[0].end }) : full;
     return wide === spans[0] ? point("unclear", `The sentence around it says “${gone.word.toLowerCase()}”`) : check({ ...p, quote: own, at: wide, value: "" }, text, kind, readable, all);
   }
   if (REFUSABLE.has(p.field) && refusedAfter(text, whole)) return point("unclear", "The “no” after it may mean this too");
@@ -127,14 +173,30 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
 
   const day = p.field === "deadline" && clause.match(DAY_OF);
   if (day) return point("unclear", "The day of the event, not the day you need this", { spans: [tidy(text, theirs({ word: day[0], start: day.index!, end: day.index! + day[0].length }))] });
-  if (p.field === "deadline" && (EVENT_DAY.test(clause) || (hindi && eventDay(clause, from, to)))) return point("unclear", "The day of the event, not the day you need this", { spans: thought() });
+  // "Before the camp on 2 February" does say when.
+  if (p.field === "deadline" && !BEFORE.test(clause) && (EVENT_DAY.test(clause) || (hindi && eventDay(clause, from, to)))) return point("unclear", "The day of the event, not the day you need this", { spans: thought() });
 
+  if (p.field === "deadline" && THEY_SEND.test(clause)) return point("unclear", "The day they send you something, not the day it is due", { spans: thought() });
+  if (p.field === "deadline" && FIRST_LOOK.test(clause)) return point("unclear", "The day of a first look, not the day it must be finished", { spans: thought() });
+  if (p.field === "deadline" && RUNS.test(slice(text, spans[0]))) return point("unclear", "Says how long it runs, not when it is due");
   if (p.field === "deadline" && HOW_OFTEN.test(clause) && !DATE.test(clause)) return point("unclear", "Says how often, not when it is due", { spans: thought() });
 
   // 4. The words must answer the decision they are filed under, and not only with a vague word.
   let said = words(spans);
   // "WordPress pe hai abhi" is where the site is now.
-  const gap = gapIn(p.field, said, kind, hindi) ?? (p.field === "platform" && (hindi ? /\bon is\b/i.test(clause) : NOW.test(clause.slice(0, from)) && !/\b(?:to|into)\s+$/i.test(clause.slice(0, from))) ? "Says what is there now, not what to use" : null);
+  let gap = p.listed ? null : gapIn(p.field, said, kind, hindi) ?? (p.field === "platform" && (hindi ? /\bon is\b/i.test(clause) : NOW.test(clause.slice(0, from)) && !/\b(?:to|into)\s+$/i.test(clause.slice(0, from))) ? "Says what is there now, not what to use" : null);
+  if (p.field === "platform" && /there now/.test(gap ?? "")) {
+    const line = sentences(text).find((x) => x.start <= whole.start && x.end >= whole.end);
+    if (EXTENDS.test(clause)) gap = null;
+    else if (line && STAYS.test(text.slice(whole.end, line.end))) { gap = null; spans.splice(0, spans.length, tidy(text, { start: whole.start, end: line.end })); }
+  }
+  // "Website for customers" from "app for delivery boys, website for customers to track parcels": the rest of the item says what it does.
+  if (gap && p.field === "functions" && !hindi && /^(?:an? |the )?(?:\w+ )?(?:app|web ?site|portal|dashboard|panel)\b/i.test(slice(text, spans[0]))) {
+    const before = text.slice(whole.start, spans[0].start), after = text.slice(spans[0].end, whole.end), item = tidy(text, { start: whole.start + Math.max(before.lastIndexOf(","), before.lastIndexOf(";")) + 1, end: spans[0].end + (after.search(/[,;]/) < 0 ? after.length : after.search(/[,;]/)) });
+    if (item.start < spans[0].start !== item.end > spans[0].end && slice(text, item).split(/\s+/).length < 11 && !gapIn("functions", slice(text, item), kind)) { gap = null; spans.splice(0, spans.length, item); said = slice(text, item); }
+  }
+  // "Fast" alone says little. "We want to launch fast" is what the client wrote.
+  if (gap && p.field === "deadline" && !/\s/.test(slice(text, spans[0])) && own.trim().split(/\s+/).length <= 8) return point("unclear", gap, { spans: thought() });
   if (gap) {
     // The quote may be too short: "product photos" from "I will send product photos". Then show the whole thought.
     const wider = tidy(text, whole), sentence = words([wider]);
@@ -146,11 +208,16 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   // 5. No number may be added. The AI's own wording is never shown, but a wrong number means it misread the phrase.
   // A year from another line is fine: "1 February" in a message that also says "10 February 2027".
   const seen = `${said} ; ${spans.map((x) => slice(text, x)).join(" ")}`, known = [...numberForms(seen).flat(), ...daysIn(seen), ...(p.field === "pages" ? [String(pageNames(said).length)] : [])];
+  // "40k now and 20k after launch" is 60k together.
+  if (p.field === "budget") { const sums = numberForms(said).map((f) => Number(f.at(-1))), total = sums.reduce((a, b) => a + b, 0); if (sums.length === 2) known.push(String(total), String(total / 1000)); }
   const added = numberForms(p.value ?? "").find((forms) => !forms.some((n) => known.includes(n) || (/^20\d\d$/.test(n) && numbersIn(text).includes(n))));
   if (added) return point("unclear", `The AI read “${added[0]}” here, but the client did not write it`);
 
+  if (p.field === "project" && (p.stance === "unsure" || UNSURE_WHAT.test(said))) return point("unclear", "The client is not sure what they need");
   // 6. The AI also says if the client wants this, refuses it or is unsure. When the two readings differ, a person decides.
   if (p.field !== "project" && p.stance === "refuses") return point("unclear", "This may be a no, so please check");
+  // "Can you do it for 8000?" is an offer.
+  if (p.field === "budget" && /\b(?:can|could|would|will) (?:you|u|it|this|we|someone|anyone)\b[^.!?\n]{0,40}\b(?:for|in|under|within|at)\s+\D{0,4}\d/i.test(clause)) return point("confirmed", "The client’s exact words");
   if (p.field !== "project" && p.stance === "unsure" && (clause === before || p.field === "budget")) return point("unclear", "The client may not be sure, so please check");
   return point("confirmed", "The client’s exact words");
 }

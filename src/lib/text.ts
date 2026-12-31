@@ -66,6 +66,22 @@ export function locateParts(quote: string, text: string): Span[] {
   return out.length > 2 ? out : [];
 }
 
+/**
+ * "Finish the dashboard" for "finish the login and the dashboard": the AI repeated the verb and left out the first item.
+ * The end of its quote must be in the message as it stands, and the words before it must open the same list.
+ */
+export function locateRest(quote: string, text: string, all: Span[]): Span[] {
+  const words = [...quote.matchAll(/\S+/g)];
+  for (let i = 1; i < 3 && words.length > i && words.length < 9; i++) {
+    const lead = quote.slice(0, words[i].index).trim().toLowerCase(), rest = quote.slice(words[i].index);
+    const at = rest.replace(/^(?:the|an?|my|our)\s+/i, "").replace(/[^\p{L}]/gu, "").length > 3 ? locate(rest, text) : null;
+    if (!at || !/^[a-z' ]+$/.test(lead)) continue;
+    const before = text.slice(clauseOf(text, at, all).start, at.start).toLowerCase();
+    if (new RegExp(`\\b${lead}\\s+(?:(?!\\b(?:no|not|maybe|perhaps|but|or)\\b)[^.!?;\\n]){2,60}(?:,|\\band\\b|&)\\s*$`).test(before)) return [at];
+  }
+  return [];
+}
+
 export const slice = (text: string, s: Span) => text.slice(s.start, s.end);
 export const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end;
 
@@ -79,7 +95,7 @@ export function tidy(text: string, s: Span): Span {
   return { start, end: Math.max(start, end) };
 }
 
-const ENDS = /[.!?]+(?=\s|$)|[।॥]+|(?<=[a-z)])[.!?](?=[A-Z][a-z])|\n+|;|(?<=[a-z0-9.)])[-–•]\s+(?=[A-Z0-9])|(?<=[a-z0-9).])\.?[-•*]\s*(?=[A-Z][a-z]+ [a-z])|(?<!\b(?:duration|budget|deadline|timeline|time|pages|price|cost|platform|delivery|colou?rs?))\s[-–—•*]\s|(?:^|\s)\d{1,2}[.)]\s(?=\D)/g;
+const ENDS = /(?<!\b(?:Mrs?|Ms|Dr|Prof|Rs|Pvt|vs|approx|incl|excl|e\.g|i\.e))(?<!\bNo(?=\.\s?\d))[.!?]+(?=\s|$)|[।॥]+|(?<=[a-z)])[.!?](?=[A-Z][a-z])|\n+|;|(?<=[a-z0-9.)])[-–•]\s+(?=[A-Z0-9])|(?<=[a-z0-9).])\.?[-•*]\s*(?=[A-Z][a-z]+ [a-z])|(?<!\b(?:duration|budget|deadline|timeline|time|pages|price|cost|platform|delivery|colou?rs?))\s[-–—•*]\s|(?:^|\s)(?:(?<!\b(?:[Jj]an|[Ff]eb|[Mm]ar|[Aa]pr|[Mm]ay|[Jj]un|[Jj]ul|[Aa]ug|[Ss]ep|[Oo]ct|[Nn]ov|[Dd]ec)[a-z]*\s)1[.)]|(?<=(?:^|\s)1[.)]\s[\s\S]{1,800}\s)\d{1,2}[.)]|(?<=\n\s*)\d{1,2}[.)])\s(?=\D)/g;
 const SUBJECT = "we|i|i'm|i'll|we'll|we're|you|you'll|it|it's|they|he|she|there|my|our|customers?|users?|visitors?|clients?|people|need|want|must|should|please|pls|maybe|perhaps|ideally|preferably|budget|deadline|no|also";
 const BREAKS = new RegExp(
   [
@@ -90,9 +106,12 @@ const BREAKS = new RegExp(
     `\\sand\\s+(?=(?:we|i|you|it|they|there|please|my|our|customers?|users?|visitors?|no|maybe)\\b)`,
     // "Remove the About page and add a Team page": one goes and one comes.
     `\\sand\\s+(?=(?:instead )?(?:add|include|use|put)\\b)(?<=\\b(?:remove|delete|drop|take out|skip|leave out)\\b[^.!?\\n]{2,60}\\sand\\s+)`,
-    `\\s+(?=(?:also (?:need|want|we|i|please|add|it)|no|pls|please|need it|need this|want it)\\b)`,
+    // "We have no content" stays in one piece.
+    `\\s+(?=(?:also (?:need|want|we|i|please|add|it)|(?<!\\b(?:have|has|had|got|is|are|was|be|there['’]s|with|say|says|of|to|a|the)\\s+)no|pls|please|need it|need this|want it)\\b)`,
     // "No ads, works offline": a "no" with its thing ends at the comma when a verb follows.
     `(?<=(?:^|[\\s,(])no (?:[\\w-]+ ){0,2}[\\w-]+),\\s+(?=(?:works?|runs?|loads?|only|just|should|must|can|make|keep|show|add|include|use|give|send|(?:guests?|members?|patients?|students?|parents?|staff|buyers?|everyone) (?:pay|can|will|should|book|order|get|see))\\b)`,
+    // "Not a blog, a news section", "no online payment, cash only": the first one goes and the second one comes.
+    `(?<=\\b(?:not (?:an?|the)|no) (?:[\\w-]+ )?[\\w-]+),\\s+(?=(?:an?|just|only|rather|instead)\\s|[^,.!?;\\n]{2,40}\\s(?:only|instead|is (?:enough|fine|ok(?:ay)?))\\s*(?:[.,!?;\\n]|$))`,
     // "No budget fixed yet" and "our deadline is" stay in one piece.
     // So does "1 lakh budget", but in "need it in 3 weeks budget 20k" the budget is a new thought.
     `(?<!\\b(?:no|not|any|a|an|the|my|our|your|fixed|specific|tight|low|small|total|of|to|within|in|on|and|or|for|is)\\b)(?:(?<!(?:\\d|\\b(?:k|lakhs?|lacs?|thousand|crores?|rs|rupees|inr|usd|dollars|days?|weeks?|months?))\\.?)|(?=\\s+(?:budget|deadline)\\W*(?:is|will|can|of|around|about|under|max|approx|up ?to|rs|inr|by|\\d)))\\s+(?=(?:budget|deadline)\\b)`,

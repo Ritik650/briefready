@@ -8,6 +8,7 @@ It stays with the project, from the first message to the last yes:
 
 - Your client **answers by tapping** on a link, in one of **eight languages**. For "modern" they point at a picture. The answers appear in your brief by themselves.
 - Clear words can still be **two different jobs**. "Order online" can be a message to you, or a shop with a cart. The app says so, and offers the question.
+- Every point can say when it is finished: "Order cakes online, **done when** a test order arrives".
 - They **say yes on their own phone**, and you both keep the same dated copy.
 - Every **later message is checked** against that brief. "But we agreed on that!" is looked up in the chat, with the day it was said. Extra work gets a price before it starts.
 - When the work is done, they **check it point by point** and say the last yes.
@@ -82,6 +83,8 @@ A short answer is read with its question. "me" settles "Who gives the final yes?
 **The client's links** hold the questions, or the brief, behind the `#`. Browsers never send that part of an address to a server. So there is no account and no database. A tapped answer has one fixed meaning and needs no AI. Typed words go through the same ten checks.
 
 **The way back.** The answers open in WhatsApp as a message, and they also come back by themselves. They are locked on the client's phone (AES-GCM) with a key that stands only in the link. Our server passes on something that it cannot read, and forgets it when it is picked up, or after 12 hours. You can switch this off, and then only WhatsApp is used.
+
+**Done when.** 83% of the 250 real requests do not say when the work is finished. **Add the tests** gives each point a small one that anybody can try. They come from a fixed list, so no AI makes one up, and you can change every word. Where the list has nothing, the box stays empty. The client says yes to the points with their tests, and has them in hand for the last check.
 
 **The client's yes** is a message with the agreed brief, a name, the date and a check code. The code is worked out from the words. Change one word, and it no longer fits. Anyone can check a copy at [/agree](https://briefready-alpha-red.vercel.app/agree). It is a record that both sides hold, not a legal signature.
 
@@ -184,6 +187,7 @@ The Hindi, the later messages and the claims are our own, not from real clients,
 - Messages in other languages. A line in Marathi or Tamil is marked Unclear and never Confirmed. The client's page speaks these languages, but what they type there is shown as they wrote it, for you to check.
 - The translations of the client's page were made with AI. A native speaker has not read them yet.
 - "Two different jobs" knows five kinds of wishes. In the 250 English posts it spoke up in 9, so most messages do not get it.
+- "Done when" knows 26 kinds of points. In the 250 English posts it has a test for 476 of 886 points. You write the others yourself.
 - "Ask what was said" looks for words, not for meaning. It can miss a wish that was put in quite other words.
 - Both sides on one screen need a wide screen. On a phone, the client's page opens in a new tab.
 - "By Friday" stays Unclear. The link offers the days it can mean, and the client taps the right one.
@@ -197,6 +201,12 @@ The Hindi, the later messages and the claims are our own, not from real clients,
 - The numbers from 250 real requests come from English job posts of 2024. Indian clients on WhatsApp may forget other things.
 - The client's yes is a name on a page. We do not check who wrote it. The last yes is the client's own check, and nobody looks at the website itself.
 - The limit on AI calls per visitor is kept in memory on each server, so it is approximate.
+
+## What comes next
+
+1. **Check the finished website against the brief.** Paste its address, and every agreed point is looked up there. No tick without a proof that you can open.
+2. **Listen during a call.** The 12 decisions are ticked while you talk, and before you hang up you see what is still open.
+3. **Straight from WhatsApp.** BriefReady in the share list of an Android phone, for a voice note, a picture or a whole chat.
 
 ## Built with
 

@@ -26,7 +26,7 @@ export function stepOf(d: Draft, later: Later | null, url: string): Step {
     : { n: 3, text: "Both sides keep the same copy now. When your client writes again, close the phone and press “Check a later message”." };
   if (d.agreed) return later ? { n: 4, text: "The new part is not free work any more. Put a price on it.", button: `Send a price: ${TRIED.days} days at ${TRIED.rate}`, act: "price" }
     : { n: 3, text: "Both sides keep the same copy now. A week later the client writes again:", says: AFTER, button: "Check this message", act: "later" };
-  if (pact && !pact.got) return { n: 2, text: "This is the brief on their phone. Write a name at the end and say yes, or change a line first." };
+  if (pact && !pact.got) return { n: 2, text: "This is the brief on their phone. Every point says when it is done. Write a name at the end and say yes, or change a line first." };
   if (link && !link.got) return { n: 1, text: "You are the client now. Tap a few answers on the phone, then press “Send my answers”." };
   return { n: 2, text: pact ? "The change is in your brief. Now show it to them once more." : "The answers are in your brief, each with the question it belongs to. Now ask for a yes.", button: "Show them the brief", act: "brief" };
 }

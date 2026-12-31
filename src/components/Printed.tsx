@@ -1,4 +1,4 @@
-import { agreedText, because, type Item, type Line } from "@/lib/brief";
+import { agreedText, because, type Item, type Line, withTest } from "@/lib/brief";
 import type { Draft } from "@/lib/draft";
 
 /** The brief on paper. Hidden on screen, and the only thing that shows when the page is printed or saved as a PDF. */
@@ -13,7 +13,7 @@ export function Printed({ draft }: { draft: Draft }) {
       </tbody></table>
     </section>
   );
-  const ticks = (name: string, list: Item[]) => list.length > 0 && <section className="mt-5 break-inside-avoid"><h2 className="text-[13pt] font-bold">{name}</h2><ul className="mt-1">{list.map((i) => <li key={i.id}>{i.done ? "☑" : "☐"} {i.text}{i.from === "you" && " (added by us, please confirm)"}</li>)}</ul></section>;
+  const ticks = (name: string, list: Item[]) => list.length > 0 && <section className="mt-5 break-inside-avoid"><h2 className="text-[13pt] font-bold">{name}</h2><ul className="mt-1">{list.map((i) => <li key={i.id}>{i.done ? "☑" : "☐"} {withTest(i)}{i.from === "you" && " (added by us, please confirm)"}</li>)}</ul></section>;
   const send = asks.filter((a) => a.on && a.text.trim());
   return (
     <article className="hidden text-[10.5pt] leading-normal print:block">

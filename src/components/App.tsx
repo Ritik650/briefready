@@ -5,6 +5,7 @@ import { makeExtra, makeFinal, makePact, offerUrl, type Pact, readVerdict, type 
 import { agreedText } from "@/lib/brief";
 import { applyAnswers, applyReply, askedIn, changesIn, checkAnswers, checkLater, type Draft, DRAFT_KEY, loadDraft, newDraft, saveDraft, takeCheck, takeYes, typedIn } from "@/lib/draft";
 import { AFTER, EXAMPLES } from "@/lib/examples";
+import { withTests } from "@/lib/finish";
 import { logOf } from "@/lib/history";
 import type { Later } from "@/lib/later";
 import { type Answers, layOut, type Link, makeLink, newId, readAnswers, sheetUrl } from "@/lib/link";
@@ -146,7 +147,7 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     if (d.agreed) return compared({ ...checkAnswers(d, link, a, said), notice });
     const next = applyAnswers(d, link, a, said);
     show({ ...next, review: { ...next.review, notice } });
-    if (a.in) setNote(`Your client read the questions in ${tongueName(a.in)}, translated by AI. What they tapped is shown in the words of your link. What they typed is as they wrote it.`);
+    if (a.in && !phone) setNote(`Your client read the questions in ${tongueName(a.in)}, translated by AI. What they tapped is shown in the words of your link. What they typed is as they wrote it.`);
   };
   /** The client's yes, or what they want changed, from the brief page. */
   const hear = (d: Draft | null, v: Verdict) => {
@@ -222,10 +223,10 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
   /** The next step for one person who tries both sides. */
   const step = async (act: NonNullable<Step["act"]>) => {
     if (!draft) return;
-    const send = (p: Pact) => { change({ pacts: [p, ...(draft.pacts ?? [])].slice(0, 4) }); setPhone(offerUrl(location.origin, p, known())); };
+    const send = (p: Pact, c: Partial<Draft> = {}) => { change({ ...c, pacts: [p, ...(draft.pacts ?? [])].slice(0, 4) }); setPhone(offerUrl(location.origin, p, known())); };
     if (act === "own") write("");
     else if (act === "later") await reply(AFTER);
-    else if (act === "brief") { open("Draft brief"); send(makePact(draft)); }
+    else if (act === "brief") { const items = withTests(draft.items, draft.lang); open("Draft brief"); send(makePact({ ...draft, items }), { items }); }
     else if (act === "final") { open("Checklist"); send(makeFinal(draft)); }
     else if (later) send(makeExtra(draft, later, { price: "", date: "", ...workOut(draft, TRIED) }));
   };
