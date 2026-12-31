@@ -26,7 +26,7 @@ const CASES: [string, Kind, string[], string[]?][] = [
   ["Our school wants a parent portal. Attendance, marks, fee payment. Teachers upload marks, principal approves.", "app", ["✓ Must do: Attendance", "✓ Must do: marks", "✓ Must do: principal approves", "? Payments and logins: fee payment"], ["Finish line"]],
   ["Need a 2 minute explainer video for our app. Voice over in Hindi. Script is ready.", "other", ["✓ What to deliver: 2 minute explainer video", "✓ What to deliver: in Hindi", "✓ Text and images: Script is ready"]],
   ["I need a portfolio. Nothing fancy. Free hosting is fine.", "site", ["✓ Project: portfolio", "? Look and feel: Nothing fancy", "✓ Domain and hosting: Free hosting is fine"]],
-  ["Build a website for our NGO. We have no money for maintenance. Volunteers will update it.", "site", ["✓ After launch: Volunteers will update it", "✗ Not needed: no money for maintenance"]],
+  ["Build a website for our NGO. We have no money for maintenance. Volunteers will update it.", "site", ["✓ After launch: Volunteers will update it", "✗ Not needed: We have no money for maintenance"]],
   ["We need a job portal. Employers post jobs, candidates apply. Similar to Naukri but only for nurses.", "app", ["✓ Must do: Employers post jobs", "✓ Must do: candidates apply", "? Must do: Similar to Naukri", "✓ Audience: for nurses"]],
   ["Something like Airbnb but for farmhouses near Pune. Owners list, guests book.", "site", ["✓ Must do: Owners list", "✓ Must do: guests book", "? Look and feel: like Airbnb"], ["Project"]],
   ["Need social media management for my bakery, 12 posts a month. Budget 10k per month.", "other", ["✓ Project: social media management for my bakery", "✓ What to deliver: 12 posts", "✓ Budget: Budget 10k per month"], ["Deadline"]],
@@ -82,7 +82,7 @@ const LIVE: [string, [string, string, string?][], string[], string[]?][] = [
   ["Mere NGO ke liye website banani hai. Donation online chahiye, gallery bhi. Hindi aur English dono me. Budget 10-12 hazar.", [["project", "Mere NGO ke liye website banani hai"], ["payments", "Donation online chahiye"], ["functions", "gallery bhi"], ["budget", "10-12 hazar"]],
     ["✓ Payments and logins: Donation online chahiye", "✓ Must do: gallery bhi", "? Must do: Hindi aur English"], ["Pages"]],
   ["Website for a law firm: about, practice areas, team, contact. Partner approves everything. No stock photos please.", [["project", "Website for a law firm"], ["pages", "about, practice areas, team, contact"], ["done", "Partner approves everything"], ["content", "No stock photos please", "refuses"]],
-    ["✓ Pages: about, practice areas, team, contact", "✓ Finish line: Partner approves everything", "✗ Not needed: No stock photos please"], ["Page text"]],
+    ["✓ Pages: about, practice areas, team, contact", "✓ Finish line: Partner approves everything", "✗ Not needed: No stock photos please"], ["Text and images"]],
   // An estimate of the money stays a question when the AI hears a doubt in it.
   ["Hi, I need a website for my gym. Budget around 25k.", [["project", "website for my gym"], ["budget", "Budget around 25k", "unsure"]], ["? Budget: Budget around 25k"]],
 ];
