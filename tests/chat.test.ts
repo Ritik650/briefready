@@ -87,6 +87,7 @@ describe("a short answer in a chat belongs to the question before it", () => {
     ["Do you have a domain?", "yes, I already have one", "Domain and hosting"],
     ["Domain hai aapke paas?", "haan", "Domain and hosting"],
     ["Do you have a logo?", "yes", "Look and feel"],
+    ["Logo?", "haan", "Look and feel"],
     ["Do you have photos?", "yes, I will send them", "Text and images"],
     ["Do you need a login?", "no", "Not needed"],
     ["Do you need a blog?", "yes please", "Must do"],
@@ -97,6 +98,13 @@ describe("a short answer in a chat belongs to the question before it", () => {
   ])("%s %s", (q, a, title) => {
     const r = read(talk("Client: need a website for my yoga studio", `Me: ${q}`, `Client: ${a}`));
     expect(r.points.filter((p) => p.label === "confirmed" && p.field !== "project")).toMatchObject([{ title, asked: q }]);
+  });
+  // "And a domain?" "No": they have none. That does not make it "Not needed".
+  it.each([["Do you have a domain?", "no"], ["And a domain?", "no"], ["Domain?", "nahi"], ["Hosting?", "no"]])("%s %s: they have none yet", (q, a) => {
+    const r = read(talk("Client: need a website for my yoga studio", "Me: Do you have a logo?", "Client: yes", `Me: ${q}`, `Client: ${a}`));
+    expect(r.points.filter((p) => p.field === "hosting" && p.label !== "missing")).toMatchObject([{ label: "confirmed", title: "Domain and hosting", quotes: [a], asked: q }]);
+    expect(r.points.some((p) => p.excluded)).toBe(false);
+    expect(find(r, "look", "confirmed")).toHaveLength(1);
   });
   it.each([["Do you have a logo?", "no"], ["Do you have a logo?", "yes, but it is old"], ["Do you have a logo?", "maybe"]])("%s %s: nothing to go by yet", (q, a) => {
     const r = read(talk("Client: need a website for my yoga studio", `Me: ${q}`, `Client: ${a}`));
