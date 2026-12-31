@@ -64,6 +64,10 @@ const LIVE: [string, [string, string, string?][], string[], string[]?][] = [
   ["Need an e-commerce site for selling handmade jewellery, around 50 products, payment gateway, delivery across India, budget 40k, launch before Rakhi",
     [["project", "e-commerce site for selling handmade jewellery"], ["pages", "around 50 products", "unsure"], ["functions", "around 50 products, payment gateway, delivery across India"], ["payments", "payment gateway"], ["budget", "budget 40k"], ["deadline", "launch before Rakhi"]],
     ["✓ Payments and logins: payment gateway", "✓ Budget: budget 40k", "? Deadline: launch before Rakhi"], ["Pages"]],
+  // The same message on another day: this time the AI skipped the delivery. The keyword rules did not.
+  ["Need an e-commerce site for selling handmade jewellery, around 50 products, payment gateway, delivery across India, budget 40k, launch before Rakhi",
+    [["project", "e-commerce site for selling handmade jewellery"], ["pages", "around 50 products"], ["payments", "payment gateway"], ["budget", "budget 40k"], ["deadline", "launch before Rakhi"]],
+    ["✓ Must do: around 50 products", "? Must do: delivery across India", "✓ Payments and logins: payment gateway"], ["Pages"]],
   ["Hotel booking website, 12 rooms, calendar, payment by card and UPI, admin panel to change prices, in English and Hindi, finish by end of January",
     [["project", "Hotel booking website"], ["pages", "12 rooms"], ["functions", "calendar"], ["functions", "admin panel to change prices"], ["content", "in English and Hindi"], ["payments", "payment by card and UPI"], ["deadline", "finish by end of January"]],
     ["✓ Must do: 12 rooms", "✓ Must do: in English and Hindi", "✓ Deadline: finish by end of January"], ["Pages", "Text and images"]],
