@@ -64,12 +64,25 @@ const LIVE: [string, [string, string, string?][], string[], string[]?][] = [
   ["Need an e-commerce site for selling handmade jewellery, around 50 products, payment gateway, delivery across India, budget 40k, launch before Rakhi",
     [["project", "e-commerce site for selling handmade jewellery"], ["pages", "around 50 products", "unsure"], ["functions", "around 50 products, payment gateway, delivery across India"], ["payments", "payment gateway"], ["budget", "budget 40k"], ["deadline", "launch before Rakhi"]],
     ["✓ Payments and logins: payment gateway", "✓ Budget: budget 40k", "? Deadline: launch before Rakhi"], ["Pages"]],
+  // The same message on another day: this time the AI skipped the delivery. The keyword rules did not.
+  ["Need an e-commerce site for selling handmade jewellery, around 50 products, payment gateway, delivery across India, budget 40k, launch before Rakhi",
+    [["project", "e-commerce site for selling handmade jewellery"], ["pages", "around 50 products"], ["payments", "payment gateway"], ["budget", "budget 40k"], ["deadline", "launch before Rakhi"]],
+    ["✓ Must do: around 50 products", "? Must do: delivery across India", "✓ Payments and logins: payment gateway"], ["Pages"]],
   ["Hotel booking website, 12 rooms, calendar, payment by card and UPI, admin panel to change prices, in English and Hindi, finish by end of January",
     [["project", "Hotel booking website"], ["pages", "12 rooms"], ["functions", "calendar"], ["functions", "admin panel to change prices"], ["content", "in English and Hindi"], ["payments", "payment by card and UPI"], ["deadline", "finish by end of January"]],
     ["✓ Must do: 12 rooms", "✓ Must do: in English and Hindi", "✓ Deadline: finish by end of January"], ["Pages", "Text and images"]],
   ["I run a clinic. Patients should book an appointment and get a reminder on WhatsApp. Doctors: 3. Not sure about online payment yet. Maybe Hindi version later.",
     [["project", "I run a clinic"], ["pages", "Maybe Hindi version later", "unsure"], ["functions", "Patients should book an appointment"], ["functions", "get a reminder on WhatsApp"], ["payments", "Not sure about online payment yet", "unsure"]],
     ["? Project: I run a clinic", "? Must do: Maybe Hindi version later", "? Payments and logins: Not sure about online payment yet"], ["Pages"]],
+  // The project takes the whole sentence, so it is no function as well. And then the shop question is asked.
+  ["I want a website to sell my mom's pickles. UPI payment only.", [["project", "website to sell my mom's pickles"], ["payments", "UPI payment only"]], ["✓ Project: website to sell my mom's pickles", "✓ Payments and logins: UPI payment only"], ["What it must do", "Pages"]],
+  ["Need simple landing page for our startup, 1 page, waitlist form. We have the copy, design is up to you.", [["project", "landing page for our startup"], ["pages", "1 page"], ["functions", "waitlist form"], ["content", "We have the copy"], ["look", "design is up to you"]],
+    ["✓ Page text: We have the copy", "? Look and feel: We have the copy, design is up to you"], ["Finish line", "Images"]],
+  // A second language at the end of a list, which the AI skipped twice.
+  ["Mere NGO ke liye website banani hai. Donation online chahiye, gallery bhi. Hindi aur English dono me. Budget 10-12 hazar.", [["project", "Mere NGO ke liye website banani hai"], ["payments", "Donation online chahiye"], ["functions", "gallery bhi"], ["budget", "10-12 hazar"]],
+    ["✓ Payments and logins: Donation online chahiye", "✓ Must do: gallery bhi", "? Must do: Hindi aur English"], ["Pages"]],
+  ["Website for a law firm: about, practice areas, team, contact. Partner approves everything. No stock photos please.", [["project", "Website for a law firm"], ["pages", "about, practice areas, team, contact"], ["done", "Partner approves everything"], ["content", "No stock photos please", "refuses"]],
+    ["✓ Pages: about, practice areas, team, contact", "✓ Finish line: Partner approves everything", "✗ Not needed: No stock photos please"], ["Page text"]],
   // An estimate of the money stays a question when the AI hears a doubt in it.
   ["Hi, I need a website for my gym. Budget around 25k.", [["project", "website for my gym"], ["budget", "Budget around 25k", "unsure"]], ["? Budget: Budget around 25k"]],
 ];
