@@ -60,7 +60,7 @@ function elsewhere(field: Field, said: string): boolean {
   return Object.values(is).some(Boolean);
 }
 /** "My sister will send both" is about the text and photos, "they can book a table" is about what the site must do. */
-export const SENDS = /\b(?:i|we|you|he|she|(?:my|our) \w+)(?:'ll| will| can) (?:send|give|write|provide|share|supply|arrange)\b/i;
+export const SENDS = /\b(?:i|we|you|he|she|(?:my|our) \w+(?: \w+)?)(?:'ll| will| can) (?:send|give|write|provide|share|supply|arrange)\b/i;
 const CAN = /\b(?:they|people|(?:my |our |the )?(?:customers?|users?|visitors?|clients?|patients?|students?|members?|guests?|parents?)) (?:can|could|should|must|need to|want to|will be able to)\b(?! (?:check|approve|pay))/i;
 
 /**
@@ -198,13 +198,15 @@ export function chatAnswers(text: string, own: string, chat: Chat, client: strin
     if (!head) return;
     if (/^\s*\?/.test(answer.slice(head.end)) && answer.split(/\s+/).length < 4) return; // "ok?" asks, it does not agree
     const lead = slice(answer, head), after = rest.length ? answer.slice(head.end) : "";
-    // "Yes, but not online payment" agrees to something. We cannot be sure to what, so all of it stays open.
-    const but = BUT.test(after) && YES.test(lead), later = LATER.test(lead) || LATER.test(answer), yes = YES.test(lead) || (YES_AND.test(lead) && !new RegExp(`${HEDGE.source}|${NEGATE.source}`, "i").test(lead) && !OPEN.test(lead)), no = later || (NO.test(lead) && !BUT.test(after));
     // The last thing that was asked is what the answer is about.
     const asked = chat.turns.slice(first, i).flatMap((t) => sentences(slice(text, t)).map((s) => ({ start: t.start + s.start, end: t.start + s.end + (text[t.start + s.end] === "?" ? 1 : 0) })));
     let last = asked.length - 1;
     while (last >= 0 && !/\?\s*$/.test(slice(text, asked[last]))) last--;
     const q = last >= 0 ? slice(text, asked[last]).trim() : "", topics = TOPICS.filter(([, re]) => re.test(q));
+    // "Will parents pay the fees online?" "Haan online": a word from the question adds nothing to the yes. In "online or cash?" it is the answer.
+    const bareLead = /\b(?:or|ya)\b|\bया\b/i.test(q) ? lead : lead.replace(/[\p{L}\p{M}]{3,}/gu, (w) => (q.toLowerCase().split(/[^\p{L}\p{M}]+/u).includes(w.toLowerCase()) ? " " : w));
+    // "Yes, but not online payment" agrees to something. We cannot be sure to what, so all of it stays open.
+    const but = BUT.test(after) && YES.test(lead), later = LATER.test(lead) || LATER.test(answer), yes = YES.test(lead) || YES.test(bareLead) || (YES_AND.test(lead) && !new RegExp(`${HEDGE.source}|${NEGATE.source}`, "i").test(lead) && !OPEN.test(lead)), no = later || (NO.test(lead) && !BUT.test(after));
     // "Do you have a domain?" "No" says what the client has, not what they want.
     const have = HAVE_IT.test(q) || /^\W*(?:and|aur|or)?\s*(?:a|an|any|the)?\s*(?:logo|brand colou?rs?|domain|hosting)(?: (?:name|and hosting|or hosting))?\W*$/i.test(q);
     if (no && have) {

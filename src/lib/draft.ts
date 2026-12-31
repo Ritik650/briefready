@@ -1,10 +1,12 @@
 import type { Asked } from "./answers";
 import { type Ask, draftBrief, draftChecklist, draftQuestions, type Item, type Line } from "./brief";
 import { clientOnly, readChat } from "./chat";
+import { casesOf } from "./claim";
 import { titleOf } from "./decisions";
 import type { Lang } from "./questions";
 import { type Later, sortOut } from "./later";
 import { type Answers, layOut, type Link, type Sent } from "./link";
+import type { Event } from "./history";
 import { holds, isField, type Pact, type Verdict } from "./agree";
 import type { Media } from "./media";
 import { followUp, type Updated } from "./reply";
@@ -15,6 +17,8 @@ import { dayFrom } from "./when";
 /** Everything on screen. It is saved in this browser only and never sent anywhere. */
 export interface Draft {
   v: 2;
+  /** Which brief this is, and when it was last changed. One browser can hold several. */
+  id?: string; at?: number;
   /** The whole conversation: the first message, or a chat, and every reply after it. */
   text: string;
   /** The same text with only the client's words left. In a chat the other person's lines are blank. */
@@ -30,6 +34,8 @@ export interface Draft {
   pacts?: Pact[];
   /** The client said yes to exactly this text, on this day. With a name and a code when they said it themselves, on the link. */
   agreed?: { on: string; text: string; by?: string; code?: string };
+  /** What happened when. It is worked out from the steps themselves. */
+  log?: Event[];
   /** The brief before the last reply, for Undo. */
   before?: Draft;
 }
@@ -87,7 +93,7 @@ export function takeYes(d: Draft, p: Pact, v: Verdict): Draft | null {
   if (!holds(p, v)) return null;
   const pacts = (d.pacts ?? []).map((x) => (x.id === p.id ? { ...x, got: v.code, next: undefined } : x)), agreed = { on: v.on, text: p.text, by: v.by, code: v.code };
   if (!p.next) return { ...d, pacts, agreed };
-  return { ...p.next, before: undefined, changes: [], lines: p.next.lines.map((l) => (l.id === `extra-${p.id}` ? { ...l, note: `${v.by} said yes on ${v.on}, check code ${v.code}` } : l)), links: d.links, pacts, agreed };
+  return { ...p.next, id: d.id, log: d.log, before: undefined, changes: [], lines: p.next.lines.map((l) => (l.id === `extra-${p.id}` ? { ...l, note: `${v.by} said yes on ${v.on}, check code ${v.code}` } : l)), links: d.links, pacts, agreed };
 }
 /** What the client typed on the link, for the AI. Ready answers and days from the calendar have one meaning, so they are not sent. */
 export function typedIn(link: Link, a: Answers): string {
@@ -97,7 +103,10 @@ export function typedIn(link: Link, a: Answers): string {
 /** A message after the yes. It is compared with the brief first. Nothing changes until the person says so. */
 export function checkLater(d: Draft, message: string, ai: Proposal[] | null, client = d.client, arrived?: Arrived): Later {
   const u = followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, message, [], ai, client, undefined, true, arrived?.from);
-  return { ...sortOut(u), next: withMedia(take(d, u, ai), arrived) };
+  const sorted = sortOut(u);
+  // "We agreed on UPI" is no new wish when the brief really says it.
+  const cases = casesOf(d, message, sorted.rows, sorted.unread), right = (id: string) => cases.some((c) => c.row === id && c.agreed), rows = sorted.rows.map((r) => (right(r.id) ? { ...r, kind: "agreed" as const } : r));
+  return { ...sorted, rows, unread: sorted.unread.filter((u) => !cases.some((c) => !c.row && c.agreed && u.includes(c.what))), cases, next: withMedia(take(d, u, ai), arrived) };
 }
 
 function take(d: Draft, u: Updated, ai: Proposal[] | null): Draft {
@@ -128,17 +137,18 @@ export function inLanguage(d: Draft, lang: Lang): Draft {
   return { ...d, lang, asks: d.asks.map((a) => (from.get(a.id) === a.text && to.has(a.id) ? { ...a, text: to.get(a.id)! } : a)) };
 }
 
-export function loadDraft(): Draft | null {
+export const loadDraft = () => readDraft(DRAFT_KEY);
+export function readDraft(key: string): Draft | null {
   try {
-    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
+    const d = JSON.parse(localStorage.getItem(key) ?? "null");
     const ok = (d?.v === 1 || d?.v === 2) && typeof d.text === "string" && Array.isArray(d.review?.points) && [d.lines, d.items, d.asks].every(Array.isArray);
     return ok ? { words: d.text, lang: "en", replies: [], changes: [], ...d, v: 2 } : null;
   } catch { return null; }
 }
 /** False when the browser refuses to save, for example in a private window. */
-export function saveDraft(d: Draft | null): boolean {
+export function saveDraft(d: Draft | null, key = DRAFT_KEY): boolean {
   try {
-    if (d) localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); else localStorage.removeItem(DRAFT_KEY);
+    if (d) localStorage.setItem(key, JSON.stringify(d)); else localStorage.removeItem(key);
     return true;
   } catch { return false; }
 }

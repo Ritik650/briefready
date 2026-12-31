@@ -78,3 +78,10 @@ export function clientOnly(text: string, chat: Chat, client: string): string {
   for (const t of chat.turns) if (t.who === client) { out += blank(text.slice(at, t.start)) + text.slice(t.start, t.end); at = t.end; }
   return out + blank(text.slice(at));
 }
+
+const STAMP = new RegExp(`(?:${DATE},?\\s+${TIME})|(?:${TIME},?\\s+${DATE})|${TIME}`, "i");
+/** The date and the time in front of a message, just as the chat shows them. Empty when there are none. */
+export function stampOf(text: string, t: Span): string {
+  const head = text.slice(text.lastIndexOf("\n", t.start - 1) + 1, t.start);
+  return head.match(STAMP)?.[0].replace(/\s+/g, " ") ?? "";
+}

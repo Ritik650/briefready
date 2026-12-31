@@ -5,7 +5,7 @@ export type Way =
   | "project" | "pages" | "screens" | "deliver" | "count" | "onepage" | "do" | "shop" | "else" | "now"
   | "writer" | "photos" | "both" | "indesign" | "date" | "match" | "final" | "pay" | "paylogin"
   | "like" | "examples" | "brand" | "who" | "phones" | "platform" | "budget" | "setup" | "hosting" | "update"
-  | "which" | "suggest" | "text";
+  | "which" | "suggest" | "text" | "style";
 
 /** What a tap means. "with" is a yes to the client's earlier words, so both are shown together. "full" ends a list that said "etc". `open` says why it is not settled. */
 export type Means = "yes" | "with" | "later" | "no" | "full" | { open: string };
@@ -54,7 +54,15 @@ const TABLE: Record<Way, { rows: Row[]; many?: boolean; date?: boolean; hint?: [
   which: { rows: [], hint: ["Something else", "Kuch aur"] },
   suggest: { rows: [["Yes, please suggest", "Haan, suggest kijiye", { open: "The client waits for your suggestion" }]], hint: ["Or tell us what you want", "Ya bataiye aapko kya chahiye"] },
   text: { rows: [] },
+  // "Modern" is a different picture in every head. So the client's page draws these, and the client points at one.
+  style: { rows: [
+    ["Light and open, with one big photo", "Safed aur khula, ek badi photo ke saath"], ["Dark, with strong colours", "Dark, gehre rangon ke saath"], ["Colourful and playful", "Rang-biranga aur mazedaar"],
+    ["Elegant, with classic letters", "Elegant, classic akshar ke saath"], ["Many products with prices", "Bahut saare products, price ke saath"], ["Plain, mostly text", "Seedha-saadha, zyada text"],
+    ["I will send examples", "Hum examples bhejenge", { open: "The client will send examples" }], ["Please suggest a style", "Aap suggest kijiye", YOU_DECIDE],
+  ], hint: ["Or paste a link you like", "Ya pasand ki site ka link"] },
 };
+/** How many of the first answers have a picture. */
+export const PICTURED: Partial<Record<Way, number>> = { style: 6 };
 
 /** In a link, a kind is its place in the table. So a new kind goes at the end as well. */
 export const WAYS = Object.keys(TABLE) as Way[];
