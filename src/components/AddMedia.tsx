@@ -71,6 +71,40 @@ export function AddButton({ add, busy, onReady }: { add: Adding; busy: boolean; 
   );
 }
 
+const LONGEST = 180;
+/** Speak the request, or let the client speak it. It takes the same way as a voice note. */
+export function RecordButton({ add, busy }: { add: Adding; busy: boolean }) {
+  const [can, setCan] = useState(false), [seconds, setSeconds] = useState(-1), rec = useRef<MediaRecorder | null>(null);
+  useEffect(() => { setCan(typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia); return () => { if (rec.current?.state === "recording") { rec.current.ondataavailable = null; rec.current.stop(); } }; }, []);
+  useEffect(() => {
+    if (seconds < 0) return;
+    if (seconds >= LONGEST) return rec.current?.stop();
+    const t = setTimeout(() => setSeconds(seconds + 1), 1000);
+    return () => clearTimeout(t);
+  }, [seconds]);
+  if (!can) return null;
+  const start = async () => {
+    add.setProblem("");
+    const sound = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+    if (!sound) return add.setProblem("The browser did not let us use the microphone. You can add a voice note as a file.");
+    const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t)), parts: Blob[] = [];
+    const r = new MediaRecorder(sound, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 24_000 });
+    r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+    r.onstop = () => {
+      sound.getTracks().forEach((t) => t.stop());
+      setSeconds(-1);
+      const kind = r.mimeType.split(";")[0];
+      if (parts.length) void add.load(new File(parts, `recording.${kind.includes("mp4") ? "m4a" : kind.includes("ogg") ? "ogg" : "webm"}`, { type: kind }));
+    };
+    rec.current = r;
+    r.start();
+    setSeconds(0);
+  };
+  return seconds < 0
+    ? <button type="button" className="btn btn-side" disabled={busy || !!add.reading} onClick={start}>Record</button>
+    : <button type="button" className="btn btn-main" onClick={() => rec.current?.stop()}><span aria-hidden className="mr-2 size-2.5 rounded-[2px] bg-white" />Stop recording, {clock(seconds)}</button>;
+}
+
 /** The voice notes and pictures that were added, and the places where two readers disagree. */
 export function AddedList({ add, sound }: { add: Adding; sound: RefObject<HTMLAudioElement | null> }) {
   return <>{add.added.map((a) => <One key={a.id} a={a} sound={sound} onSettle={(n, second) => add.settle(a.id, n, second)} />)}</>;

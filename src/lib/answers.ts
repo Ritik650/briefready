@@ -20,6 +20,8 @@ const FILL = "(?:[\\s,]*(?:please|pls|all (?:good|fine|ok(?:ay)?|set|clear|right
 /** A whole answer that only says yes, or only says no. */
 const YES = new RegExp(`^\\W*(?:yes|yeah|yep|yup|ya|sure|ok(?:ay)?|correct|right|exactly|done|fine|perfect|agreed|confirmed|of course|definitely|go ahead|sounds good|(?:that )?works(?: for me)?|(?:no|koi) (?:problem|issues?|worries|dikkat)(?: nahi)?|haa?n+|ha|han ji|ji(?: haa?n)?|bilkul|the+k(?: hai)?|thik(?: hai)?|sahi(?: hai)?|chaleg[ai]|हाँ|हां|जी|ठीक है|बिल्कुल|चलेगा|👍|👌|✅)${FILL}[\\s.!,]*$`, "iu");
 const NO = /^\W*(?:no|nope|nah|nahi+n?|nhi|na|not (?:needed|required|now|at all)|no need|nahi chahiye|नहीं|नही|ना)(?:\s*(?:thanks?(?: you)?|please|sir|ji|bhai|need|abhi nahi|chahiye|चाहिए))*[\s.!,]*$/iu;
+/** "Haan" alone settles nothing until you know the question. */
+export const onlyYesOrNo = (said: string) => YES.test(said.trim()) || NO.test(said.trim());
 /** A whole reply that only says yes: "Yes, all good", "haan sahi hai". */
 export const saysYes = (reply: string) => YES.test(reply.trim());
 const LATER = /^\W*(?:(?:not now|no|nahi|abhi nahi)[\s,]*)?(?:(?:maybe|shaa?yad|sayad|शायद)\s*)?(?:later(?: on)?|in (?:the )?future|next (?:year|phase|version|time)|baad (?:me|mein)|phase 2|बाद में)\b[^.!?\n]{0,30}[\s.!]*$/iu;
@@ -172,7 +174,7 @@ const TOPICS: [Field, RegExp][] = [
   ["deadline", /\b(?:when|deadline|by which date|what date|how soon|kab(?: tak)?|kis date)\b|कब/i],
   ["pages", /\b(?:how many|which|what|kitne|kaun ?se|kaunse)\b[^?\n]{0,30}\b(?:pages?|sections?|screens?)\b/i],
   ["content", /\b(?:who|kaun)\b[^?\n]{0,40}\b(?:text|content|photos?|images?|write|likh\w*|copy)\b|\b(?:do you have|send me|share)\b[^?\n]{0,30}\b(?:text|content|photos?|images?)\b/i],
-  ["payments", /\b(?:pay|payments?|log ?in|sign ?up|cod|upi)\b/i],
+  ["payments", /\b(?:pay|payments?|log ?in|sign ?up|cod|upi|accounts?|register)\b/i],
   ["hosting", /\b(?:domain|hosting)\b/i],
   ["platform", /\b(?:wordpress|shopify|wix|platform|android|iphone|ios)\b/i],
   ["look", /\b(?:colou?rs?|logo|style|theme|design|look|examples?|reference)\b/i],
@@ -216,7 +218,9 @@ export function chatAnswers(text: string, own: string, chat: Chat, client: strin
       const parts = asked.filter((_, n) => last < 0 || n >= last - (/^\W*(?:ok(?:ay)?|right|correct|is that (?:ok|right|fine)|shall i|theek|thik|sahi)\b/i.test(slice(text, asked[last])) ? 2 : 0));
       for (const s of parts) {
         const words = slice(text, s), seen = view(words);
-        for (const p of propose(seen.out)) {
+        for (const found of propose(seen.out)) {
+          // "Do you need a blog?" is about a part of the site, not about another project.
+          const p: typeof found = found.field === "project" && kind !== "other" && /^\W*(?:an? )?(?:blog|forum|newsletter|chat ?bot|online shop|shop|store)s?\W*$/i.test(found.quote) ? { ...found, field: "functions" } : found;
           if (p.field === "project") continue;
           const at = seen.back(p.at!.start, p.at!.end), r = check({ ...p, quote: words.slice(at.start, at.end), at }, words, kind);
           if (!isPoint(r) || (r.label !== "confirmed" && !(no && r.field === "payments"))) continue;

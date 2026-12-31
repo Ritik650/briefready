@@ -1,0 +1,777 @@
+[
+ {
+  "file": "note-01.ogg",
+  "voice": "hf_beta",
+  "secs": 16.0,
+  "said": [
+   "नमस्ते, मुझे अपने कपड़ों की दुकान के लिए एक वेबसाइट चाहिए।",
+   "पाँच पेज चाहिए।",
+   "ग्राहक ऑनलाइन ऑर्डर कर सकें।",
+   "पेमेंट कैश ऑन डिलीवरी रहेगा।",
+   "लॉगिन नहीं चाहिए।",
+   "दस मार्च तक चाहिए।"
+  ],
+  "starts": [
+   0.35,
+   4.94,
+   6.87,
+   9.45,
+   12.19,
+   14.02
+  ],
+  "facts": [
+   [
+    "pages",
+    "yes",
+    "5"
+   ],
+   [
+    "functions",
+    "yes",
+    "order"
+   ],
+   [
+    "payments",
+    "yes",
+    "delivery"
+   ],
+   [
+    "any",
+    "no",
+    "login"
+   ],
+   [
+    "deadline",
+    "yes",
+    "10"
+   ]
+  ]
+ },
+ {
+  "file": "note-02.ogg",
+  "voice": "hm_omega",
+  "secs": 14.5,
+  "said": [
+   "हाँ भाई, रेस्टोरेंट के लिए वेबसाइट बनवानी है।",
+   "मेन्यू और टेबल बुकिंग होनी चाहिए।",
+   "बजट तीस हज़ार रुपये है।",
+   "पंद्रह फरवरी तक लाइव हो जाए।",
+   "ब्लॉग नहीं चाहिए।"
+  ],
+  "starts": [
+   0.35,
+   4.45,
+   7.42,
+   9.96,
+   12.64
+  ],
+  "facts": [
+   [
+    "functions",
+    "yes",
+    "booking"
+   ],
+   [
+    "budget",
+    "yes",
+    "30"
+   ],
+   [
+    "deadline",
+    "yes",
+    "15"
+   ],
+   [
+    "any",
+    "no",
+    "blog"
+   ]
+  ]
+ },
+ {
+  "file": "note-03.ogg",
+  "voice": "hm_psi",
+  "secs": 12.8,
+  "said": [
+   "मुझे अपने जिम के लिए एक ऐप चाहिए।",
+   "मेंबर अपनी फीस ऑनलाइन दे सकें।",
+   "एंड्रॉयड पर चले।",
+   "बजट डेढ़ लाख है।",
+   "और शायद बाद में आईफोन के लिए भी।"
+  ],
+  "starts": [
+   0.35,
+   3.32,
+   6.21,
+   8.0,
+   9.97
+  ],
+  "facts": [
+   [
+    "payments",
+    "yes",
+    "online"
+   ],
+   [
+    "platform",
+    "yes",
+    "android"
+   ],
+   [
+    "budget",
+    "yes",
+    "1.5"
+   ],
+   [
+    "any",
+    "open",
+    "iphone"
+   ]
+  ]
+ },
+ {
+  "file": "note-04.ogg",
+  "voice": "hf_alpha",
+  "secs": 15.9,
+  "said": [
+   "हेलो, हमारे स्कूल की वेबसाइट बनानी है।",
+   "होम, एडमिशन, फीस और कॉन्टैक्ट, ये चार पेज चाहिए।",
+   "टेक्स्ट हम लिखकर देंगे।",
+   "फोटो भी हम भेज देंगे।",
+   "एक अप्रैल से पहले चाहिए।"
+  ],
+  "starts": [
+   0.35,
+   4.04,
+   8.53,
+   11.06,
+   13.36
+  ],
+  "facts": [
+   [
+    "pages",
+    "yes",
+    "4"
+   ],
+   [
+    "content",
+    "yes",
+    "text"
+   ],
+   [
+    "content",
+    "yes",
+    "photo"
+   ],
+   [
+    "deadline",
+    "yes",
+    "april"
+   ]
+  ]
+ },
+ {
+  "file": "note-05.ogg",
+  "voice": "hm_omega",
+  "secs": 9.3,
+  "said": [
+   "भैया, जल्दी से एक वेबसाइट बना दो।",
+   "डिज़ाइन मॉडर्न होना चाहिए।",
+   "बजट अभी तय नहीं है।"
+  ],
+  "starts": [
+   0.35,
+   4.02,
+   6.85
+  ],
+  "facts": [
+   [
+    "deadline",
+    "open",
+    "jaldi"
+   ],
+   [
+    "look",
+    "open",
+    "modern"
+   ],
+   [
+    "budget",
+    "open",
+    "budget"
+   ]
+  ]
+ },
+ {
+  "file": "note-06.ogg",
+  "voice": "hf_beta",
+  "secs": 13.4,
+  "said": [
+   "मुझे अपने पार्लर के लिए वेबसाइट चाहिए।",
+   "लोग अपॉइंटमेंट बुक कर सकें।",
+   "ऑनलाइन पेमेंट अभी नहीं चाहिए।",
+   "व्हाट्सएप का बटन भी होना चाहिए।",
+   "बीस जनवरी तक दे दीजिए।"
+  ],
+  "starts": [
+   0.35,
+   3.6,
+   5.89,
+   8.36,
+   11.01
+  ],
+  "facts": [
+   [
+    "functions",
+    "yes",
+    "appointment"
+   ],
+   [
+    "any",
+    "no",
+    "payment"
+   ],
+   [
+    "functions",
+    "yes",
+    "whatsapp"
+   ],
+   [
+    "deadline",
+    "yes",
+    "20"
+   ]
+  ]
+ },
+ {
+  "file": "note-07.ogg",
+  "voice": "af_heart",
+  "secs": 11.8,
+  "said": [
+   "Hi, I need a website for my photography business.",
+   "I want six pages.",
+   "People should be able to book a session online.",
+   "No blog please.",
+   "It has to be live by March twelfth."
+  ],
+  "starts": [
+   0.35,
+   3.61,
+   5.46,
+   8.13,
+   9.57
+  ],
+  "facts": [
+   [
+    "pages",
+    "yes",
+    "6"
+   ],
+   [
+    "functions",
+    "yes",
+    "book"
+   ],
+   [
+    "any",
+    "no",
+    "blog"
+   ],
+   [
+    "deadline",
+    "yes",
+    "12"
+   ]
+  ]
+ },
+ {
+  "file": "note-08.ogg",
+  "voice": "bm_george",
+  "secs": 15.7,
+  "said": [
+   "Hello, we are a small law firm and we need a new website.",
+   "Five pages should be enough.",
+   "We will write the text ourselves.",
+   "The budget is two thousand pounds.",
+   "It must go live on the first of May."
+  ],
+  "starts": [
+   0.35,
+   4.32,
+   7.05,
+   9.52,
+   12.5
+  ],
+  "facts": [
+   [
+    "pages",
+    "yes",
+    "5"
+   ],
+   [
+    "content",
+    "yes",
+    "text"
+   ],
+   [
+    "budget",
+    "yes",
+    "2"
+   ],
+   [
+    "deadline",
+    "yes",
+    "may"
+   ]
+  ]
+ },
+ {
+  "file": "note-09.ogg",
+  "voice": "am_michael",
+  "secs": 13.6,
+  "said": [
+   "Hey, quick one.",
+   "Can you build an app for my food truck?",
+   "Customers should see where we are today and order ahead.",
+   "Maybe loyalty points later.",
+   "I need it as soon as possible."
+  ],
+  "starts": [
+   0.35,
+   2.21,
+   4.82,
+   8.54,
+   10.9
+  ],
+  "facts": [
+   [
+    "functions",
+    "yes",
+    "order"
+   ],
+   [
+    "any",
+    "open",
+    "loyalty"
+   ],
+   [
+    "deadline",
+    "open",
+    "possible"
+   ]
+  ]
+ },
+ {
+  "file": "note-10.ogg",
+  "voice": "bf_emma",
+  "secs": 12.5,
+  "said": [
+   "Hi there, I'd like an online shop for my candles.",
+   "Customers should pay by card.",
+   "They don't need an account.",
+   "I'll send you the photos next week.",
+   "Something like Etsy, but simpler."
+  ],
+  "starts": [
+   0.35,
+   3.73,
+   5.84,
+   7.92,
+   10.18
+  ],
+  "facts": [
+   [
+    "payments",
+    "yes",
+    "card"
+   ],
+   [
+    "any",
+    "no",
+    "account"
+   ],
+   [
+    "content",
+    "yes",
+    "photo"
+   ],
+   [
+    "look",
+    "open",
+    "etsy"
+   ]
+  ]
+ },
+ {
+  "file": "note-11.ogg",
+  "voice": "af_bella",
+  "secs": 11.1,
+  "said": [
+   "We need a landing page for our event on the twentieth of February.",
+   "People should register with their email.",
+   "The page must be online by the fifth of February.",
+   "The logo is ready."
+  ],
+  "starts": [
+   0.35,
+   4.12,
+   6.53,
+   9.81
+  ],
+  "facts": [
+   [
+    "functions",
+    "yes",
+    "register"
+   ],
+   [
+    "deadline",
+    "yes",
+    "5"
+   ]
+  ]
+ },
+ {
+  "file": "note-12.ogg",
+  "voice": "am_fenrir",
+  "secs": 9.4,
+  "said": [
+   "I need a logo and a menu card for my cafe.",
+   "Two versions please.",
+   "Budget is one hundred and fifty dollars.",
+   "I need it by Friday."
+  ],
+  "starts": [
+   0.35,
+   3.57,
+   5.34,
+   7.9
+  ],
+  "facts": [
+   [
+    "budget",
+    "yes",
+    "150"
+   ],
+   [
+    "deadline",
+    "open",
+    "friday"
+   ]
+  ]
+ },
+ {
+  "file": "note-13.ogg",
+  "voice": "hm_psi",
+  "secs": 15.6,
+  "said": [
+   "सर, मुझे ई-कॉमर्स वेबसाइट चाहिए।",
+   "दो सौ प्रोडक्ट हैं।",
+   "ऑर्डर ट्रैकिंग चाहिए।",
+   "यूपीआई से पेमेंट होना चाहिए।",
+   "शॉपिफाई पर बना दीजिए।",
+   "बजट पचास हज़ार है।"
+  ],
+  "starts": [
+   0.35,
+   3.78,
+   5.78,
+   7.98,
+   10.75,
+   13.19
+  ],
+  "facts": [
+   [
+    "functions",
+    "yes",
+    "tracking"
+   ],
+   [
+    "payments",
+    "yes",
+    "upi"
+   ],
+   [
+    "platform",
+    "yes",
+    "shopify"
+   ],
+   [
+    "budget",
+    "yes",
+    "50"
+   ]
+  ]
+ },
+ {
+  "file": "note-14.ogg",
+  "voice": "hf_alpha",
+  "secs": 16.3,
+  "said": [
+   "हेलो, मेरे क्लिनिक के लिए वेबसाइट चाहिए।",
+   "मरीज ऑनलाइन अपॉइंटमेंट ले सकें।",
+   "मरीजों की रिपोर्ट वेबसाइट पर नहीं दिखनी चाहिए।",
+   "डोमेन मेरे पास पहले से है।",
+   "पच्चीस फरवरी तक चाहिए।"
+  ],
+  "starts": [
+   0.35,
+   3.9,
+   7.01,
+   11.11,
+   13.88
+  ],
+  "facts": [
+   [
+    "functions",
+    "yes",
+    "appointment"
+   ],
+   [
+    "any",
+    "no",
+    "report"
+   ],
+   [
+    "hosting",
+    "yes",
+    "domain"
+   ],
+   [
+    "deadline",
+    "yes",
+    "25"
+   ]
+  ]
+ },
+ {
+  "file": "note-15.ogg",
+  "voice": "bm_lewis",
+  "secs": 12.7,
+  "said": [
+   "Good morning. We need a booking website for our guest house.",
+   "Guests pay when they arrive, so no online payment.",
+   "My brother will give the final yes.",
+   "It should be ready before the fifteenth of April."
+  ],
+  "starts": [
+   0.35,
+   4.09,
+   7.67,
+   9.96
+  ],
+  "facts": [
+   [
+    "payments",
+    "yes",
+    "arrive"
+   ],
+   [
+    "any",
+    "no",
+    "online payment"
+   ],
+   [
+    "done",
+    "yes",
+    "brother"
+   ],
+   [
+    "deadline",
+    "yes",
+    "15"
+   ]
+  ]
+ },
+ {
+  "file": "note-16.ogg",
+  "voice": "hm_omega",
+  "secs": 14.7,
+  "said": [
+   "हमें अपनी कंपनी के लिए वेबसाइट चाहिए।",
+   "सात या आठ पेज होंगे।",
+   "हिंदी और अंग्रेज़ी दोनों भाषा में चाहिए।",
+   "लाइव चैट नहीं चाहिए।",
+   "तीस मार्च तक पूरा करना है।"
+  ],
+  "starts": [
+   0.35,
+   4.08,
+   6.47,
+   9.95,
+   12.12
+  ],
+  "facts": [
+   [
+    "pages",
+    "open",
+    "8"
+   ],
+   [
+    "functions",
+    "yes",
+    "hindi"
+   ],
+   [
+    "any",
+    "no",
+    "chat"
+   ],
+   [
+    "deadline",
+    "yes",
+    "30"
+   ]
+  ]
+ },
+ {
+  "file": "note-17.ogg",
+  "voice": "hf_beta",
+  "secs": 12.5,
+  "said": [
+   "मुझे अपने बुटीक के लिए इंस्टाग्राम जैसी वेबसाइट चाहिए।",
+   "कलर गुलाबी और सफेद रखना।",
+   "फोटो मेरे पास हैं, लेकिन टेक्स्ट नहीं है।",
+   "बजट बीस हज़ार तक है।"
+  ],
+  "starts": [
+   0.35,
+   4.8,
+   7.28,
+   10.35
+  ],
+  "facts": [
+   [
+    "look",
+    "yes",
+    "gulabi|pink"
+   ],
+   [
+    "content",
+    "yes",
+    "photo"
+   ],
+   [
+    "budget",
+    "yes",
+    "20"
+   ]
+  ]
+ },
+ {
+  "file": "note-18.ogg",
+  "voice": "am_adam",
+  "secs": 14.2,
+  "said": [
+   "Hello, I run a cleaning company and I need a website.",
+   "Three pages, home, prices and contact.",
+   "Customers should be able to ask for a quote.",
+   "We don't need online payments right now.",
+   "My budget is eight hundred dollars."
+  ],
+  "starts": [
+   0.35,
+   3.79,
+   6.83,
+   9.33,
+   11.64
+  ],
+  "facts": [
+   [
+    "pages",
+    "yes",
+    "3"
+   ],
+   [
+    "functions",
+    "yes",
+    "quote"
+   ],
+   [
+    "any",
+    "no",
+    "payment"
+   ],
+   [
+    "budget",
+    "yes",
+    "800"
+   ]
+  ]
+ },
+ {
+  "file": "note-19.ogg",
+  "voice": "hm_psi",
+  "secs": 10.2,
+  "said": [
+   "एक छोटा सा काम है।",
+   "मेरी वेबसाइट में एक ब्लॉग जोड़ना है।",
+   "कॉन्टैक्ट फॉर्म भी चाहिए।",
+   "पाँच जनवरी तक हो जाना चाहिए।"
+  ],
+  "starts": [
+   0.35,
+   2.33,
+   5.57,
+   7.64
+  ],
+  "facts": [
+   [
+    "any",
+    "yes",
+    "blog"
+   ],
+   [
+    "functions",
+    "yes",
+    "form"
+   ],
+   [
+    "deadline",
+    "yes",
+    "5"
+   ]
+  ]
+ },
+ {
+  "file": "note-20.ogg",
+  "voice": "bf_isabella",
+  "secs": 14.1,
+  "said": [
+   "Hi, it's about the website for our bakery.",
+   "We would like customers to order cakes and collect them in the shop.",
+   "Payment is in cash when they collect.",
+   "No delivery.",
+   "Please have it ready by the tenth of February."
+  ],
+  "starts": [
+   0.35,
+   3.19,
+   7.13,
+   9.64,
+   11.39
+  ],
+  "facts": [
+   [
+    "functions",
+    "yes",
+    "order"
+   ],
+   [
+    "payments",
+    "yes",
+    "cash"
+   ],
+   [
+    "any",
+    "no",
+    "delivery"
+   ],
+   [
+    "deadline",
+    "yes",
+    "10"
+   ]
+  ]
+ }
+]

@@ -20,12 +20,15 @@ describe("two readers of the same words", () => {
     ["Call me on 98765 43210", "call me on 9876543210"],
     ["We don't need a blog", "we don’t need a blog"],
     ["website dedh lakh me", "website 1.5 lakh me"],
+    ["live by March 12.", "live by the 12th of March"],
+    ["1 April se pehle", "April 1 se pehle"],
   ])("does not mind the spelling: %s", (a, b) => expect(differ(a, b)).toEqual([]));
 
   it.each([
-    ["live by 15 January", "live by 50 January", [["15", "50"]]],
+    ["live by 15 January", "live by 50 January", [["15 January", "50 January"]]],
     ["Budget 25 hazaar", "budget 35 hazaar", [["25 hazaar", "35 hazaar"]]],
     ["It must be live in June", "it must be live in July", [["June", "July"]]],
+    ["live by March 12", "live by the 20th of March", [["March 12", "the 20th of March"]]],
     ["website kal chahiye", "website aaj chahiye", [["kal", "aaj"]]],
     ["Login chahiye", "login nahi chahiye", [["Login chahiye", "nahi"]]],
     ["No blog", "blog", [["No", ""]]],
@@ -55,7 +58,7 @@ describe("a voice note", () => {
     const { r } = read(voice(NOTE, [NOTE[0], NOTE[1], [7, "website 50 February tak live honi chahiye"]]));
     const day = r.points.find((p) => p.field === "deadline")!;
     expect(day.label).toBe("unclear");
-    expect(day.why).toBe("Heard in two ways: “15” and “50”. Listen at 0:07");
+    expect(day.why).toBe("Heard in two ways: “15 February” and “50 February”. Listen at 0:07");
     expect(r.questions.find((q) => q.field === "deadline")!.text).toMatch(/^Aapne “.*” kaha hai\. /);
   });
   it("never confirms a no that only one of them heard", () => {

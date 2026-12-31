@@ -14,7 +14,7 @@ test("a voice note becomes text, and what two readers heard differently is never
   await expect(note).toContainText("They heard this differently");
   await expect(note.getByRole("button", { name: "Listen at 0:14" })).toBeVisible();
   await page.getByRole("button", { name: "Review message" }).click();
-  await expect(group(page, "Unclear")).toContainText("Heard in two ways: “20” and “21”. Listen at 0:14");
+  await expect(group(page, "Unclear")).toContainText("Heard in two ways: “20 February” and “21 February”. Listen at 0:14");
   await expect(group(page, "Unclear")).toContainText("Only one of two readers heard this. Listen at 0:12");
   await expect(group(page, "Confirmed")).not.toContainText("February");
   await page.getByRole("tab", { name: "Questions" }).click();
@@ -25,7 +25,7 @@ test("a person listens, chooses, and the point is settled", async ({ page }) => 
   await page.goto("/");
   await add(page, VOICE);
   const note = page.getByRole("region", { name: "Voice note" });
-  await note.getByRole("button", { name: "21", exact: true }).click();
+  await note.getByRole("button", { name: "21 February", exact: true }).click();
   await expect(box(page)).toHaveValue(/Website 21 February tak/);
   await note.getByRole("button", { name: "nahi", exact: true }).click();
   await expect(note.getByText("They heard this differently")).toHaveCount(0);
@@ -69,7 +69,7 @@ test("the client can answer with a voice note, and it is checked in the same way
   await add(page, VOICE);
   await expect(page.getByLabel("Client’s reply")).toHaveValue(/20 February/);
   await page.getByRole("button", { name: "Update the brief" }).click();
-  await expect(group(page, "Unclear")).toContainText("Heard in two ways: “20” and “21”");
+  await expect(group(page, "Unclear")).toContainText("Heard in two ways: “20 February” and “21 February”");
   await expect(page.getByRole("button", { name: /^Listen to “.*20 February.*” at 0:14$/ }).first()).toBeVisible();
 });
 
@@ -89,4 +89,14 @@ test("a file that is no sound and no picture is refused with a clear sentence", 
   expect(await status({ kind: "voice", mime: "audio/ogg", data: "not base64!" })).toBe(400);
   expect(await status({ kind: "voice", mime: "text/html", data: "A".repeat(400) })).toBe(400);
   expect(await status({ kind: "picture", mime: "image/png", data: "A".repeat(4_100_000) })).toBe(413);
+});
+
+test("a request can be spoken straight into the page", async ({ page, request }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Record" }).click();
+  await expect(page.getByRole("button", { name: /^Stop recording, 0:0[12]/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Stop recording/ }).click();
+  await expect(box(page)).toHaveValue(/^Hello, mujhe apne yoga studio/);
+  expect(await (await request.get("http://127.0.0.1:4010/last")).text()).toMatch(/"mimeType":"audio\/(?:webm|mp4|ogg)"/);
+  await expect(page.getByRole("region", { name: "Voice note" })).toContainText("They heard this differently");
 });

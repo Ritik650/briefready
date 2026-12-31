@@ -117,6 +117,8 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
     else if (!done.has(p.field)) take(p, true);
     // The AI gave one date and the message has another one: a clash that nobody should miss.
     else if (read.some((s) => overlaps(s, p.at!))) continue;
+    // "Guests pay when they arrive, so no online payment": the AI listed only the no. The other half counts too.
+    else if (MANY.has(p.field) && points.filter((q) => q.field === p.field).every((q) => q.excluded)) take(p, true);
     else if (p.field === "deadline" && DATE.test(p.quote)) take(p, "Another date in the message");
     // "Maybe an app later" must not vanish because the AI did not list it.
     else if (/\b(?:maybe|perhaps|might)\b/i.test(p.quote)) take(p);

@@ -55,15 +55,15 @@ const SIGN = 0xe000, longest = PHRASES.map((p, i) => ({ p, sign: String.fromChar
 const shrink = (s: string) => longest.reduce((out, { p, sign }) => out.split(p).join(sign), s.replace(/[\ue000-\uf8ff]/g, ""));
 const grow = (s: string) => s.replace(/[\ue000-\uf8ff]/g, (c) => PHRASES[c.charCodeAt(0) - SIGN] ?? "");
 
-const encode = (data: unknown): string => btoa(String.fromCharCode(...new TextEncoder().encode(shrink(JSON.stringify(data))))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-function decode(code: string): unknown {
+export const encode = (data: unknown): string => btoa(String.fromCharCode(...new TextEncoder().encode(shrink(JSON.stringify(data))))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export function decode(code: string): unknown {
   const bytes = Uint8Array.from(atob(code.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
   return JSON.parse(grow(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
 }
 
 const LIMIT = 400;
-const text = (x: unknown, max = LIMIT) => (typeof x === "string" ? x.slice(0, max) : "");
-const newId = () => [...crypto.getRandomValues(new Uint8Array(6))].map((n) => (n % 36).toString(36)).join("");
+export const text = (x: unknown, max = LIMIT) => (typeof x === "string" ? x.slice(0, max) : "");
+export const newId = () => [...crypto.getRandomValues(new Uint8Array(6))].map((n) => (n % 36).toString(36)).join("");
 
 // ---------- The freelancer makes the link
 /** The questions that are ticked. Ready answers go with our own questions only: a question that was edited gets an empty box. */

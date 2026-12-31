@@ -1,9 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readChat } from "@/lib/chat";
-import { applyAnswers, applyReply, askedIn, checkAnswers, checkLater, type Draft, DRAFT_KEY, loadDraft, newDraft, saveDraft, typedIn } from "@/lib/draft";
+import { readVerdict, type Verdict } from "@/lib/agree";
+import { agreedText } from "@/lib/brief";
+import { applyAnswers, applyReply, askedIn, changesIn, checkAnswers, checkLater, type Draft, DRAFT_KEY, loadDraft, newDraft, saveDraft, takeYes, typedIn } from "@/lib/draft";
 import type { Later } from "@/lib/later";
-import { type Answers, layOut, readAnswers } from "@/lib/link";
+import { type Answers, layOut, type Link, readAnswers } from "@/lib/link";
 import { type Added, sourcesOf } from "@/lib/media";
 import { reviewChat } from "@/lib/reply";
 import { review as readWithRules } from "@/lib/review";
@@ -21,6 +23,7 @@ import { BriefTab, ChecklistTab, QuestionsTab, ReviewTab, type Tab, TabBar } fro
 import { useFiles, useSound } from "./useSound";
 
 const OFFLINE = "The server did not answer, so keyword rules in your browser read this message. Check anything marked Missing against the message itself.";
+const ONCE = "Only one AI model could read this file, so nothing was compared. Check a number or a date against it before you rely on it.";
 /** Ask the server. If it cannot answer, the same rules run here in the browser, so there is always a result. */
 async function read(body: { text: string; client?: string; questions?: string[] }): Promise<{ result: Review } | { error: string }> {
   try {
@@ -71,12 +74,11 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     const [r] = await Promise.all([read({ text, client }), ...added.map((a) => keepFile(a.id, a.blob))]);
     setBusy(false);
     if ("error" in r) return setError(r.error);
-    const arrived = sourcesOf(added, text);
-    show(newDraft(text, arrived.from ? doubted(text, client, r.result, arrived.from) : r.result, client, arrived));
+    const arrived = sourcesOf(added, text), result = arrived.from ? doubted(text, client, r.result, arrived.from) : r.result;
+    show(newDraft(text, result.notice || !added.some((a) => a.open.once) ? result : { ...result, notice: ONCE }, client, arrived));
   };
   /** The client's answers from the link. Ready answers have one meaning. Only typed words are read by the AI. */
-  const fill = async (d: Draft | null, a: Answers) => {
-    const link = d?.links?.find((l) => l.id === a.id);
+  const fill = async (d: Draft | null, a: Answers, link: Link | undefined = d?.links?.find((l) => l.id === a.id)) => {
     if (!d || !link) return setNote("These answers belong to a brief that is not in this browser. Open the link on the device where you made that brief.");
     if (link.got === layOut(link.asks, a.list, a.also, link.lang).text) return setNote("These answers are already in this brief.");
     const typed = typedIn(link, a);
@@ -91,6 +93,20 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     const next = applyAnswers(d, link, a, said);
     show({ ...next, review: { ...next.review, notice } });
   };
+  /** The client's yes, or what they want changed, from the brief page. */
+  const hear = (d: Draft | null, v: Verdict) => {
+    const p = d?.pacts?.find((x) => x.id === v.id), who = v.by || "Your client", mark = v.code || JSON.stringify([v.yes, v.changes, v.also]);
+    if (!d || !p) return setNote("This answer belongs to a brief that is not in this browser. Open the link on the device where you made that brief.");
+    if (p.got === mark) return setNote("This answer is already in your brief.");
+    const pacts = (d.pacts ?? []).map((x) => (x.id === p.id ? { ...x, got: mark } : x));
+    if (!v.yes) { show({ ...d, pacts }); return setNote(`${who} said no to the extra work. Your brief stays as it was agreed.`); }
+    if (v.changes.length || v.also) { const { link, a } = changesIn(p, v); return void fill({ ...d, pacts }, a, link); }
+    if (p.base && p.base !== agreedText(d)) return setNote("Your brief has changed since you sent this price, so nothing was added. Please check their message again and send the price once more.");
+    const next = takeYes(d, p, v);
+    if (!next) return setNote("This yes does not fit the text you sent. A word was changed on the way, so it does not count. Please ask your client to open the link again.");
+    show(next); setTab("Draft brief");
+    setNote(`${who} said yes on ${v.on}. ${p.extra ? "The extra work is in your brief." : "Your brief is agreed."}`);
+  };
   /** After the client's yes, nothing changes the brief by itself. It is compared with it first. */
   const compared = (l: Later) => {
     setLater(l); setTab("Review"); setActive(""); setReplying(false); setNote("");
@@ -100,12 +116,12 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
   const first = useRef(true);
   useEffect(() => {
     const open = (start: boolean) => {
-      const mine = location.hash.startsWith("#a=");
+      const mine = /^#[ay]=/.test(location.hash);
       if (!start && !mine) return;
-      const d = loadDraft(), back = mine ? readAnswers(location.hash) : null;
+      const d = loadDraft(), back = mine ? readAnswers(location.hash) : null, verdict = mine ? readVerdict(location.hash) : null;
       if (mine) history.replaceState(null, "", location.pathname);
       if (d) { setDraft(d); setPasting(false); }
-      if (back) void fill(d, back); else if (mine) setNote("This link is not complete. Please copy the whole message from your client and paste it under “Paste their reply”.");
+      if (verdict) hear(d, verdict); else if (back) void fill(d, back); else if (mine) setNote("This link is not complete. Please copy the whole message from your client and paste it under “Paste their reply”.");
     };
     if (first.current) { first.current = false; open(true); }
     // The answers can arrive in another tab. Then this one shows the same brief.
@@ -119,7 +135,9 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     if (!draft) return;
     const back = readAnswers(pasted);
     if (back && draft.links?.some((l) => l.id === back.id)) return fill(draft, back);
-    const text = pasted.replace(/^.*#a=[\w-]+.*$/gm, "").trim() || pasted;
+    const verdict = readVerdict(pasted);
+    if (verdict && draft.pacts?.some((p) => p.id === verdict.id)) { setReplying(false); return hear(draft, verdict); }
+    const text = pasted.replace(/^.*#[ay]=[\w-]+.*$/gm, "").trim() || pasted;
     setBusy(true); setError("");
     const [r] = await Promise.all([read({ text, client, questions: draft.agreed ? undefined : askedIn(draft).map((a) => a.text) }), ...added.map((a) => keepFile(a.id, a.blob))]);
     setBusy(false);
@@ -198,7 +216,7 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
             <TabBar tab={tab} onTab={open} />
             {!kept && <p className="mt-4 rounded-md bg-panel px-4 py-3">This browser is not saving your work. Copy the brief before you close the page.</p>}
             <div role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`}>
-              {tab === "Review" && later && draft.agreed && <LaterBox key={later.next.text} later={later} lang={draft.lang} on={draft.agreed.on} onAdd={() => show(later.next)} onClose={() => setLater(null)} />}
+              {tab === "Review" && later && draft.agreed && <LaterBox key={later.next.text} later={later} draft={draft} set={change} on={draft.agreed.on} onAdd={() => show(later.next)} onClose={() => setLater(null)} />}
               {tab === "Review" && <ReviewTab draft={draft} files={files} sound={sound} set={change} active={active} onPick={(id) => setActive(id === active ? "" : id)} onTab={open} notice={notice}
                 onUndo={draft.before && !later ? () => show(draft.before!) : undefined} />}
               {tab === "Draft brief" && <BriefTab draft={draft} set={change} onRemove={removed} onLine={setActive} />}

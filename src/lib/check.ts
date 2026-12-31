@@ -46,7 +46,7 @@ function trimProject(text: string, s: Span): Span {
     const rest = text.slice(start, end), vague = VAGUE.map((v) => rest.match(v.test)).find((m) => m?.index === 0);
     // "professional website" is vague, but "website" has to stay.
     const noun = vague?.[0].search(/\b(?:web ?site|site|page|store|landing|design)/i) ?? -1;
-    const skip = rest.match(/^(?:(?:(?:(?:i|we)(?:['’]d like| would like| am looking for| are looking for)?|turn (?:it|this|them) into|looking for|(?:need|want|build|make|create)(?: (?:me|us))?)(?= (?:to )?(?:an?|the|our|my|need|want|build|make|create)\b)|to(?= (?:create|build|make|design|develop|have|get)\b)|(?:have|get)(?= an?\b)|(?:need|want|build|make|create)(?: (?:me|us))?|(?:design|develop)(?= (?:an?|the|our|my)\b)|an?|the|our|my|very|and|really|looking|s[ia](?= (?:web|site|app)))\s+|[\s,]+)/i)?.[0].length ?? (noun >= 0 ? noun : vague?.[0].length) ?? 0;
+    const skip = rest.match(/^(?:(?:(?:(?:i|we)(?:['’]d like| would like| am looking for| are looking for)?|turn (?:it|this|them) into|looking for|(?:need|want|build|make|create)(?: (?:me|us))?)(?= (?:to )?(?:an?|the|our|my|need|want|build|make|create)\b)|to(?= (?:create|build|make|design|develop|have|get)\b)|(?:have|get)(?= an?\b)|(?:need|want|build|make|create)(?: (?:me|us))?|(?:design|develop)(?= (?:an?|the|our|my)\b)|an?|ek|एक|the|our|my|very|and|really|looking|s[ia](?= (?:web|site|app)))\s+|[\s,]+)/i)?.[0].length ?? (noun >= 0 ? noun : vague?.[0].length) ?? 0;
     if (skip && skip < rest.length) { start += skip; again = true; }
   }
   return { start, end };

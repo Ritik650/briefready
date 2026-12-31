@@ -5,6 +5,7 @@ import { titleOf } from "./decisions";
 import type { Lang } from "./questions";
 import { type Later, sortOut } from "./later";
 import { type Answers, layOut, type Link, type Sent } from "./link";
+import { holds, isField, type Pact, type Verdict } from "./agree";
 import type { Media } from "./media";
 import { followUp, type Updated } from "./reply";
 import { questionsFor, writesHindi } from "./review";
@@ -25,8 +26,10 @@ export interface Draft {
   links?: Link[];
   /** Voice notes and pictures that parts of the conversation came from. The files are kept in this browser, next to the draft. */
   media?: Media[];
-  /** The client said yes to exactly this text, on this day. */
-  agreed?: { on: string; text: string };
+  /** Briefs and prices that were sent to the client for a yes, newest first. */
+  pacts?: Pact[];
+  /** The client said yes to exactly this text, on this day. With a name and a code when they said it themselves, on the link. */
+  agreed?: { on: string; text: string; by?: string; code?: string };
   /** The brief before the last reply, for Undo. */
   before?: Draft;
 }
@@ -73,6 +76,18 @@ function answered(d: Draft, link: Link, a: Answers, ai: Proposal[] | null, after
   const laid = layOut(link.asks, a.list, a.also, link.lang);
   const u = followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, laid.text, askedIn(d, link.asks), ai, undefined, laid, afterYes);
   return { u, next: { ...take(d, u, ai), links: (d.links ?? []).map((l) => (l.id === link.id ? { ...l, got: laid.text } : l)) } };
+}
+/** A changed line on the brief page is an answer to "is this right?", so it takes the same way as any answer. */
+export function changesIn(p: Pact, v: Verdict): { link: Link; a: Answers } {
+  const asks = p.rows.map((r, n): Sent => ({ id: isField(r.field) ? `y-${n}` : `new-y${n}`, field: isField(r.field) ? r.field : "project", way: "text", text: `Is this right? ${r.title ? `${r.title}: ` : ""}“${r.text}”` }));
+  return { link: { id: p.id, lang: p.lang, asks }, a: { id: p.id, list: p.rows.map((_, n) => ({ taps: [], own: v.changes.find((c) => c.n === n)?.text ?? "" })), also: v.also } };
+}
+/** The client's yes from the brief page. Null when it does not fit the text that was sent. */
+export function takeYes(d: Draft, p: Pact, v: Verdict): Draft | null {
+  if (!holds(p, v)) return null;
+  const pacts = (d.pacts ?? []).map((x) => (x.id === p.id ? { ...x, got: v.code, next: undefined } : x)), agreed = { on: v.on, text: p.text, by: v.by, code: v.code };
+  if (!p.next) return { ...d, pacts, agreed };
+  return { ...p.next, before: undefined, changes: [], lines: p.next.lines.map((l) => (l.id === `extra-${p.id}` ? { ...l, note: `${v.by} said yes on ${v.on}, check code ${v.code}` } : l)), links: d.links, pacts, agreed };
 }
 /** What the client typed on the link, for the AI. Ready answers and days from the calendar have one meaning, so they are not sent. */
 export function typedIn(link: Link, a: Answers): string {

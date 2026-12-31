@@ -16,9 +16,8 @@ const WHY: Record<string, string> = {
   "http 429": `Too many people are using the AI reader right now. Please try again in a minute, or type the words.`,
 };
 
-const read = async (kind: Opened["kind"], mime: string, data: string) => { const { first, second } = await readTwice(kind, mime, data); return compare(kind, first, second); };
 /** The two examples never change, so they are read once a day. Nothing that a visitor adds is ever kept. */
-const readExample = (name: string, kind: Opened["kind"], mime: string, data: string) => unstable_cache(() => read(kind, mime, data), ["example-media-1", name], { revalidate: 86_400 })();
+const readExample = (name: string, kind: Opened["kind"], mime: string, data: string) => unstable_cache(() => readTwice(kind, mime, data), ["example-media-2", name], { revalidate: 86_400 })();
 
 /** Write down a voice note, or copy the text of a picture. What it settles is checked later, like any other message. */
 export async function POST(req: Request) {
@@ -32,7 +31,7 @@ export async function POST(req: Request) {
   const started = Date.now();
   if (example || mayUseAi(visitor(req), 2)) {
     try {
-      const opened = await (example ? readExample(example, kind, mime, data) : read(kind, mime, data));
+      const { first, second } = await (example ? readExample(example, kind, mime, data) : readTwice(kind, mime, data)), opened = compare(kind, first, second);
       if (!opened.pieces.length) return NextResponse.json({ error: kind === "voice" ? "We could not hear any words in this voice note." : "We could not find any words in this picture." }, { status: 422 });
       return NextResponse.json(opened, { headers: { "cache-control": "no-store", "server-timing": `ai;dur=${Date.now() - started};desc="${opened.once ? "one reader" : "two readers"}"` } });
     } catch (e) {

@@ -5,7 +5,7 @@ import { EXAMPLES } from "@/lib/examples";
 import { MAX_CHARS } from "@/lib/limits";
 import type { Added } from "@/lib/media";
 import { review } from "@/lib/review";
-import { AddButton, AddedList, useMedia } from "./AddMedia";
+import { AddButton, AddedList, RecordButton, useMedia } from "./AddMedia";
 import { Icon } from "./ui";
 import { WhoIsClient } from "./WhoIsClient";
 
@@ -75,6 +75,7 @@ export function PasteScreen({ ai, paid, busy: sending, error, start, saved, onRe
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-4">
             <button className="btn btn-main min-w-48 text-lg" onPointerEnter={warm} disabled={busy || over > 0}>{!sending ? "Review message" : slow ? "Still reading…" : "Reading the message…"}</button>
             <AddButton add={add} busy={sending} onReady={() => setPicked("")} />
+            {ai && <RecordButton add={add} busy={sending} />}
             {saved && (
               <p className="text-sm">
                 <button type="button" className="link" onClick={onOpen}>Open your last brief</button>
