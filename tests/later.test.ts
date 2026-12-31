@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import answers from "../eval/later-answers.json";
 import { sets } from "../eval/later.json";
 import { agreedText, briefText, draftChecklist } from "@/lib/brief";
-import { applyReply, checkLater, type Draft, newDraft } from "@/lib/draft";
+import { applyAnswers, applyReply, checkLater, type Draft, newDraft } from "@/lib/draft";
 import { isExtra, laterReply } from "@/lib/later";
+import { makeLink } from "@/lib/link";
+import type { Way } from "@/lib/options";
 import { review } from "@/lib/review";
 import type { Field, Proposal } from "@/lib/types";
 import { BAKERY } from "./helpers";
@@ -122,4 +124,32 @@ describe("the yes belongs to one text", () => {
     expect(briefText({ ...d, lines: d.lines.map((l) => (l.field === "deadline" ? { ...l, text: "20 February 2027" } : l)) })).toMatch(/^PROJECT BRIEF \(DRAFT\)/);
     expect(briefText({ ...d, items: d.items.map((i) => ({ ...i, done: true })) })).toMatch(/^PROJECT BRIEF \(AGREED/);
   });
+});
+
+describe("an answer from the link, and a later message about the same thing", () => {
+  const EN = "We need a website for our bakery. Five pages: Home, Menu, About, Gallery and Contact. Customers should order cakes online. Maybe a blog later.";
+  const HI = "Mujhe apni bakery ke liye website chahiye. 5 pages: Home, Menu, About, Gallery aur Contact. Customers online cake order kar sake. Shayad baad me blog bhi.";
+  /** The client taps one answer, says yes to the brief, and writes again. Does the app say that something is beyond the brief? */
+  const asks = (lang: "en" | "hi", way: Way, tap: number, message: string) => {
+    const text = lang === "hi" ? HI : EN, first = newDraft(text, review(text, null)), d: Draft = { ...first, lang, asks: first.asks.map((a) => ({ ...a, on: true })) };
+    const link = makeLink(d, new Date("2026-12-31T10:00")), n = link.asks.findIndex((a) => a.way === way);
+    expect(n, `a question about ${way}`).toBeGreaterThan(-1);
+    const next = applyAnswers({ ...d, links: [link] }, link, { id: link.id, also: "", list: link.asks.map((_, i) => ({ taps: i === n ? [tap] : [], own: "" })) }, null);
+    const { rows, unread } = checkLater({ ...next, agreed: { on: "31 December 2026", text: agreedText(next) } }, message, null);
+    return rows.some((r) => r.kind !== "agreed" && r.kind !== "settled") || unread.length > 0;
+  };
+  // "Pay online" and "pay when they collect it" share a word. A live test called the first one agreed after a yes to the second.
+  it.each<["en" | "hi", Way, number, string]>([
+    ["en", "pay", 1, "Customers should also be able to pay online"], ["en", "pay", 1, "Please add online payment"], ["en", "pay", 1, "Please add UPI payment"], ["en", "pay", 0, "Please add cash on delivery too"],
+    ["hi", "pay", 1, "Online payment bhi chahiye"], ["hi", "pay", 1, "Customers online pay kar sake"], ["hi", "pay", 0, "Cash on delivery bhi chahiye"],
+    ["en", "both", 1, "I will write the text myself"], ["en", "both", 1, "Please use stock photos"], ["en", "both", 0, "Please write the text for me"], ["en", "both", 3, "I will send the photos myself"],
+    ["hi", "both", 1, "Text main likh dungi"], ["hi", "both", 1, "Stock photos use kar lijiye"], ["hi", "both", 0, "Text aap likh dijiye"],
+    ["en", "final", 0, "My partner gives the final yes"], ["en", "final", 0, "My partner must approve it too"], ["hi", "final", 0, "Final haan mera partner karega"],
+    ["en", "now", 0, "We do not need the blog any more"], ["en", "now", 1, "Please add the blog now"], ["en", "now", 2, "Please add a blog"], ["hi", "now", 1, "Blog abhi add kar do"], ["hi", "now", 2, "Blog bhi add kar do"],
+    ["en", "who", 1, "It is also for tourists"], ["hi", "who", 1, "Tourists ke liye bhi hona chahiye"], ["en", "platform", 1, "Please use Wix"], ["hi", "platform", 1, "Shopify me banana hai"],
+  ])("%s, %s, answer %i: “%s” is beyond the brief", (...x) => expect(asks(...x)).toBe(true));
+  it.each<["en" | "hi", Way, number, string]>([
+    ["en", "pay", 0, "Please add online payment"], ["en", "pay", 2, "Customers should be able to pay online"], ["en", "pay", 2, "Please add cash on delivery"], ["hi", "pay", 0, "Online payment bhi chahiye"], ["hi", "pay", 2, "Online payment bhi chahiye"],
+    ["en", "both", 0, "I will send the photos tomorrow"], ["en", "both", 1, "You write the text, right?"], ["hi", "both", 0, "Photos main bhej dungi"], ["en", "now", 0, "The blog is included, right?"], ["en", "platform", 1, "WordPress is fine"],
+  ])("%s, %s, answer %i: “%s” is in the brief", (...x) => expect(asks(...x)).toBe(false));
 });
