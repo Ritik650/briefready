@@ -4,9 +4,12 @@ import { readChat } from "@/lib/chat";
 import { applyAnswers, applyReply, askedIn, checkAnswers, checkLater, type Draft, DRAFT_KEY, loadDraft, newDraft, saveDraft, typedIn } from "@/lib/draft";
 import type { Later } from "@/lib/later";
 import { type Answers, layOut, readAnswers } from "@/lib/link";
+import { type Added, sourcesOf } from "@/lib/media";
 import { reviewChat } from "@/lib/reply";
 import { review as readWithRules } from "@/lib/review";
-import type { Proposal, Review } from "@/lib/types";
+import { fileOf, keepFile, keepOnly } from "@/lib/store";
+import { hideContacts } from "@/lib/text";
+import type { Proposal, Review, Source } from "@/lib/types";
 import { ask } from "./ask";
 import { Checked } from "./Checked";
 import { LaterBox } from "./LaterBox";
@@ -15,6 +18,7 @@ import { PasteScreen } from "./PasteScreen";
 import { Printed } from "./Printed";
 import { ReplyBox } from "./ReplyBox";
 import { BriefTab, ChecklistTab, QuestionsTab, ReviewTab, type Tab, TabBar } from "./Tabs";
+import { useFiles, useSound } from "./useSound";
 
 const OFFLINE = "The server did not answer, so keyword rules in your browser read this message. Check anything marked Missing against the message itself.";
 /** Ask the server. If it cannot answer, the same rules run here in the browser, so there is always a result. */
@@ -32,10 +36,17 @@ async function read(body: { text: string; client?: string; questions?: string[] 
 
 const saidByAi = (r: Review): Proposal[] | null => (r.engine === "ai" ? (r.raw ?? []).map((x) => ({ ...x, by: "ai" as const })) : null);
 
+/** The same answer from the AI, checked again with what two readers heard or read differently. */
+function doubted(text: string, client: string | undefined, r: Review, from: Source): Review {
+  const chat = client ? readChat(text) : null, said = saidByAi(r), ai = said && { kind: r.kind, proposals: said };
+  return { ...(chat && client ? reviewChat(text, chat, client, ai, from) : readWithRules(text, ai, hideContacts(text), undefined, from)), notice: r.notice };
+}
+const filesOf = (d: Draft | null | undefined): string[] => (d ? [...(d.media ?? []).map((m) => m.id), ...filesOf(d.before)] : []);
+
 export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pasting, setPasting] = useState(true);
-  const [start, setStart] = useState("");
+  const [start, setStart] = useState<{ text: string; added: Added[] }>({ text: "", added: [] });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("Review");
@@ -49,17 +60,19 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
   const panel = useRef<HTMLElement>(null);
   const fresh = useRef(false);
 
-  const save = useCallback((d: Draft | null) => { setDraft(d); setKept(saveDraft(d)); }, []);
+  const sound = useSound(), files = useFiles(draft?.media);
+  const save = useCallback((d: Draft | null) => { setDraft(d); setKept(saveDraft(d)); if (!d) void keepOnly([]); }, []);
   const change = (c: Partial<Draft>) => { if (draft) save({ ...draft, ...c }); setUndo(null); };
   const removed = (what: string, back: Partial<Draft>) => setUndo({ what: `Removed ${what}`, back });
-  const show = (d: Draft) => { save(d); setPasting(false); setTab("Review"); setActive(""); setUndo(null); setReplying(false); setNote(""); setLater(null); fresh.current = true; };
+  const show = (d: Draft) => { sound.stop(); save(d); void keepOnly(filesOf(d)); setPasting(false); setTab("Review"); setActive(""); setUndo(null); setReplying(false); setNote(""); setLater(null); fresh.current = true; };
 
-  const run = async (text: string, client?: string) => {
+  const run = async (text: string, client?: string, added: Added[] = []) => {
     setBusy(true); setError("");
-    const r = await read({ text, client });
+    const [r] = await Promise.all([read({ text, client }), ...added.map((a) => keepFile(a.id, a.blob))]);
     setBusy(false);
     if ("error" in r) return setError(r.error);
-    show(newDraft(text, r.result, client));
+    const arrived = sourcesOf(added, text);
+    show(newDraft(text, arrived.from ? doubted(text, client, r.result, arrived.from) : r.result, client, arrived));
   };
   /** The client's answers from the link. Ready answers have one meaning. Only typed words are read by the AI. */
   const fill = async (d: Draft | null, a: Answers) => {
@@ -102,18 +115,18 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     return () => { window.removeEventListener("hashchange", again); window.removeEventListener("storage", sync); };
   });
 
-  const reply = async (pasted: string, client?: string) => {
+  const reply = async (pasted: string, client?: string, added: Added[] = []) => {
     if (!draft) return;
     const back = readAnswers(pasted);
     if (back && draft.links?.some((l) => l.id === back.id)) return fill(draft, back);
     const text = pasted.replace(/^.*#a=[\w-]+.*$/gm, "").trim() || pasted;
     setBusy(true); setError("");
-    const r = await read({ text, client, questions: draft.agreed ? undefined : askedIn(draft).map((a) => a.text) });
+    const [r] = await Promise.all([read({ text, client, questions: draft.agreed ? undefined : askedIn(draft).map((a) => a.text) }), ...added.map((a) => keepFile(a.id, a.blob))]);
     setBusy(false);
     if ("error" in r) return setError(r.error);
-    const said = saidByAi(r.result), notice = r.result.notice?.replace("this message", "the reply");
-    if (draft.agreed) return compared({ ...checkLater(draft, text, said, client), notice });
-    const next = applyReply(draft, text, said, client);
+    const said = saidByAi(r.result), notice = r.result.notice?.replace("this message", "the reply"), arrived = sourcesOf(added, text, draft.text.length + 2);
+    if (draft.agreed) return compared({ ...checkLater(draft, text, said, client, arrived), notice });
+    const next = applyReply(draft, text, said, client, arrived);
     show({ ...next, review: { ...next.review, notice } });
   };
   // Once a new review is on screen, start at the top and let a screen reader hear the summary.
@@ -123,7 +136,13 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
     heading.current.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   });
-  const write = (text: string) => { setStart(text); setError(""); setNote(""); setLater(null); setPasting(true); setReplying(false); window.scrollTo(0, 0); };
+  /** Back to the box. A voice note or a picture that the text came from comes along, with its open doubts. */
+  const again = async () => {
+    if (!draft) return;
+    const end = draft.replies[0]?.start ?? draft.text.length, media = (draft.media ?? []).filter((m) => m.pieces[0].start < end);
+    write(draft.text.slice(0, end).trimEnd(), await Promise.all(media.map(async (m) => ({ id: m.id, name: m.name, open: m.open, blob: (await fileOf(m.id)) ?? new Blob() }))));
+  };
+  const write = (text: string, added: Added[] = []) => { sound.stop(); setStart({ text, added }); setError(""); setNote(""); setLater(null); setPasting(true); setReplying(false); window.scrollTo(0, 0); };
 
   const open = (t: Tab) => {
     setTab(t);
@@ -138,7 +157,7 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
 
   const notice = r?.notice && (
     <p className="mt-4 rounded-md bg-panel px-4 py-3">
-      {r.notice} {ai && draft && !draft.replies.length && <button type="button" className="link" disabled={busy} onClick={() => run(draft.text, draft.client)}>{busy ? "Trying…" : "Try the AI again"}</button>}
+      {r.notice} {ai && draft && !draft.replies.length && <button type="button" className="link" disabled={busy} onClick={async () => run(draft.text, draft.client, await Promise.all((draft.media ?? []).map(async (m) => ({ id: m.id, name: m.name, open: m.open, blob: (await fileOf(m.id)) ?? new Blob() }))))}>{busy ? "Trying…" : "Try the AI again"}</button>}
     </p>
   );
 
@@ -154,17 +173,17 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
       {note && <div className="mx-auto max-w-[82rem] px-5 pt-5 print:hidden"><p role="status" className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 rounded-md bg-panel px-4 py-3">{note}<button type="button" className="link text-sm" onClick={() => setNote("")}>Close</button></p></div>}
 
       {pasting || !draft || !r ? (
-        <PasteScreen key={start} ai={ai} paid={paid} busy={busy} error={error} start={start} saved={!!draft} onReview={run} onOpen={() => setPasting(false)} onDelete={() => save(null)} />
+        <PasteScreen key={`${start.text}${start.added.map((a) => a.id)}`} ai={ai} paid={paid} busy={busy} error={error} start={start} saved={!!draft} onReview={run} onOpen={() => setPasting(false)} onDelete={() => save(null)} />
       ) : (
         <main className="mx-auto max-w-[82rem] px-5 pt-6 print:hidden lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
           <h1 ref={heading} tabIndex={-1} className="sr-only">Review ready: {count("confirmed")} confirmed, {count("unclear")} unclear, {count("missing")} missing</h1>
 
           <section aria-label="Original message" className="lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100vh-3rem)] lg:flex-col lg:self-start">
             <div className="flex items-baseline justify-between gap-4 pb-2">
-              <h2 className="font-semibold">{draft.client ? `Chat with ${draft.client}` : "Client’s message"}</h2>
-              <button type="button" className="link text-sm" onClick={() => write(draft.text.slice(0, draft.replies[0]?.start).trimEnd())}>Edit and review again</button>
+              <h2 className="font-semibold">{draft.client ? `Chat with ${draft.client}` : draft.media?.[0]?.pieces[0].start === 0 && draft.media[0].open.kind === "voice" ? "Client’s voice note" : "Client’s message"}</h2>
+              <button type="button" className="link text-sm" onClick={again}>Edit and review again</button>
             </div>
-            <Message short={tab !== "Review"} text={draft.text} words={draft.words} replies={draft.replies} points={r.points} active={active} onPick={(id) => { setTab("Review"); setActive(id === active ? "" : id); }} />
+            <Message short={tab !== "Review"} text={draft.text} words={draft.words} replies={draft.replies} points={r.points} active={active} media={draft.media} files={files} sound={sound} onPick={(id) => { setTab("Review"); setActive(id === active ? "" : id); }} />
             <ReplyBox open={replying} agreed={!!draft.agreed} known={draft.client} again={draft.replies.length > 0} busy={busy} error={pasting ? "" : error} onOpen={() => { setError(""); setReplying(true); }} onClose={() => setReplying(false)} onSend={reply} />
             <div className="mt-3 border-t border-line pt-3 pb-2 text-sm text-soft">
               <p className="flex flex-wrap gap-x-5 gap-y-1">
@@ -180,7 +199,7 @@ export function App({ ai, paid }: { ai: boolean; paid: boolean }) {
             {!kept && <p className="mt-4 rounded-md bg-panel px-4 py-3">This browser is not saving your work. Copy the brief before you close the page.</p>}
             <div role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`}>
               {tab === "Review" && later && draft.agreed && <LaterBox key={later.next.text} later={later} lang={draft.lang} on={draft.agreed.on} onAdd={() => show(later.next)} onClose={() => setLater(null)} />}
-              {tab === "Review" && <ReviewTab draft={draft} set={change} active={active} onPick={(id) => setActive(id === active ? "" : id)} onTab={open} notice={notice}
+              {tab === "Review" && <ReviewTab draft={draft} files={files} sound={sound} set={change} active={active} onPick={(id) => setActive(id === active ? "" : id)} onTab={open} notice={notice}
                 onUndo={draft.before && !later ? () => show(draft.before!) : undefined} />}
               {tab === "Draft brief" && <BriefTab draft={draft} set={change} onRemove={removed} onLine={setActive} />}
               {tab === "Checklist" && <ChecklistTab draft={draft} set={change} onRemove={removed} />}
