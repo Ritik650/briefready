@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { checkCopy, copyOf, holds, makeExtra, makePact, offerUrl, readOffer, readVerdict, rowsOf, type Verdict, verdictMessage, verdictUrl } from "@/lib/agree";
-import { agreedText, editLine } from "@/lib/brief";
+import { checkCopy, copyOf, holds, makeExtra, makeFinal, makePact, offerUrl, readOffer, readVerdict, rowsOf, type Verdict, verdictMessage, verdictUrl } from "@/lib/agree";
+import { agreedText, editLine, wishOf } from "@/lib/brief";
 import { codeOf, sha256 } from "@/lib/code";
-import { applyAnswers, applyReply, changesIn, checkLater, type Draft, newDraft, takeYes } from "@/lib/draft";
+import { applyAnswers, applyReply, changesIn, checkLater, type Draft, newDraft, takeCheck, takeYes } from "@/lib/draft";
+import { eventsOf } from "@/lib/history";
 import { review } from "@/lib/review";
 import { BAKERY } from "./helpers";
 
@@ -115,4 +116,48 @@ describe("extra work after the yes", () => {
     expect(verdictMessage(SITE, o, no)).toMatch(/^Hi Rahul! Please leave this out:\n\n- “page for wedding cakes”/);
     expect(readVerdict(verdictUrl(SITE, no))).toEqual(no);
   });
+});
+
+describe("the client checks the finished work", () => {
+  const start = () => { const { d, p, v } = yes(draft()), agreed = { ...takeYes(d, p, v)!, id: "x" }, final = makeFinal(agreed); return { d: { ...agreed, pacts: [final, ...agreed.pacts!] }, final }; };
+  const answer = (d: Draft, final: ReturnType<typeof makeFinal>, c: Partial<Verdict> = {}) => yes(d, { by: "Priya", ...c }, final);
+  it("shows every point of the checklist, and nothing that is still open", () => {
+    const { d, final } = start(), offer = readOffer(new URL(offerUrl(SITE, final, ME)).hash)!;
+    expect(offer.final).toBe(true);
+    expect(offer.rows.map((r) => r.text)).toEqual(d.items.filter((i) => i.from !== "open").map((i) => i.text));
+    expect(offer.rows.map((r) => r.text).join()).not.toMatch(/blog/i);
+  });
+  it("ticks every point with a yes, and keeps a dated copy that can be checked", () => {
+    const { d, final } = start(), { v, offer } = answer(d, final), next = takeCheck(d, final, readVerdict(verdictUrl(SITE, v))!)!;
+    expect(next.finished).toEqual({ on: v.on, by: "Priya", code: v.code });
+    expect(next.items.filter((i) => i.from !== "open").every((i) => i.done)).toBe(true);
+    expect(next.items.filter((i) => i.from === "open").some((i) => i.done)).toBe(false);
+    expect(next.agreed).toEqual(d.agreed);
+    const message = verdictMessage(SITE, offer, v);
+    expect(message).toContain("FINISHED WORK, CHECKED");
+    expect(checkCopy(message)).toEqual({ ok: true, line: `Accepted by Priya on ${v.on}` });
+    expect(checkCopy(message.replace("Gallery page", "Gallery and shop page"))!.ok).toBe(false);
+    expect(eventsOf(d, next).at(-1)!.what).toBe(`Priya checked the finished work and said yes, check code ${v.code}`);
+  });
+  it("opens the point again where something is missing", () => {
+    const { d, final } = start(), n = final.rows.findIndex((r) => r.text === "Gallery page"), { v, offer } = answer(d, final, { changes: [{ n, text: "The photos are not there" }] }), next = takeCheck(d, final, v)!;
+    expect(next.finished).toBeUndefined();
+    expect(next.items.find((i) => i.text === "Gallery page")).toMatchObject({ done: false, lacks: "The photos are not there" });
+    expect(next.items.find((i) => i.text === "Home page")).toMatchObject({ done: true });
+    expect(verdictMessage(SITE, offer, v)).toContain("Almost finished. This is still missing:");
+    expect(eventsOf(d, next).at(-1)!.what).toBe("They checked the finished work: 1 not finished yet");
+    // The next check is clean, and the old complaint is gone.
+    const again = makeFinal(next), done = takeCheck({ ...next, pacts: [again, ...next.pacts!] }, again, answer(next, again).v)!;
+    expect(done.items.some((i) => i.lacks)).toBe(false);
+    expect(done.finished?.by).toBe("Priya");
+  });
+  it("does not count a yes to another list", () => {
+    const { d, final } = start(), { v } = answer(d, final);
+    expect(takeCheck(d, { ...final, rows: [...final.rows, { part: "make", field: "extra", title: "", text: "Shop page" }] }, v)).toBeNull();
+    expect(takeCheck(d, final, { ...v, by: "Someone" })).toBeNull();
+  });
+});
+
+describe("extra work that was paid for", () => {
+  it.each([["can we add a gift card page", "Gift card page"], ["Can you also design our pamphlets?", "Our pamphlets"], ["please add a map", "Map"], ["we need an extra banner", "Extra banner"], ["Google Maps on the contact page", "Google Maps on the contact page"]])("%s stands on the list as %s", (said, item) => expect(wishOf(said)).toBe(item));
 });
