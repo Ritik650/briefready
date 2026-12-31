@@ -206,7 +206,8 @@ export function chatAnswers(text: string, own: string, chat: Chat, client: strin
     while (last >= 0 && !/\?\s*$/.test(slice(text, asked[last]))) last--;
     const q = last >= 0 ? slice(text, asked[last]).trim() : "", topics = TOPICS.filter(([, re]) => re.test(q));
     // "Do you have a domain?" "No" says what the client has, not what they want.
-    if (no && HAVE_IT.test(q)) {
+    const have = HAVE_IT.test(q) || /^\W*(?:and|aur|or)?\s*(?:a|an|any|the)?\s*(?:logo|brand colou?rs?|domain|hosting)(?: (?:name|and hosting|or hosting))?\W*$/i.test(q);
+    if (no && have) {
       const field = topics[0]?.[0], place = tidy(own, turn);
       if (field === "hosting") out.push({ id: `hosting-${place.start}`, field, title: titleOf(field, kind), label: "confirmed", spans: [place], quotes: [slice(own, place)], why: "The client’s exact words", by: "rules", asked: q });
       else if (field === "content" || field === "look") out.push({ id: `${field}-${place.start}`, field, title: titleOf(field, kind), label: "unclear", spans: [place], quotes: [slice(own, place)], why: "The client does not have this yet", by: "rules", asked: q });
@@ -234,7 +235,7 @@ export function chatAnswers(text: string, own: string, chat: Chat, client: strin
         }
       }
       // "Do you have a logo?" "Yes": there is something to go by, although a logo alone says nothing about the style.
-      if (yes && !but && HAVE_IT.test(q) && /\b(?:logo|brand(?:ing)?|colou?rs?)\b/i.test(q) && !out.some((p) => p.asked === q)) {
+      if (yes && !but && have && /\b(?:logo|brand(?:ing)?|colou?rs?)\b/i.test(q) && !out.some((p) => p.asked === q)) {
         const spans = [tidy(text, asked[last]), mark];
         out.push({ id: `look-${spans[0].start}`, field: "look", title: titleOf("look", kind), label: "confirmed", spans, quotes: spans.map((x) => slice(text, x)), why: "You asked, and the client said yes", by: "rules", asked: q, agreed: true });
       }
