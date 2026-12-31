@@ -35,6 +35,8 @@ const monthOf = (s: string) => MONTH_NAMES.find(([hi]) => new RegExp(`^(?:${hi})
 const MONTH = `(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|${MONTH_NAMES.map(([hi]) => hi).join("|")})`;
 
 type Rule = [pattern: string, english: string | ((m: RegExpMatchArray) => string)];
+/** Many people type "or" for "aur" (and): "Home, Classes, Fees or Contact", or at the start of a line. Between two options nobody can tell, so there it stays "or". */
+const AND = /^\W*$|,[^,.!?\d]{2,30}\s$/;
 
 /** Tried in this order at the start of every word. The first one that fits wins, so longer phrases come first. */
 const PHRASES: Rule[] = [
@@ -149,7 +151,7 @@ const PHRASES: Rule[] = [
   [`(?:ho|hon|honge|hog[aie]|hoga|होगा|होगी|हो|हों)(?: (?:jaye|jaaye|jana|jani|jaana|जाए|जाना))?(?: ${CH})?`, "must be"], [`(?:hona|honi|hone|होना|होनी|होने)(?: ${CH})?`, "must have"], [CH, "needed"],
   [`(?:${INF})(?: ${H}| ${CH})?`, "make"], ["(?:ban|bana|banva|banwa|kar|laga|da+l|rakh|dikha|de|jod|कर|बना|लगा|डाल|रख|दिखा|दे|जोड़) (?:do|dena|dijiye|dein|lo|lena|दो|देना|दीजिए|दें)", "make"], ["karo|kijiye|karna|kro|krdo|kardo|banao|banaiye|lagao|dalo|daalo|rakho|dikhao|chalega|chalegi|chale|बनाइए|कीजिए|करें|रखें|चलेगा", "make"],
   ["(?:kar|ho|le|de|dekh|dal|कर|हो|ले|दे|देख|डाल) (?:sak[ei]n?|sakte|sakta|sakti|paye|paaye|payen|सकें|सके|सकते|पाएं)", "can do"], ["sak[eu]n?|sakte|sakta|sakti|सकें|सके|सकते|paye|paaye|पाएं", "can"],
-  ["(?:ke|के) (?:liye|lie|लिए|लिये)|liye|लिए", "for"], ["aur|tatha|evam|और|तथा|एवं|व", "and"], ["ya|या", "or"], ["lekin|magar|kintu|लेकिन|मगर", "but"], ["bhi|भी", "too"], ["kaun|kon|kisne|kisko|कौन|किसको", "who"], ["kab|कब", "when"], ["kitn[aei]|कितना|कितने|कितनी", "how much"], ["kya|क्या", "what"], ["bas|sirf|keval|kewal|बस|सिर्फ|केवल", "only"], ["ek|एक", "a"], ["hi|ही", ""], ["to|toh|तो", ""], ["wal[aie]|waal[aie]|वाला|वाली|वाले", ""], ["kuch|kuchh|koi|thod[aie]|कुछ|कोई|थोड़ा", "some"], ["wagair[ae]h?|wagera|vagairah|vagera|वगैरह", "and such"],
+  ["(?:ke|के) (?:liye|lie|लिए|लिये)|liye|लिए", "for"], ["aur|tatha|evam|और|तथा|एवं|व", "and"], ["ya|या", "or"], ["or", (m) => (AND.test(m.input!.slice(0, m.index)) && !/^\s+\S*\d/.test(m.input!.slice(m.index! + 2)) ? "and" : "or")], ["lekin|magar|kintu|लेकिन|मगर", "but"], ["bhi|भी", "too"], ["kaun|kon|kisne|kisko|कौन|किसको", "who"], ["kab|कब", "when"], ["kitn[aei]|कितना|कितने|कितनी", "how much"], ["kya|क्या", "what"], ["bas|sirf|keval|kewal|बस|सिर्फ|केवल", "only"], ["ek|एक", "a"], ["hi|ही", ""], ["to|toh|तो", ""], ["wal[aie]|waal[aie]|वाला|वाली|वाले", ""], ["kuch|kuchh|koi|thod[aie]|कुछ|कोई|थोड़ा", "some"], ["wagair[ae]h?|wagera|vagairah|vagera|वगैरह", "and such"],
   [ME, "in"], ["pe|par|pr|पर|पे", "on"], ["ka|ki|ke|kaa|का|की|के", "of"], ["ko|को", "to"], ["se|से", "with"], ["ne|ने", ""], [H, "is"], ["jisme|jisse|jis|jo|जिसमें|जिससे|जो", "that"], ["ye|yeh|wo|woh|vo|ये|यह|वो|वह|usme|isme|uska|iska", "it"], ["abhi|अभी|ab|अब", "now"], ["bahut|bohot|बहुत", "very"], ["nay[aei]|nai|नया|नई|नए", "new"], ["zar+oo?ri|jaroori|jaruri|zaruri|ज़रूरी|जरूरी", "needed"], ["ji|जी|bhai|bhaiya|sir|yaar|namaste|नमस्ते|सर|भाई", ""],
 ];
 

@@ -121,7 +121,7 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
     else if (MANY.has(p.field) && points.filter((q) => q.field === p.field).every((q) => q.excluded)) take(p, true);
     else if (p.field === "deadline" && DATE.test(p.quote)) take(p, "Another date in the message");
     // "Maybe an app later" must not vanish because the AI did not list it.
-    else if (/\b(?:maybe|perhaps|might)\b/i.test(p.quote)) take(p);
+    else if (/\b(?:maybe|perhaps|might)\b/i.test(en(p.quote))) take(p);
   }
 
   // Vague words and a site to copy are found by code every time, whoever read the message.
