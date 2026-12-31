@@ -118,9 +118,13 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
   const PAGE = /\b(?:pages?|sections?|screens?|tabs?|home|about|contact)\b/i;
   for (const p of keywords) {
     if (!ai) take(p);
+    // "I want a website to sell pickles": the AI read all of it as the project, so it is not a function as well.
+    else if (p.field === "functions" && own && points.some((q) => q.field === "project" && q.spans.some((s) => s.start < p.at!.end && s.end >= p.at!.end && s.start - p.at!.start < 15))) continue;
     // "Photo gallery and admission form": the AI read these words as functions, and nothing in them says "page".
     else if (p.field === "pages" && kind !== "other" && !PAGE.test(en(p.quote)) && read.some((s) => overlaps(s, p.at!))) continue;
     else if (!done.has(p.field)) take(p, true);
+    // A second language is a lot of work, and it is easily overlooked at the end of a list.
+    else if (p.field === "functions" && (only(IN_LANGUAGES, en(p.quote)) || only(LANGUAGES, en(p.quote))) && !read.some((s) => overlaps(s, p.at!))) take(p, true);
     // The AI listed no function at all, only "50 products" as pages, and that was moved here. So there may be more of them.
     else if (p.field === "functions" && !listed && !read.some((s) => overlaps(s, p.at!))) take(p, true);
     // The AI gave one date and the message has another one: a clash that nobody should miss.

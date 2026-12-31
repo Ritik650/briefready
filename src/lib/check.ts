@@ -103,7 +103,9 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
     const at = theirs(hedge);
     return point("unclear", `The client is not sure (“${slice(text, at).toLowerCase()}”)`, { spans: [tidy(text, { start: Math.min(spans[0].start, at.start), end: Math.max(spans[0].end, at.end) })] });
   }
-  if (p.field !== "platform" && p.field !== "project" && /\byou decide\b/i.test(clause)) return point("unclear", "The client leaves this to you, so agree on it first", { spans: thought() });
+  // "We have the copy, design is up to you" leaves the design to you, and not the copy.
+  const free = clause.match(/[^,;]*\b(?:up to you|your call)\b/i), theirCall = !!free && free.index! < to && free.index! + free[0].length > from && (p.field === "look" || !/\b(?:design|look|style|theme|colou?rs?|layout)\b/i.test(free[0]));
+  if (p.field !== "platform" && p.field !== "project" && (theirCall || /\byou decide\b/i.test(clause))) return point("unclear", "The client leaves this to you, so agree on it first", { spans: thought() });
   if (reach(HAVE_NOT, clause, from, to, hindi ? "any" : /^$/, far) && !/\bneed|\bwant/i.test(clause)) return point("unclear", "The client does not have this yet", { spans: thought() });
   if (no && hindi && !REFUSABLE.has(p.field) && p.field !== "pages") return point("unclear", gapIn(p.field, words(spans), kind, hindi) ?? "This may be a no, so please check", { spans: thought() });
   if (no) return hindi && p.stance === "wants"
