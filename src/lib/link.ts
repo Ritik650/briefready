@@ -13,12 +13,12 @@ import { daysFor } from "./when";
 
 /** One question on the client's page. `more` holds answers made for this question, such as the days that "by Friday" can mean. */
 export interface Sent { id: string; field: Field; way: Way; text: string; more?: string[]; because?: string }
-export interface Sheet { id: string; lang: Lang; name: string; phone: string; asks: Pick<Sent, "way" | "text" | "more">[] }
+export interface Sheet { id: string; lang: Lang; name: string; phone: string; asks: Pick<Sent, "way" | "text" | "more">[]; /** Locks the answers when they come back by themselves. */ key?: string }
 /** What the client tapped, by number, and what they typed. */
 export interface Answer { taps: number[]; own: string }
 export interface Answers { id: string; list: Answer[]; also: string }
 /** Kept in the draft, so the answers find the right brief and the right question, even when the questions have changed since. */
-export interface Link { id: string; lang: Lang; asks: Sent[]; got?: string }
+export interface Link { id: string; lang: Lang; asks: Sent[]; got?: string; key?: string }
 
 // ---------- Short links. Our own sentences are the same in every link, so each one becomes a single sign.
 // Links that were already sent must keep working, so new lines go at the end.
@@ -77,7 +77,7 @@ export function makeLink(d: Draft, today = new Date()): Link {
   return { id: newId(), lang: d.lang, asks: d.asks.filter((a) => a.on && a.text.trim()).map(one) };
 }
 export const sheetUrl = (site: string, l: Link, me: { name: string; phone: string }) =>
-  `${site}/answer#${encode([1, l.id, l.lang, me.name.trim().slice(0, 60), dial(me.phone), l.asks.map((a) => [WAYS.indexOf(a.way), a.text, ...(a.more ? [a.more] : [])])])}`;
+  `${site}/answer#${encode([1, l.id, l.lang, me.name.trim().slice(0, 60), dial(me.phone), l.asks.map((a) => [WAYS.indexOf(a.way), a.text, ...(a.more ? [a.more] : [])]), ...(l.key ? [l.key] : [])])}`;
 
 /** Ten digits are an Indian number, and WhatsApp needs the country code. */
 export function dial(phone: string): string {
@@ -87,9 +87,9 @@ export function dial(phone: string): string {
 
 export function readSheet(hash: string): Sheet | null {
   try {
-    const [v, id, lang, name, phone, asks] = decode(hash.replace(/^#/, "")) as [number, string, Lang, string, string, [number, string, string[]?][]];
+    const [v, id, lang, name, phone, asks, key] = decode(hash.replace(/^#/, "")) as [number, string, Lang, string, string, [number, string, string[]?][], string?];
     if (v !== 1 || !text(id) || !Array.isArray(asks) || !asks.length) return null;
-    return { id: text(id, 12), lang: lang === "hi" ? "hi" : "en", name: text(name, 60), phone: text(phone, 15).replace(/\D/g, ""), asks: asks.slice(0, 20).map(([way, words, more]) => ({ way: WAYS[way] ?? "text", text: text(words), more: Array.isArray(more) ? more.slice(0, 4).map((m) => text(m, 60)) : undefined })) };
+    return { id: text(id, 12), lang: lang === "hi" ? "hi" : "en", name: text(name, 60), phone: text(phone, 15).replace(/\D/g, ""), asks: asks.slice(0, 20).map(([way, words, more]) => ({ way: WAYS[way] ?? "text", text: text(words), more: Array.isArray(more) ? more.slice(0, 4).map((m) => text(m, 60)) : undefined })), key: text(key, 22) || undefined };
   } catch { return null; }
 }
 

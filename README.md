@@ -6,9 +6,10 @@ Paste a client's message or a whole WhatsApp chat, or add a voice note or a scre
 
 It stays with the project after that:
 
-- Your client **answers by tapping** on a link, and the brief updates itself.
+- Your client **answers by tapping** on a link. For "modern" they point at a picture. The answers appear in your brief by themselves.
 - They **say yes on their own phone**, and you both keep the same dated copy.
-- Every **later message is checked** against that brief, and extra work gets a price before it starts.
+- Every **later message is checked** against that brief. "But we agreed on that!" is looked up in the chat, with the day it was said. Extra work gets a price before it starts.
+- The whole project fits in **one file** that opens without internet, with the client's voice in it.
 
 "Build a modern website quickly" confirms one thing: it is a website. BriefReady says so, instead of inventing the pages, the features and the date.
 
@@ -17,14 +18,14 @@ It stays with the project after that:
 ## Try this in three minutes
 
 1. Press **Voice note in Hinglish**. Press ▶ beside a point, and you hear the client say it.
-2. Press **New message**, then **Screenshot of a chat**. Every point has a frame around its message.
-3. In **Draft brief**, press **Ask for their yes**, then **See what they see**. This is your client's page. Write a name and press **Put this in my brief**.
-4. Press **Check a later message** and paste: `Can we also add a gift card page? Same budget please.` Then press **Send a price for it**.
+2. Press **New message**, then **Bakery website**, then **Send as a link** and **See what they see**. This is your client's page. Tap a few answers, press **Send my answers**, and go back to the first tab. They are there.
+3. In **Draft brief**, press **The client said yes**.
+4. Press **Check a later message** and paste: `But we agreed on a blog! And can we add a gift card page? Same budget please.` See what was really said, then press **Send a price for it**.
 5. Open **How the AI was checked**, play the AI, and claim something the client never said.
 
-To see the answers by tapping, open any example and press **Send as a link**.
+**Screenshot of a chat** puts a frame around the message that every point comes from.
 
-No account is needed. Your draft stays in your browser.
+No account is needed. Your projects stay in your browser.
 
 ## How it works
 
@@ -46,7 +47,7 @@ flowchart LR
   I --> J[Missing]
   F & G & J --> K[Brief, checklist, questions]
   K -- link --> L[The client taps answers]
-  L -. their words .-> A
+  L -. "their words, locked<br>on the way back" .-> A
   K -- link --> M[The client says yes]
   M --> N[Later messages:<br>agreed, changed or new]
   N -- price --> M
@@ -69,11 +70,19 @@ A short answer is read with its question. "me" settles "Who gives the final yes?
 
 **Voice notes and pictures.** A wrong word in the text would pass every other check, because then the quote is "in the message". So two models read each file on their own, and our code compares them word by word. A different number, date, "no" or "maybe" can never be Confirmed. You listen or look, and tap what is right. The file stays in your browser.
 
-**The client's links** hold the questions, or the brief, behind the `#`. Browsers never send that part of an address to a server. So there is no account and no database, and we store nothing. A tapped answer has one fixed meaning and needs no AI. Typed words go through the same ten checks.
+**The client's links** hold the questions, or the brief, behind the `#`. Browsers never send that part of an address to a server. So there is no account and no database. A tapped answer has one fixed meaning and needs no AI. Typed words go through the same ten checks.
+
+**The way back.** The answers open in WhatsApp as a message, and they also come back by themselves. They are locked on the client's phone (AES-GCM) with a key that stands only in the link. Our server passes on something that it cannot read, and forgets it when it is picked up, or after 12 hours. You can switch this off, and then only WhatsApp is used.
 
 **The client's yes** is a message with the agreed brief, a name, the date and a check code. The code is worked out from the words. Change one word, and it no longer fits. Anyone can check a copy at [/agree](https://briefready-alpha-red.vercel.app/agree). It is a record that both sides hold, not a legal signature.
 
-**After the yes**, a message no longer changes the brief by itself. Each point is sorted into New, Changed, Not clear or In the brief, "same budget please" is pointed out, and a polite answer is ready to send. What the app cannot match is handed to you to read. With one more click, the client gets your price and new date for the extra work and says yes or no.
+**After the yes**, a message no longer changes the brief by itself. Each point is sorted into New, Changed, Not clear or In the brief, "same budget please" is pointed out, and a polite answer is ready to send. What the app cannot match is handed to you to read. With one more click, the client gets your price and new date for the extra work and says yes or no. Type the days and your day price, and both are worked out.
+
+**"But we agreed on that!"** The app looks through the whole conversation. It shows who said it, when, and plays it if it was a voice note. It also tells you when your client is right, and when you promised it yourself. If nobody wrote it, it says so, and asks if it was on a call.
+
+**Your projects.** Each one has its place in this browser, with a list of what happened when. **Save as one file** puts the brief, the conversation, the voice notes and the pictures into one web page. It opens without internet, and it checks by itself that no word of the agreed copy was changed. Add the file on another device, and you go on there.
+
+**Compared with real clients.** Below the missing points you see how this message compares with 250 real requests. 84% of them give no clear date.
 
 If the AI is off, slow, down or answers nonsense, keyword rules read the message alone and the page says so. If our server is down, they run in the browser. Voice notes and pictures need the AI.
 
@@ -96,6 +105,7 @@ npm run dev                  # http://localhost:3000
 | `npm run eval` | Scores the reader on 250 real client requests. See [eval/README.md](eval/README.md) |
 | `npx tsx eval/media.ts voice` | Scores the 20 voice notes, with the answers of the live site. Also `pictures`. No key needed |
 | `npx tsx eval/later.ts --ai` | Scores the check on later messages, with the answers Gemini gave. No key needed |
+| `npx tsx eval/claims.ts -v` | Scores the look-up for "we agreed on that". No key needed |
 
 ## Results
 
@@ -151,7 +161,9 @@ These are first runs too. The keyword part had been fixed with these messages be
 | Too careful: Unclear although it was clear, or not found | 88 | 10 |
 | Wrong: a no shown as a yes, or the other way round | 2 | **0** |
 
-The Hindi and the later messages are our own, not from real clients, so real ones will score lower.
+**40 messages in which a client claims something**, such as "you promised a WhatsApp button", in English, Hindi and Hinglish. We labelled them before the look-up read them. The first run named the right place in 30. In five of the ten misses the client was right, and the app showed the old message without saying so. After the fixes it is 39, and in none of the 40 does it say that something was written when it was not.
+
+The Hindi, the later messages and the claims are our own, not from real clients, so real ones will score lower.
 
 ## What does not work yet
 
@@ -161,7 +173,11 @@ The Hindi and the later messages are our own, not from real clients, so real one
 - Vague words come from a list, so an unusual one can slip through.
 - Real recordings. Loud places, several people at once and strong accents are not tested yet.
 - Scanned PDFs. A picture of the page works.
-- The draft lives in one browser. The client's answers and their yes have to come back to that browser.
+- A project lives in one browser. To go on elsewhere, save it as one file and add it there. There is no shared account for a team.
+- Answers come back by themselves only to the browser that made the link, and they wait 12 hours at most. The WhatsApp message has them for good.
+- "We agreed on that" is looked up in what you pasted. A phone call leaves no trace there.
+- The file with the whole project was tested in Chrome only. A phone's file preview may show it without the ▶ buttons.
+- The numbers from 250 real requests come from English job posts of 2024. Indian clients on WhatsApp may forget other things.
 - The client's yes is a name on a page. We do not check who wrote it.
 - The limit on AI calls per visitor is kept in memory on each server, so it is approximate.
 
@@ -173,7 +189,7 @@ The Hindi and the later messages are our own, not from real clients, so real one
 | AI model | Google Gemini 3.5 Flash-Lite and 3.1 Flash-Lite through the Gemini API. For text, the second steps in when the first is slow. For voice notes and pictures, both read |
 | PDF files | pdf.js (Apache 2.0), loaded only when a PDF is opened. PDF, Word and chat files are read in the browser and never uploaded |
 | Tests | Vitest, Playwright, axe-core |
-| Hosting | Vercel |
+| Hosting | Vercel. Its cache holds the locked answers until they are picked up (`@vercel/functions`) |
 | Fonts | Schibsted Grotesk and Source Serif 4 (SIL Open Font License) |
 | Voices | Kokoro 82M (Apache 2.0) speaks the example and the 20 test notes. The app does not use it |
 | Data | [Upwork job postings, 50k records](https://www.kaggle.com/datasets/asaniczka/upwork-job-postings-dataset-2024-50k-records) from Kaggle, for the audit and the test set only |

@@ -1,5 +1,6 @@
 import { answerPoint, type Asked, chatAnswers, onlyYesOrNo, SENDS, speaksOf, splitAnswers, tapPoints } from "./answers";
 import { type Chat, clientIn, clientOnly, readChat } from "./chat";
+import { withoutClaim } from "./claim";
 import { IMAGE_PART, PAY, pageNames, TEXT_PART, titleOf } from "./decisions";
 import { gloss } from "./hindi";
 import type { Given } from "./link";
@@ -24,7 +25,7 @@ const alike = (a: Point, b: Point) => { const k = keys(b); return [...keys(a)].s
 const PART = new Set<Field>(["pages", "functions", "payments"]);
 const against = (no: Point, n: Point) => (no.field === n.field || (PART.has(no.field) && PART.has(n.field))) && alike(no, n);
 const stem = (w: string) => w.replace(/^payments?$/, "pay").replace(/ies$/, "y").replace(/(?<=\w{4})(?:ing|ed)$/, "");
-const WHO = /^(?:too|includ|part|come|get|go|receive|see|view|visible|show|shown|display|customer|user|visitor|client|people|guest|member|student|patient|parent|buyer|everyone|able|also|still|just|check|checking|right|okay|thing|please|the?y|he|she|bas?|jaa?ye|aa?ye|jayeg[ai]|sake|saken|hona|bhi|dena|lena|rahe|raha)$/;
+const WHO = /^(?:too|includ|part|come|get|go|receive|see|view|visible|show|shown|display|customer|user|visitor|client|people|guest|member|student|patient|parent|buyer|everyone|able|also|still|just|check|checking|right|okay|thing|please|the?y|he|she|bas?|jaa?ye|aa?ye|jayeg[ai]|sake|saken|hona|bhi|dena|lena|rahe|raha|told|tell|said|say|agre|agree|promis|promise|discuss|mention|decid|decide|talk|already|earlier|before|about|remember|wrote|ask)$/;
 /** "Pay online" and "pay when they collect it" share a word, and they are two ways to pay. */
 const ONLINE = /\bonline\b|\bupi\b|\bcards?\b|\brazorpay\b|\bpaytm\b|\bg ?pay\b|\bgoogle pay\b|\bphone ?pe\b|\bnet ?banking\b|\bgateway\b|\bstripe\b|\bpaypal\b|ऑनलाइन|यूपीआई/i;
 const BY_HAND = /\bcash\b|\bcod\b|\bnagad\b|\bon (?:the )?(?:delivery|arrival|spot|pick[ -]?up|collection)\b|\b(?:receives?|collects?|arrives?|picks? (?:\w+ )?up)\b|\b(?:milne|delivery|aane|pahunchne) (?:par|pe|ke baad)\b|\b(?:shop|store|dukaa?n|counter|clinic|studio|office|desk) (?:par|pe|me|mein)\b|\b(?:at|in) (?:the|our|my) (?:shop|store|counter|clinic|studio|office|desk)\b|नकद|कैश/i;
@@ -42,7 +43,8 @@ export function covers(p: Point, n: Point): boolean {
   return asked.length > 0 && asked.every((w) => mine.has(w));
 }
 const words = (p: Point[]) => p.flatMap((x) => x.quotes);
-const inEnglish = (q: string) => (languageOf(q) === "hi" ? gloss(q).out : q);
+/** In "I said Sameer will send the photos" it is Sameer who sends them. */
+const inEnglish = (q: string) => { const own = withoutClaim(q); return languageOf(q) === "hi" ? gloss(own).out : own; };
 /** Who sends the text, who gives the yes: "I will write it" and "text main likh dungi" name the same person. "I will send the photos, you write the text" names one for each half. */
 function person(p: Point, part = ""): string {
   const bits = part ? p.quotes.flatMap((q) => q.split(/\s*[,;]\s*/)).map(inEnglish) : [], own = bits.filter((b) => (part === "Images" ? IMAGE_PART : TEXT_PART).test(b));
@@ -128,7 +130,7 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
   if (back.length) return drop(back, "changed");
   if (n.field === "content") {
     const part = half(n), mine = same.filter((p) => !half(p) || !part || half(p) === part), settled = mine.filter((p) => p.label === "confirmed");
-    if (settled.some((p) => p.quotes.join() === n.quotes.join() || (person(n) !== "" && person(p, part) === person(n)))) return points;
+    if (settled.some((p) => p.quotes.join() === n.quotes.join() || (person(n) !== "" ? person(p, part) === person(n) : covers(p, n)))) return points;
     // "I will send both", and now "please find the photos": the text is still theirs.
     const rest = part ? settled.filter((p) => !half(p)).map((p) => ({ ...p, id: `${p.id}-rest`, title: part === "Images" ? "Page text" : "Images" })) : [];
     return [...drop(mine, settled.length ? "changed" : "settled"), ...rest];

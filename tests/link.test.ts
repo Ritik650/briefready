@@ -81,13 +81,19 @@ describe("every ready answer lands where it belongs", () => {
 
 describe("a whole round on the link", () => {
   const d = five(BAKERY), link = makeLink(d, TODAY);
-  const answers = by(link, { deadline: { own: "15 February 2027" }, content: { taps: [0] }, done: { taps: [0], own: "The cake order must reach us on WhatsApp" }, payments: { taps: [2] }, look: { taps: [1] } }, "Please also add a page for wedding cakes.");
+  const answers = by(link, { deadline: { own: "15 February 2027" }, content: { taps: [0] }, done: { taps: [0], own: "The cake order must reach us on WhatsApp" }, payments: { taps: [2] }, look: { taps: [7] } }, "Please also add a page for wedding cakes.");
   const next = send(d, link, answers);
   it("settles each question, lists what stays open and finds the extra page", () => {
     expect(next.changes.map((c) => `${c.kind} ${c.title}: ${c.now}`)).toEqual([
       "settled Deadline: 15 February 2027", "settled Page text: I will write it", "settled Finish line: I give the final yes", "settled Payment: Both ways", "open Look and feel: Please suggest a style", "new Pages: page for wedding cakes", "new Must do: The cake order must reach us on WhatsApp",
     ]);
     expect(points(next, "look", "unclear")).toEqual(["Please suggest a style"]);
+  });
+  it("turns “modern” into something you can build, with one tap on a picture", () => {
+    const shown = send(d, link, by(link, { look: { taps: [0] } }, ""));
+    expect(link.asks.find((a) => a.field === "look")).toMatchObject({ way: "style", because: "modern" });
+    expect(shown.changes.map((c) => `${c.kind} ${c.title}: ${c.now}, before: ${c.was}`)).toEqual(["settled Look and feel: Light and open, with one big photo, before: modern"]);
+    expect(points(shown, "look", "confirmed")).toEqual(["Light and open, with one big photo"]);
   });
   it("keeps the questions out of the client's words", () => {
     expect(next.text).toContain("Should customers pay online, or when they receive or collect the order?");

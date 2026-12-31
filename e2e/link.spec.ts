@@ -34,7 +34,7 @@ test("the client taps the answers on their own phone, and the message brings the
   await phone.getByText("I give the final yes", { exact: true }).click(); // and took one back
   await phone.getByLabel("Anything else?").fill("Please also add a page for wedding cakes");
   await expect(phone.getByRole("status").first()).toHaveText("3 of 5 answered");
-  const wa = new URL((await phone.getByRole("link", { name: "Send on WhatsApp" }).getAttribute("href"))!), message = wa.searchParams.get("text")!;
+  const wa = new URL((await phone.getByRole("link", { name: "Send my answers" }).getAttribute("href"))!), message = wa.searchParams.get("text")!;
   expect(wa.origin + wa.pathname).toBe("https://wa.me/919876543210");
   expect(message).toContain("Hi Rahul! Here are the answers:\n\n1. On which date must the site be live?\n15 February 2027");
   // Nothing about the project went to a server: the part after the # stays in the browser.

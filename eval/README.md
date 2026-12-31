@@ -1,6 +1,6 @@
 # How BriefReady was tested
 
-Two questions: does it find what the client said, and does it ever claim something the client did not say? We checked with 250 real requests in English, 50 messages in Hindi and Hinglish, 20 voice notes, 20 pictures and 51 messages after the client's yes. Each one was labelled before BriefReady read it.
+Two questions: does it find what the client said, and does it ever claim something the client did not say? We checked with 250 real requests in English, 50 messages in Hindi and Hinglish, 20 voice notes, 20 pictures, 51 messages after the client's yes and 40 claims that something was agreed. Each one was labelled before BriefReady read it.
 
 ## Run it yourself
 
@@ -107,6 +107,17 @@ We fixed the rules after the first column and again after the second. Gemini rea
 
 **What these messages did not show.** On the live site we tapped "pay when they collect it", said yes to the brief, and asked for online payment. The app called it agreed, because both speak of paying. A later "I will write it myself" after "you write the text" was not pointed out either. Both are fixed. 36 pairs of a tapped answer and a later message are tests now, 26 that go beyond the brief and 10 that do not. A plain "ok" even stopped the check. `tests/odd.test.ts` now sends 83 odd little messages through every step.
 
+## "But we agreed on that!"
+
+40 messages for three projects, in English, Hindi and Hinglish. In 32 of them the client says that something was agreed, promised or said before. Eight only sound like it, or ask for something new. We wrote down what is true before the look-up read them: it is in the agreed brief, they wrote it, we asked and they answered, the freelancer wrote it, or nobody did.
+
+| | First run | Now |
+|---|---|---|
+| Right verdict and right place | **30 of 40** | 39 of 40 |
+| Said that something was written when it was not | **0** | 0 |
+
+The look-up is plain code, so no AI answers are needed: `npx tsx eval/claims.ts -v`. In five of the ten misses the client was right, and the app showed the old message without saying so. Two were Hinglish claims with a small word that the phrase book did not know. One was "Remember to send me the invoice", which claims nothing. The one that is left is "You said Google Maps is free": our label says that the freelancer wrote it, and the app says "they are right", because it also stands in the agreed brief.
+
 ## Voice notes and pictures
 
 `voice/` holds 20 voice notes and `pictures/` 20 pictures, in English and Hinglish: 16 chats in light and dark mode, 2 emails and 2 notes. `facts.json` in each folder says what is in them. We committed the files with their facts first, and ran them after that, once, on the live site, on 31 December 2026. The commits are in [pull request 14](https://github.com/Ritik650/briefready/pull/14). `answers.json` is what the site gave back, so `npx tsx eval/media.ts voice` and `npx tsx eval/media.ts pictures` count again without a key.
@@ -168,5 +179,6 @@ Points shown without the client's words: 0 of 178. `hindi-score.mjs` does the co
 | `reproduce.py` | Redraws all four from the public dataset |
 | `run.ts`, `score.ts` | Reads the posts, and scores the result |
 | `later.json`, `later-answers.json`, `later.ts` | The messages after the yes with their labels, what Gemini said about them, and their scorer |
+| `claims.json`, `claims.ts` | The claims with their labels, and their scorer |
 | `voice/`, `pictures/`, `media.ts` | The voice notes and pictures with their facts, what the live site made of them, and their scorer |
 | `hindi.json`, `hindi-score.mjs` | The Hindi and Hinglish messages with their labels, and their scorer |

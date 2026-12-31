@@ -124,7 +124,9 @@ const PHRASES: Rule[] = [
   // --- paying and logging in
   ["(?:paisa|paise|पैसा|पैसे)(?= [\\d०-९])", "budget"],
   ["(?:counter|dukaa?n|shop|clinic|office|reception) (?:pe|par|pr|पर)", "at the counter"],
-  ["(?:bhar|jama kar|pay kar|भर|जमा कर) ?(?:sake|saken|sakein|sakte|paye|paaye|payen|na|ni|ne|सकें|सके|सकते|पाएं|ना|नी)?|bhugtan|भुगतान|पेमेंट|पेमेन्ट|paisa|paise|paiso|पैसा|पैसे", "pay"],
+  // "Form bharna" is to fill in a form, and "din bhar" is all day. Only fees are paid that way.
+  ["(?:forms?|फॉर्म|फार्म|फ़ॉर्म) (?:online )?(?:bhar|भर) ?(?:enge|ega|egi|ein|en|sake|saken|sakein|sakte|na|ni|ne|kar|सकें|सके|सकते|ना|नी|कर)?", "fill in the form"], ["(?:din|raat|saal|dino|दिन|रात|साल) (?:bhar|भर)", "all day"],
+  ["(?:bhar|jama kar|pay kar|भर|जमा कर) ?(?:enge|ega|egi|ein|en|sake|saken|sakein|sakte|paye|paaye|payen|na|ni|ne|सकें|सके|सकते|पाएं|ना|नी)?|bhugtan|भुगतान|पेमेंट|पेमेन्ट|paisa|paise|paiso|पैसा|पैसे", "pay"],
   ["कैश ऑन डिलीवरी", "cash on delivery"], ["nakad|नकद|कैश", "cash"], ["daan|दान", "donation"], ["लॉगिन|लॉग इन|लोगिन", "login"], ["पासवर्ड", "password"], ["ऑनलाइन", "online"], ["यूपीआई", "upi"], ["पंजीकरण|panjikaran|रजिस्ट्रेशन", "registration"],
 
   // --- people

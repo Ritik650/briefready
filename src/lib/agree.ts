@@ -18,9 +18,9 @@ export interface PactRow { part: Part; title: string; text: string; field: Field
 /** More work after the first yes, with your price and your new date. */
 export interface Extra { price: string; date: string }
 /** Sent to the client, and kept in the draft, so that their yes finds the exact text it belongs to. */
-export interface Pact { id: string; lang: Lang; rows: PactRow[]; text: string; /** Your brief when this was sent. */ base?: string; extra?: Extra; /** The brief as it will be when the client says yes to the extra work. */ next?: Draft; got?: string }
+export interface Pact { id: string; lang: Lang; rows: PactRow[]; text: string; /** Your brief when this was sent. */ base?: string; extra?: Extra; /** The brief as it will be when the client says yes to the extra work. */ next?: Draft; got?: string; /** Locks the answer when it comes back by itself. */ key?: string }
 /** What the client's page needs. */
-export interface Offer { id: string; lang: Lang; name: string; phone: string; rows: PactRow[]; extra?: Extra }
+export interface Offer { id: string; lang: Lang; name: string; phone: string; rows: PactRow[]; extra?: Extra; key?: string }
 export interface Verdict { id: string; by: string; on: string; yes: boolean; /** By row number. */ changes: { n: number; text: string }[]; also: string; code: string }
 
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -54,13 +54,13 @@ export function makeExtra(d: Draft, later: Later, extra: Extra): Pact {
 }
 
 export const offerUrl = (site: string, p: Pact, me: { name: string; phone: string }) =>
-  `${site}/agree#${encode([1, p.id, p.lang, me.name.trim().slice(0, 60), dial(me.phone), p.rows.map((r) => [PARTS.indexOf(r.part), r.title, r.text]), p.extra ? [p.extra.price, p.extra.date] : 0])}`;
+  `${site}/agree#${encode([1, p.id, p.lang, me.name.trim().slice(0, 60), dial(me.phone), p.rows.map((r) => [PARTS.indexOf(r.part), r.title, r.text]), p.extra ? [p.extra.price, p.extra.date] : 0, ...(p.key ? [p.key] : [])])}`;
 export function readOffer(hash: string): Offer | null {
   try {
-    const [v, id, lang, name, phone, rows, extra] = decode(hash.replace(/^#/, "")) as [number, string, Lang, string, string, [number, string, string][], [string, string] | 0];
+    const [v, id, lang, name, phone, rows, extra, key] = decode(hash.replace(/^#/, "")) as [number, string, Lang, string, string, [number, string, string][], [string, string] | 0, string?];
     if (v !== 1 || !text(id) || !Array.isArray(rows) || !rows.length) return null;
     return {
-      id: text(id, 12), lang: lang === "hi" ? "hi" : "en", name: text(name, 60), phone: text(phone, 15).replace(/\D/g, ""),
+      id: text(id, 12), lang: lang === "hi" ? "hi" : "en", name: text(name, 60), phone: text(phone, 15).replace(/\D/g, ""), key: text(key, 22) || undefined,
       rows: rows.slice(0, 60).map(([part, title, words]) => ({ part: PARTS[part] ?? "words", field: "extra", title: text(title, 80), text: text(words) })), ...(Array.isArray(extra) ? { extra: { price: text(extra[0], 80), date: text(extra[1], 80) } } : {}),
     };
   } catch { return null; }
