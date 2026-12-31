@@ -112,13 +112,12 @@ function namesSomething(said: string): boolean {
 /** "Load fast" or "be secure" is a promise to test at the end, not something people do on the site. */
 export const onlyQuality = (said: string) => QUALITY.test(said) && !/[a-z]{3,}/i.test(said.replace(new RegExp(QUALITY.source, "gi"), " ").replace(/\b(?:load(?:s|ing)?|open(?:s|ing)?|runs?|speeds?|times?|performance|highly|super|very|(?:on )?(?:phones?|mobiles?|all devices))\b/gi, " ").replace(GENERIC, " "));
 
-const PAGES_ARE = "(?:needed|make|must be|must have|required|(?:hone )?(?:chahi?y?en?|chaiy?e+|chahie|chiye)|honge|hongi|rahenge|bana?ne (?:hai|hain|he)|चाहिए|होंगे)";
+const PAGES_ARE = "(?:needed|make|must be|must have|required)";
 /**
  * Page names inside a phrase, in order. A client may use any name ("Classes, Fees"),
  * so a short list after "pages:" or next to a well-known name counts as it stands.
- * In Hinglish many people type "or" for "aur": "Home, Classes, Fees or Contact" are four pages.
  */
-export function pageNames(said: string, hindi = false): string[] {
+export function pageNames(said: string): string[] {
   const list = said
     // Spoken lists have no colon: "3 pages, home, prices and contact", "5 pages. Home, Shop and Contact", "4 pages needed, Home, Classes and Contact".
     .replace(new RegExp(`^\\W*${NUM}[\\s-]+(?:\\w+\\s){0,2}?pages?(?:\\s*,|(?:\\s+${PAGES_ARE})?\\s*[,.](?=[^.!?\\n]*(?<![\\w-])(?:${PAGE_NAMES})(?![\\w-]))|\\s+${PAGES_ARE}\\s+(?=(?:${PAGE_NAMES})\\s*,))\\s*(?:(?:they are|namely|like)\\s+)?`, "i"), "")
@@ -126,7 +125,10 @@ export function pageNames(said: string, hindi = false): string[] {
     .replace(/^[\s\S]*?\bpages?\b\s*(?:[:\-–(]|like|such as|including|includes?|are|will be|would be|namely)\s*/i, "")
     .replace(/\([^)]*\)/g, "").replace(/terms (?:and|&) conditions/i, "Terms");
   const known = [...list.matchAll(new RegExp(`(?<![\\w-])(?:${PAGE_NAMES})(?![\\w-])`, "gi"))].map((m) => m[0].trim());
-  const parts = list.split(hindi && /,/.test(list) ? /\s*(?:[,;\n•/+&]|\b(?:and|aur|or)\b|(?<=\s)और(?=\s))\s*/i : /\s*(?:[,;\n•/+&]|\b(?:and|aur)\b|(?<=\s)और(?=\s))\s*/i).map((p) => p.replace(/^(?:the|an?|\d+[.)])\s+|[\s.):]+$/gi, "")).filter(Boolean);
+  const parts = list.split(/\s*(?:[,;\n•/+&]|\b(?:and|aur)\b|(?<=\s)और(?=\s))\s*/i).map((p) => p.replace(/^(?:the|an?|\d+[.)])\s+|[\s.):]+$/gi, "")).filter(Boolean);
+  // Nobody says a comma: "4 pages needed home classes fees and contact". Four words for four pages, and one of them a well-known name.
+  const spoken = said.match(new RegExp(`^\\W*(${NUM})[\\s-]+(?:\\w+\\s){0,2}?pages?(?:\\s+${PAGES_ARE})?[\\s,.:–-]+([^.!?;:\\n]+?)\\W*$`, "i")), words = spoken?.[2].split(/[\s,]+(?:(?:and|aur|or)\s+)?/i).filter(Boolean) ?? [];
+  if (spoken && parts.length !== words.length && words.length > 1 && words.length === Number(numbersIn(spoken[1])[0]) && new RegExp(`(?<![\\w-])(?:${PAGE_NAMES})(?![\\w-])`, "i").test(spoken[2])) return words;
   const isList = parts.length > 1 && parts.every((p) => p.split(/\s+/).length <= 4) && (known.length > 0 || list !== said);
   return isList ? parts : known;
 }
