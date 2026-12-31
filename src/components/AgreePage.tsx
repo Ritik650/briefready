@@ -11,7 +11,9 @@ import { useTongue } from "./useTongue";
 
 interface Mine { by: string; changes: Record<number, string>; also: string }
 const NOTHING: Mine = { by: "", changes: {}, also: "" };
-const key = (id: string) => `briefready-yes-${id}`;
+const key = (id: string) => `briefready-yes-${id}`, WHO = "briefready-who";
+/** The name that was last written on this phone, so that nobody types it for every yes. It stays in the box, to be read and changed. */
+const lastName = (): string => { try { return (localStorage.getItem(WHO) ?? "").slice(0, 60); } catch { return ""; } };
 /** A phone may close the page while WhatsApp is open, so the answer is kept in this browser. */
 const kept = (id: string): Mine => { try { const m = JSON.parse(localStorage.getItem(key(id)) ?? "null"); return m && typeof m.by === "string" && typeof m.also === "string" ? { ...NOTHING, ...m } : NOTHING; } catch { return NOTHING; } };
 
@@ -22,7 +24,7 @@ export function AgreePage() {
   useEffect(() => {
     const read = () => {
       const o = location.hash.length > 1 ? readOffer(location.hash) : null, old = o ? kept(o.id) : NOTHING;
-      setOffer(o); setMine(old); setOpen(Object.keys(old.changes).map(Number)); setSent(false); setThere(false); setAsked(false); setBeside(isBeside());
+      setOffer(o); setMine(old.by ? old : { ...old, by: lastName() }); setOpen(Object.keys(old.changes).map(Number)); setSent(false); setThere(false); setAsked(false); setBeside(isBeside());
       setOwn(!!o && [loadDraft(), ...shelved()].some((d) => d?.pacts?.some((p) => p.id === o.id)));
     };
     read();
@@ -34,7 +36,7 @@ export function AgreePage() {
   if (!offer) return <CheckPage broken={location.hash.length > 1} />;
 
   const { name, rows, extra, final } = offer, site = location.origin;
-  const put = (c: Partial<Mine>) => { const next = { ...mine, ...c }; setMine(next); setSent(false); setThere(false); try { localStorage.setItem(key(offer.id), JSON.stringify(next)); } catch { /* the page works without it */ } };
+  const put = (c: Partial<Mine>) => { const next = { ...mine, ...c }; setMine(next); setSent(false); setThere(false); try { localStorage.setItem(key(offer.id), JSON.stringify(next)); if (c.by?.trim()) localStorage.setItem(WHO, c.by.trim()); } catch { /* the page works without it */ } };
   const changes = Object.entries(mine.changes).map(([n, text]) => ({ n: Number(n), text: text.replace(/\s+/g, " ").trim() })).filter((c) => c.text && rows[c.n]), also = mine.also.trim(), by = mine.by.replace(/\s+/g, " ").trim();
   const clean = !changes.length && !also, on = today();
   const verdict = (yes: boolean): Verdict => ({ id: offer.id, by, on, yes, changes: yes ? changes : [], also: yes ? also : "", code: yes && clean ? codeOf(copyOf(offer, by, on)) : "" });
@@ -60,6 +62,13 @@ export function AgreePage() {
       {made && <p className="mt-2 text-sm text-soft">{t("This page was translated with AI. The copy that you both keep is in {lang}.", "", { lang: reads })}</p>}
       {own && !beside && <p className="mt-4 rounded-md bg-panel px-4 py-3">You made this link, and this is what your client sees. To try it, answer below and press “Put this in my brief”.</p>}
 
+      {extra && (
+        <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-panel p-4 text-lg">
+          {extra.price && <><dt className="text-soft">{t("Price", "Price")}</dt><dd className="font-bold">{extra.price}</dd></>}
+          {extra.date && <><dt className="text-soft">{t("New date", "Nayi date")}</dt><dd className="font-bold">{extra.date}</dd></>}
+        </dl>
+      )}
+
       {(extra ? (["new"] as const) : PARTS).map((part) => {
         const all = rows.map((r, n) => ({ r, n })).filter(({ r }) => r.part === part), list = all.filter(({ r }) => part !== "open" || r.text), silent = all.filter((x) => !list.includes(x)), [title, note] = NAMES[part];
         if (!all.length) return null;
@@ -74,6 +83,7 @@ export function AgreePage() {
                     <p className="min-w-0 pt-1">
                       {r.title && part !== "no" && <span className="block text-sm text-soft">{say(r.title)}</span>}
                       <span className={["words", "no", "new", "open"].includes(part) ? "font-serif text-[1.08rem]" : "font-semibold"}>{part === "make" || part === "added" ? r.text : `“${r.text}”`}</span>
+                      {r.test && <span className="block text-sm text-soft">{t("Done when", "Poora tab, jab")}: {say(r.test)}</span>}
                     </p>
                     {!extra && part !== "open" && !open.includes(n) && <button type="button" aria-label={`${change}: ${say(r.title)} ${r.text}`} className="link shrink-0 py-2 text-sm" onClick={() => setOpen([...open, n])}>{change}</button>}
                   </div>
@@ -91,12 +101,7 @@ export function AgreePage() {
         );
       })}
 
-      {extra ? (
-        <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-panel p-4 text-lg">
-          {extra.price && <><dt className="text-soft">{t("Price", "Price")}</dt><dd className="font-bold">{extra.price}</dd></>}
-          {extra.date && <><dt className="text-soft">{t("New date", "Nayi date")}</dt><dd className="font-bold">{extra.date}</dd></>}
-        </dl>
-      ) : (
+      {!extra && (
         <label className="mt-8 block border-t border-line pt-6"><span className="font-semibold">{t("Is something missing?", "Kuch chhoot gaya hai?")}</span>
           <Field value={mine.also} onChange={(e) => put({ also: e.target.value })} placeholder={t("You can leave this empty", "Khaali bhi chhod sakte hain")} className="mt-2 min-h-11" /></label>
       )}

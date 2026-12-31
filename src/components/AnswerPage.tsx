@@ -133,7 +133,7 @@ export function AnswerPage() {
         <span className="font-semibold">{t("Anything else?", "Aur kuch batana hai?")}</span>
         <Field value={answers.also} onChange={(e) => change({ also: e.target.value })} placeholder={t("You can leave this empty", "Khaali bhi chhod sakte hain")} className="mt-2 min-h-11" />
       </label>
-      <p className="mt-5 text-sm text-soft">{auto ? t("Nothing leaves this page before you press send. Your answers are then locked on this phone, so the server that passes them on cannot read them. WhatsApp opens with the same text.", "Send dabane se pehle kuch bhi is page se bahar nahi jata. Phir jawab isi phone par lock hote hain, isliye unhe pahunchane wala server unhe padh nahi sakta. WhatsApp wahi text ke saath khulta hai.")
+      <p className="mt-5 text-sm text-soft">{beside ? "On your client’s own phone, WhatsApp opens here with the same answers." : auto ? t("Nothing leaves this page before you press send. Your answers are then locked on this phone, so the server that passes them on cannot read them. WhatsApp opens with the same text.", "Send dabane se pehle kuch bhi is page se bahar nahi jata. Phir jawab isi phone par lock hote hain, isliye unhe pahunchane wala server unhe padh nahi sakta. WhatsApp wahi text ke saath khulta hai.")
         : t("Your answers are sent only when you press send in WhatsApp. This page does not store them on a server.", "Jawab tabhi jayenge jab aap WhatsApp me send dabayenge. Ye page unhe kisi server par save nahi karta.")}</p>
 
       <div className="sticky bottom-0 mt-6 border-t border-line bg-white py-3">

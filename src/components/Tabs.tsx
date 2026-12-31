@@ -3,6 +3,7 @@ import { type KeyboardEvent, type ReactNode, useMemo, useState } from "react";
 import { agreedText, because, briefText, checklistText, confirmText, editLine, type Ask, type Item, type Line, questionsText, SHOWN } from "@/lib/brief";
 import { saysYes } from "@/lib/answers";
 import { askWhich, type Draft, inLanguage } from "@/lib/draft";
+import { untested, withTests } from "@/lib/finish";
 import { timeOf } from "@/lib/history";
 import { clock, momentOf } from "@/lib/media";
 import { bare, type Lang } from "@/lib/questions";
@@ -271,6 +272,7 @@ export function ChecklistTab({ draft, set, onRemove }: { draft: Draft; set: Set;
       <input type="checkbox" checked={i.done} disabled={i.from === "open"} onChange={(e) => put(i.id, { done: e.target.checked })} aria-label={`Done: ${i.text || "new item"}`} className="mt-3 mr-1.5 size-5 shrink-0 accent-blue" />
       <div className="min-w-0 flex-1">
         <Field autoFocus={i.id === fresh} aria-label="Deliverable" placeholder="What will you deliver?" value={i.text} onChange={(e) => edit(i, e.target.value)} className={i.done ? "text-soft line-through" : ""} />
+        {i.test !== undefined && i.from !== "open" && <div className="mt-1.5 flex items-start gap-2.5 text-sm"><span className="shrink-0 pt-2 text-soft">Done when</span><Field aria-label={`Done when: ${i.text || "new item"}`} placeholder="What must work?" value={i.test} onChange={(e) => put(i.id, { test: e.target.value })} className="text-sm" /></div>}
         {i.from === "you" && i.text.trim() && <span className="mt-1 inline-block"><Yours /></span>}
         {i.lacks && <span className="mt-1 block text-sm text-ask-ink">Your client says it is not finished: <span className="font-serif">“{i.lacks}”</span></span>}
       </div>
@@ -278,7 +280,7 @@ export function ChecklistTab({ draft, set, onRemove }: { draft: Draft; set: Set;
     </li>
   );
   // Grouped by where an item started, so it does not jump away while someone types.
-  const sure = items.filter((i) => i.start !== "open"), open = items.filter((i) => i.start === "open");
+  const sure = items.filter((i) => i.start !== "open"), open = items.filter((i) => i.start === "open"), bare = draft.agreed ? [] : untested(items, draft.lang);
   return (
     <>
       {draft.agreed && sure.length > 0 && (
@@ -290,6 +292,12 @@ export function ChecklistTab({ draft, set, onRemove }: { draft: Draft; set: Set;
       <section className="mt-7" aria-label="Deliverables">
         <h3 className="text-lg font-bold">What you will deliver</h3>
         <p className="text-soft">Made from confirmed details only. Tick each one when it is done.</p>
+        {bare.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg bg-panel p-4">
+            <p className="min-w-60 flex-1"><b>When is each point finished?</b> 83% of real requests do not say. Give each one a small test, and your client says yes to it as well.</p>
+            <button type="button" className="btn btn-side" onClick={() => set({ items: withTests(items, draft.lang) })}>Add the tests</button>
+          </div>
+        )}
         {sure.length ? <ul className="mt-2">{sure.map(row)}</ul> : <p className="mt-3">Nothing is confirmed yet. Send the questions first.</p>}
         <button type="button" className="btn btn-side mt-3" onClick={add}>Add a deliverable</button>
       </section>

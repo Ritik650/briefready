@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { type Later } from "@/lib/later";
 import { type Extra, makeExtra, makeFinal, makePact, offerUrl, type Pact } from "@/lib/agree";
 import type { Draft } from "@/lib/draft";
+import { testFor, untested, withTests } from "@/lib/finish";
 import { type Link, makeLink, sheetUrl } from "@/lib/link";
 import { agreedDay, workOut } from "@/lib/price";
 import { newKey } from "@/lib/relay";
@@ -34,18 +35,27 @@ export function LinkBox({ draft, set, count, main }: { draft: Draft; set: Set; c
 
 /** Sends the brief itself. The client changes a line or says yes, on their own phone. */
 export function AgreeBox({ draft, set, main }: { draft: Draft; set: Set; main?: boolean }) {
-  const [pact, setPact] = useState<Pact | null>(null), hi = draft.lang === "hi";
-  const make = () => {
-    const fresh = { ...makePact(draft), key: newKey() }, old = draft.pacts?.find((p) => !p.extra && !p.got && p.lang === fresh.lang && JSON.stringify(p.rows) === JSON.stringify(fresh.rows)), use = old ?? fresh;
-    if (!old) set({ pacts: [use, ...(draft.pacts ?? [])].slice(0, 4) });
+  const [pact, setPact] = useState<Pact | null>(null), hi = draft.lang === "hi", bare = untested(draft.items, draft.lang), tests = draft.items.filter((i) => i.from !== "open" && i.text.trim() && i.test?.trim());
+  // "Order cakes online" explains it better than one more page.
+  const eg = bare.find((i) => !/ page$/i.test(i.text)) ?? bare[0], had = tests.find((i) => !/ page$/i.test(i.text)) ?? tests[0];
+  const make = (c: Partial<Draft> = {}) => {
+    const fresh = { ...makePact({ ...draft, ...c }), key: newKey() }, old = draft.pacts?.find((p) => !p.extra && !p.got && !p.final && p.lang === fresh.lang && JSON.stringify(p.rows) === JSON.stringify(fresh.rows)), use = old ?? fresh;
+    if (!old || c.items) set({ ...c, ...(old ? {} : { pacts: [use, ...(draft.pacts ?? [])].slice(0, 4) }) });
     setPact(use);
   };
   return (
-    <Share button="Ask for their yes" main={main} title="Let your client say yes themselves" onOpen={make}
+    <Share button="Ask for their yes" main={main} title="Let your client say yes themselves" onOpen={() => make()}
       about="The link opens this brief on your client’s phone. They can change a line, or say yes with their name. You both keep the same dated copy with a check code, and one changed word gives another code. No account, and nothing is stored on a server."
       foot={BACK}
       url={(me) => (pact ? offerUrl(location.origin, keyed(pact, me), me) : "")}
-      message={(url) => (hi ? `Hi! Ye raha aapka brief. Ek baar padh lijiye. Kuch badalna ho to wahin badal dijiye, warna haan bol dijiye: ${url}` : `Hi! Here is your brief. Please read it once. Change what is not right, or say yes, right on the page: ${url}`)} />
+      message={(url) => (hi ? `Hi! Ye raha aapka brief. Ek baar padh lijiye. Kuch badalna ho to wahin badal dijiye, warna haan bol dijiye: ${url}` : `Hi! Here is your brief. Please read it once. Change what is not right, or say yes, right on the page: ${url}`)}>
+      {bare.length > 0 ? (
+        <div className="mt-4 rounded-md bg-panel p-3.5">
+          <p><b>When is each point finished?</b> Add a small test, and your client says yes to it as well. For example: {eg!.text}, done when {testFor(eg!.text, draft.lang)}.</p>
+          <button type="button" className="btn btn-side mt-2.5" onClick={() => make({ items: withTests(draft.items, draft.lang) })}>Add the tests</button>
+        </div>
+      ) : tests.length > 0 && <p className="mt-4 rounded-md bg-panel p-3.5">{tests.length === 1 ? "One point has" : `${tests.length} points have`} a small test, such as: {had.text}, done when {had.test}. You can change the words in your checklist.</p>}
+    </Share>
   );
 }
 
