@@ -1,0 +1,58 @@
+{
+  "about": "40 messages in which a client says that something was agreed before, or only sounds like it. Written and labelled before the look-up read them, for three projects. want: brief = it is in the agreed brief, client = they wrote it earlier, asked = we asked and they answered, you = the freelancer wrote it, none = nobody wrote it, quiet = nothing is claimed.",
+  "projects": {
+    "gym": {
+      "client": "Arjun",
+      "chat": "[9:01 am, 05/01/2027] Arjun: Hi, I need a website for my gym in Nashik\n[9:03 am, 05/01/2027] Neha: Great! Which pages do you need?\n[9:06 am, 05/01/2027] Arjun: Home, Plans, Trainers and Contact\n[9:07 am, 05/01/2027] Neha: Should members be able to pay online?\n[9:09 am, 05/01/2027] Arjun: Yes, with UPI\n[9:10 am, 05/01/2027] Neha: Do you want a member login?\n[9:12 am, 05/01/2027] Arjun: No, not needed\n[9:13 am, 05/01/2027] Neha: I can set up Google Maps for free. The first month of small fixes is free as well.\n[9:15 am, 05/01/2027] Arjun: Perfect. My trainer Sameer will send the photos\n[9:16 am, 05/01/2027] Arjun: It would be nice to show class timings some day\n[9:18 am, 05/01/2027] Neha: Live by 20 February for ₹30,000, ok?\n[9:20 am, 05/01/2027] Arjun: ok done"
+    },
+    "tuition": {
+      "client": "Sunita Ma'am",
+      "chat": "12/01/27, 6:30 pm - Sunita Ma'am: Namaste, mujhe tuition classes ke liye website chahiye\n12/01/27, 6:32 pm - Me: Namaste! Kaun kaun se pages chahiye?\n12/01/27, 6:35 pm - Sunita Ma'am: Home, Courses, Results aur Contact\n12/01/27, 6:36 pm - Me: Kya parents fees online bharenge?\n12/01/27, 6:38 pm - Sunita Ma'am: haan online\n12/01/27, 6:40 pm - Me: App bhi chahiye?\n12/01/27, 6:41 pm - Sunita Ma'am: app abhi nahi, agle saal dekhenge\n12/01/27, 6:43 pm - Me: Logo main free me bana dunga\n12/01/27, 6:45 pm - Sunita Ma'am: Bahut badhiya. Results page par toppers ke photos aane chahiye\n12/01/27, 6:47 pm - Me: 28 February tak live, 22k total?\n12/01/27, 6:50 pm - Sunita Ma'am: theek hai"
+    },
+    "studio": {
+      "message": "Hello, I run a pottery studio in Jaipur and want a small website. Three pages: Home, Classes and Contact. People should book a class online. I will write the text myself and my nephew takes the photos. It must be live by 5 March 2027. My budget is 18,000 rupees. No blog please. An online shop would be lovely one day."
+    }
+  },
+  "messages": [
+    { "p": "gym", "m": "We agreed that members can pay with UPI, right?", "want": "brief", "quote": "UPI" },
+    { "p": "gym", "m": "But I told you we need a member login!", "want": "asked", "quote": "member login" },
+    { "p": "gym", "m": "You said Google Maps is free.", "want": "you", "quote": "Google Maps for free" },
+    { "p": "gym", "m": "You promised one month of free fixes.", "want": "you", "quote": "first month of small fixes" },
+    { "p": "gym", "m": "I already mentioned the class timings.", "want": "client", "quote": "class timings" },
+    { "p": "gym", "m": "We discussed a diet chart page as well.", "want": "none" },
+    { "p": "gym", "m": "As we agreed, it goes live on 10 February.", "want": "none" },
+    { "p": "gym", "m": "You promised a WhatsApp button.", "want": "none" },
+    { "p": "gym", "m": "I said Sameer will send the photos.", "want": "brief", "quote": "Sameer" },
+    { "p": "gym", "m": "We agreed on 25,000 for everything.", "want": "none" },
+    { "p": "gym", "m": "The Trainers page was included, I hope.", "want": "brief", "quote": "Trainers" },
+    { "p": "gym", "m": "We talked about a video on the home page.", "want": "none" },
+    { "p": "gym", "m": "Remember to send me the invoice.", "want": "quiet" },
+    { "p": "gym", "m": "Can you add a BMI calculator?", "want": "quiet" },
+    { "p": "gym", "m": "My wife said the colours are too dark.", "want": "quiet" },
+    { "p": "tuition", "m": "Maine pehle hi bola tha ki app bhi chahiye", "want": "asked", "quote": "App bhi chahiye" },
+    { "p": "tuition", "m": "Aapne kaha tha logo free me banega", "want": "you", "quote": "Logo main free me bana dunga" },
+    { "p": "tuition", "m": "Toppers ke photos ki baat hui thi", "want": "client", "quote": "toppers ke photos" },
+    { "p": "tuition", "m": "Humne 20 February tay kiya tha", "want": "none" },
+    { "p": "tuition", "m": "Fees online hi tay hui thi na?", "want": "brief", "quote": "online" },
+    { "p": "tuition", "m": "Aapne video lectures ka promise kiya tha", "want": "none" },
+    { "p": "tuition", "m": "Pehle hi bataya tha ki login bhi chahiye", "want": "none" },
+    { "p": "tuition", "m": "Courses page to pehle se tay tha", "want": "brief", "quote": "Courses" },
+    { "p": "tuition", "m": "15k me baat hui thi", "want": "none" },
+    { "p": "tuition", "m": "मैंने पहले ही बोला था कि ऐप भी चाहिए", "want": "asked", "quote": "App bhi chahiye" },
+    { "p": "tuition", "m": "Ek gallery page bhi add kar dijiye", "want": "quiet" },
+    { "p": "tuition", "m": "Site bahut achhi lag rahi hai, thank you", "want": "quiet" },
+    { "p": "studio", "m": "I told you about the online shop.", "want": "client", "quote": "online shop" },
+    { "p": "studio", "m": "We agreed on a blog.", "want": "client", "quote": "No blog" },
+    { "p": "studio", "m": "I asked for five pages!", "want": "none" },
+    { "p": "studio", "m": "You said you would write the text.", "want": "client", "quote": "I will write the text myself" },
+    { "p": "studio", "m": "Booking a class online was in our brief.", "want": "brief", "quote": "book a class online" },
+    { "p": "studio", "m": "As I said, 5 March is the last day.", "want": "brief", "quote": "5 March" },
+    { "p": "studio", "m": "We decided on gift vouchers last week.", "want": "none" },
+    { "p": "studio", "m": "You promised free hosting for a year.", "want": "none" },
+    { "p": "studio", "m": "It was always 15,000, not 18,000.", "want": "none" },
+    { "p": "studio", "m": "I mentioned a newsletter before.", "want": "none" },
+    { "p": "studio", "m": "Please also add a page for workshops.", "want": "quiet" },
+    { "p": "studio", "m": "My nephew told me the photos are ready.", "want": "quiet" },
+    { "p": "studio", "m": "When will you send the first design?", "want": "quiet" }
+  ]
+}
