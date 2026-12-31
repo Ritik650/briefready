@@ -2,6 +2,7 @@ import { check, isPoint } from "./check";
 import { DONE, keptPages, pageNames } from "./decisions";
 import { bare, type Lang } from "./questions";
 import type { Field, Point, Question, Review } from "./types";
+import { languageOf } from "./words";
 
 /** Where a line of the brief came from. This is not a label: "you" can never become "client". */
 export type From = "client" | "open" | "you";
@@ -54,6 +55,7 @@ export function draftChecklist(r: Review): Item[] {
   const items: Item[] = [];
   const add = (text: string, from: From, quote = "") => { if (text && !items.some((i) => i.text.toLowerCase() === text.toLowerCase())) items.push({ id: `i${items.length}`, text, from, start: from, quote, done: false }); };
   const live = r.points.filter((p) => !p.excluded).map((p) => ({ ...p, quotes: named(p) }));
+  const hindi = r.points.some((p) => p.quotes.some((q) => languageOf(q) === "hi"));
   const yes = (f: Field) => live.filter((p) => p.field === f && p.label === "confirmed");
   // "We do not need the About page any more" takes one page off the list and leaves the others.
   const off = r.points.filter((p) => p.excluded).flatMap((p) => p.quotes), stays = (n: string) => {
@@ -64,7 +66,7 @@ export function draftChecklist(r: Review): Item[] {
   const kept = r.kind === "other" ? [] : keptPages(yes("pages"));
   kept.filter(stays).forEach((n) => add(`${cap(n.replace(/\s+page$/i, "").replace(/\bfaqs?\b/i, "FAQ"))} page`, "client", yes("pages").flatMap((p) => [...(p.was ?? []), ...p.quotes]).find((q) => q.toLowerCase().includes(n.toLowerCase()))));
   if (!kept.length) for (const p of yes("pages")) {
-    const names = r.kind === "other" ? [] : p.quotes.flatMap(pageNames);
+    const names = r.kind === "other" ? [] : p.quotes.flatMap((q) => pageNames(q, hindi));
     if (names.length) names.filter(stays).forEach((n) => add(`${cap(n.replace(/\s+page$/i, "").replace(/\bfaqs?\b/i, "FAQ"))} page`, "client", p.quotes.join(" ")));
     else p.quotes.forEach((x) => add(cap(squash(x)), "client", x));
   }

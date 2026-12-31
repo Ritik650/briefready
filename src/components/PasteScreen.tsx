@@ -90,10 +90,9 @@ export function PasteScreen({ ai, paid, busy: sending, error, start, saved, onRe
         <div className="mt-7">
           <h2 className="font-semibold">Or try an example</h2>
           <ul onPointerEnter={warm} className="mt-2.5 flex flex-wrap gap-2.5">
-            {EXAMPLES.map((x) => (
-              <li key={x.name}><button type="button" className="btn btn-side" disabled={busy} onClick={() => { setText(x.text); add.clear(); onReview(x.text, readChat(x.text)?.client, []); }}>{x.name}</button></li>
+            {[...EXAMPLES.slice(0, 2), ...(ai ? FILE_EXAMPLES : []), ...EXAMPLES.slice(2)].map((x) => (
+              <li key={x.name}><button type="button" className="btn btn-side" disabled={busy} onClick={() => { if ("file" in x) return void tryFile(x); setText(x.text); add.clear(); onReview(x.text, readChat(x.text)?.client, []); }}>{x.name}</button></li>
             ))}
-            {ai && FILE_EXAMPLES.map((x) => <li key={x.name}><button type="button" className="btn btn-side" disabled={busy} onClick={() => tryFile(x)}>{x.name}</button></li>)}
           </ul>
           <p role="status" className="mt-2.5 text-soft empty:hidden">{add.reading === "voice" ? "Two AI models are listening to the voice note…" : add.reading === "picture" ? "Two AI models are reading the picture…" : ""}</p>
         </div>
@@ -101,7 +100,10 @@ export function PasteScreen({ ai, paid, busy: sending, error, start, saved, onRe
           Checked on 250 real client posts. It showed 1,820 points, and every one was in the client’s own words. <a className="link" href="https://github.com/Ritik650/briefready/tree/main/eval" target="_blank" rel="noreferrer">See how it was tested</a>
         </p>
       </div>
-      <Sample />
+      <div className="mt-14 self-start lg:mt-2">
+        <Sample />
+        <Path />
+      </div>
     </main>
   );
 }
@@ -118,7 +120,7 @@ function Sample() {
     return p ? <mark key={word} className={`hl hl-${p.label}`}>{word}</mark> : word;
   };
   return (
-    <aside aria-labelledby="sample" className="mt-14 self-start rounded-lg bg-panel p-6 sm:p-8 lg:mt-2">
+    <aside aria-labelledby="sample" className="rounded-lg bg-panel p-6 sm:p-8">
       <h2 id="sample" className="font-semibold text-soft">A client writes</h2>
       <p className="mt-2 font-serif text-[1.9rem] leading-[1.45] tracking-[-0.01em]">{LINE.split(/( )/).map(mark)}</p>
       <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-3 gap-y-4">
@@ -134,5 +136,25 @@ function Sample() {
         <p className="mt-1.5">{DEMO.questions[0].text}</p>
       </div>
     </aside>
+  );
+}
+
+const STEPS = [
+  ["Read", "Every point is Confirmed, Unclear or Missing."],
+  ["Ask", "Your client taps the answers on their phone."],
+  ["Agree", "They say yes there, and you both keep the same dated copy."],
+  ["Keep to it", "Later messages are checked, and extra work gets a price first."],
+];
+/** What comes after the first review, for someone who sees the app for the first time. */
+function Path() {
+  return (
+    <section aria-labelledby="path" className="mt-8 px-1 sm:px-8">
+      <h2 id="path" className="font-semibold">From the first message to agreed work</h2>
+      <ol className="mt-3 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-2.5">
+        {STEPS.map(([name, text], i) => (
+          <li key={name} className="contents"><span aria-hidden className="pt-px font-serif text-lg leading-6 text-blue">{i + 1}</span><span><b>{name}.</b> <span className="text-soft">{text}</span></span></li>
+        ))}
+      </ol>
+    </section>
   );
 }

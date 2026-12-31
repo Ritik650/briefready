@@ -37,7 +37,7 @@ function person(p: Point): string {
   return other ?? (/\b(?:i|we|me|us|my|our)\b/.test(said) ? "client" : /\byou\b/.test(said) ? "you" : "");
 }
 /** "Home, Menu, About": a list of pages. Saying no to one of them leaves the others. */
-const isList = (p: Point) => p.field === "pages" && p.quotes.flatMap(pageNames).length > 1;
+const isList = (p: Point) => p.field === "pages" && p.quotes.flatMap((q) => pageNames(q)).length > 1;
 /** "Looks great, thank you!" is kind, and asks for nothing. */
 export const PRAISE = /^\W*(?:(?:hi+|hey|hello|wow|ok(?:ay)?|yes|haa?n|thanks?|thank you)[\s,!.]+)*(?:(?:it|this|that|everything|all|the (?:design|site|website|app|brief|page))(?:'s| is| are)? ?)?(?:(?:really|very|so|all) )*(?:looks?|sounds?|seems?|is|are)? ?(?:(?:really|very|so|absolutely|all) )*(?:great|good|nice|perfect|amazing|awesome|lovely|beautiful|excellent|fine|wonderful|cool|badhiya|badiya|mast|sahi)\b(?:[\s,]*(?:thanks?|thank you|work|job|so far|now|to me|yaar|bhai|sir|hai|laga|lag raha hai))*\W*$/i;
 const half = (p: Point) => { const s = p.quotes.join(" "); return p.asked ? p.title : TEXT_PART.test(s) ? (IMAGE_PART.test(s) ? "" : "Page text") : "Images"; };
@@ -91,7 +91,7 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
   if (ONE.has(n.field)) {
     const now = valueOf(n.field, n.quotes, text);
     // Seven agreed names are seven pages, so "make it 10" changes them.
-    const listed = afterYes && n.field === "pages" ? new Set(sure.flatMap((p) => p.quotes.flatMap(pageNames)).map((x) => x.toLowerCase())).size : 0;
+    const listed = afterYes && n.field === "pages" ? new Set(sure.flatMap((p) => p.quotes.flatMap((q) => pageNames(q))).map((x) => x.toLowerCase())).size : 0;
     const before = (sure.length ? valueOf(n.field, words(sure), text) : "") || (listed ? String(listed) : "");
     // "Add an FAQ page" comes on top of the pages that are already agreed.
     const agreed = points.filter((p) => p.field === n.field && !p.excluded && p.label === "confirmed");
@@ -99,7 +99,7 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
     if (n.field === "pages" && !now && agreed.some(isList) && !isList(n)) return drop([], "new"); // a page that is not on the list
     if (n.field === "pages" && !now && agreed.length && /\b(?:add|also|extra|plus|another|more|bhi)\b/i.test(clauseAround(text, n))) return drop([], "new");
     // "5 pages" and then "Home, Menu, About…" belong together.
-    const names = (p: Point[]) => [...new Set(p.flatMap((x) => x.quotes.flatMap(pageNames)).map((x) => x.toLowerCase()))].sort();
+    const names = (p: Point[]) => [...new Set(p.flatMap((x) => x.quotes.flatMap((q) => pageNames(q))).map((x) => x.toLowerCase()))].sort();
     const lists = n.field === "pages" && names(sure).length > 1 && names([n]).length > 1; // two lists of names
     const equal = sameValue(n.field, now, before);
     if (now && equal && !lists && !open.length) return points;
