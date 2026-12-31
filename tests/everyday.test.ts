@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { review } from "@/lib/review";
-import type { Kind } from "@/lib/types";
+import type { Kind, Proposal } from "@/lib/types";
 
 /** Everyday requests, read with the AI off. ✓ confirmed, ? unclear, ✗ not needed. */
 const CASES: [string, Kind, string[], string[]?][] = [
@@ -47,7 +47,41 @@ const CASES: [string, Kind, string[], string[]?][] = [
   ["Looking for a photographer website. Black background. Client login to download photos. Launch date is flexible.", "site", ["✓ Project: photographer website", "? Deadline: Launch date is flexible", "✓ Payments and logins: Client login to download photos", "✓ Look and feel: Black background"]],
   ["Can you build a tool that reads our invoices and puts the data in Google Sheets? PDF format.", "app", ["✓ Project: tool", "✓ Must do: Can you build a tool that reads our invoices"]],
   ["I need a website with clear navigation, a custom layout and easy access to information.", "site", [], ["What it must do"]],
+  // One line, everything between commas. The "around" is about the number, the "delivery" is not about the money.
+  ["Need an e-commerce site for selling handmade jewellery, around 50 products, payment gateway, delivery across India, budget 40k, launch before Rakhi", "site",
+    ["✓ Project: e-commerce site for selling handmade jewellery", "✓ Must do: around 50 products", "✓ Must do: delivery across India", "✓ Payments and logins: payment gateway", "✓ Budget: budget 40k", "? Deadline: launch before Rakhi"], ["Pages"]],
+  ["Urgent! Wedding invitation website, 12 Feb wedding, photos gallery, RSVP form, Hindi and English", "site", ["✓ Must do: photos gallery", "✓ Must do: RSVP form", "✓ Must do: Hindi and English", "? Deadline: 12 Feb wedding"]],
+  ["We need the site before the 12 Feb wedding.", "site", ["✓ Deadline: need the site before the 12 Feb"]],
+  ["need food delivery app android ios both, restaurant panel, rider tracking, upi payment, 1 lakh budget", "app", ["✓ Must do: restaurant panel", "✓ Must do: rider tracking", "✓ Payments and logins: upi payment", "✓ Budget: 1 lakh budget"]],
+  ["Hello, can you make a site like Amazon in 5000 rupees by tomorrow?", "site", ["✓ Budget: 5000 rupees", "? Deadline: by tomorrow", "? Look and feel: like Amazon"]],
+  ["I need a website for my gym. Budget around 25k. Need it in 3 weeks budget can go up a bit.", "site", ["✓ Budget: Budget around 25k", "✓ Deadline: Need it in 3 weeks"]],
+  ["Website with around 6 to 7 pages, around 10 March.", "site", ["? Pages: around 6 to 7 pages"]],
+  ["Free delivery on orders above 500 rs, and a blog on our website.", "site", ["✓ Must do: a blog on our website"], ["Budget"]],
 ];
+
+/** What Gemini really answered on the live site, 31 December. */
+const LIVE: [string, [string, string, string?][], string[], string[]?][] = [
+  ["Need an e-commerce site for selling handmade jewellery, around 50 products, payment gateway, delivery across India, budget 40k, launch before Rakhi",
+    [["project", "e-commerce site for selling handmade jewellery"], ["pages", "around 50 products", "unsure"], ["functions", "around 50 products, payment gateway, delivery across India"], ["payments", "payment gateway"], ["budget", "budget 40k"], ["deadline", "launch before Rakhi"]],
+    ["✓ Payments and logins: payment gateway", "✓ Budget: budget 40k", "? Deadline: launch before Rakhi"], ["Pages"]],
+  ["Hotel booking website, 12 rooms, calendar, payment by card and UPI, admin panel to change prices, in English and Hindi, finish by end of January",
+    [["project", "Hotel booking website"], ["pages", "12 rooms"], ["functions", "calendar"], ["functions", "admin panel to change prices"], ["content", "in English and Hindi"], ["payments", "payment by card and UPI"], ["deadline", "finish by end of January"]],
+    ["✓ Must do: 12 rooms", "✓ Must do: in English and Hindi", "✓ Deadline: finish by end of January"], ["Pages", "Text and images"]],
+  ["I run a clinic. Patients should book an appointment and get a reminder on WhatsApp. Doctors: 3. Not sure about online payment yet. Maybe Hindi version later.",
+    [["project", "I run a clinic"], ["pages", "Maybe Hindi version later", "unsure"], ["functions", "Patients should book an appointment"], ["functions", "get a reminder on WhatsApp"], ["payments", "Not sure about online payment yet", "unsure"]],
+    ["? Project: I run a clinic", "? Must do: Maybe Hindi version later", "? Payments and logins: Not sure about online payment yet"], ["Pages"]],
+  // An estimate of the money stays a question when the AI hears a doubt in it.
+  ["Hi, I need a website for my gym. Budget around 25k.", [["project", "website for my gym"], ["budget", "Budget around 25k", "unsure"]], ["? Budget: Budget around 25k"]],
+];
+
+describe("first messages the live AI read", () => {
+  it.each(LIVE)("%s", (text, said, want, missing = []) => {
+    const proposals = said.map(([field, quote, stance]) => ({ field, quote, by: "ai", stance: stance ?? "wants" }) as Proposal), r = review(text, { proposals });
+    const got = r.points.filter((p) => p.label !== "missing").map((p) => `${p.excluded ? "✗" : p.label === "confirmed" ? "✓" : "?"} ${p.title}: ${p.quotes.join(" ")}`);
+    expect(got).toEqual(expect.arrayContaining(want));
+    expect(r.points.filter((p) => p.label === "missing").map((p) => p.title)).toEqual(expect.arrayContaining(missing));
+  });
+});
 
 describe("everyday requests, with the AI off", () => {
   it.each(CASES)("%s", (text, kind, want, missing = []) => {

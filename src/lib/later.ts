@@ -16,9 +16,9 @@ export interface Later {
   price?: string;
 }
 
-const SMALL = /\b(?:hi+|hey|hello|dear|sir|madam|ma'?am|bhai|yaar|ji|team|bro|thanks?|thank you|regards|please|pls|just|check(?:ing|ed)?|quick|one|more|small|little|thing|things|question|update|kaam|aur|ek|bas|also|ok(?:ay)?|yes|no|sure|great|good|nice|perfect|morning|evening|afternoon|how|are|is|was|you|your|we|our|us|my|the|this|that|it|and|or|but|so|by|the way|hope|doing|well|let me know|when|can|could|will|would|do|did|has|have|had|be|to|for|of|in|on|at|a|an|i|me|today|now|call|soon|talk|speak|sorry|wait(?:ing)?|happy|new|year|says?|said|told|asked|brother|sister|partner|wife|husband|boss|think|thought|see|seen|saw|look(?:s|ing|ed)?|like|love|really|very|all|work|going|project|design|first|change|launch|live|go|ahead|site|website|app|page|section|option|feature|not|only|too|instead|than|then|bit|ask(?:ing|ed)?|date|shift|move|deadline|budget|price|tak|jayeg[ai]|na|kal|bhej|dung[ai]|denge|actually|makes?|needs?|wants?|add|get|give|put|show|keep|use|should|must|his|her|their|with|from|same|more|chahiye|karna|karo|kar|daal|dena|hai|ho|ke|ki|ka|liye|bhi|me|mein|se|par|pe)\b/gi;
+const SMALL = /\b(?:hi+|hey|hello|dear|sir|madam|ma'?am|bhai|yaar|ji|team|bro|thanks?|thank you|regards|please|pls|just|check(?:ing|ed)?|quick|one|more|small|little|thing|things|question|update|kaam|aur|ek|bas|also|ok(?:ay)?|yes|no|sure|great|good|nice|perfect|morning|evening|afternoon|how|are|is|was|you|your|we|our|us|my|the|this|that|it|and|or|but|so|by|the way|hope|doing|well|let me know|when|can|could|will|would|do|did|has|have|had|be|to|for|of|in|on|at|a|an|i|me|today|now|call|soon|talk|speak|sorry|wait(?:ing)?|happy|new|year|says?|said|told|asked|brother|sister|partner|wife|husband|boss|think|thought|see|seen|saw|look(?:s|ing|ed)?|like|love|really|very|all|work|going|project|design|first|change|launch|live|go|ahead|site|website|app|page|section|option|feature|not|only|too|instead|than|then|bit|ask(?:ing|ed)?|date|shift|move|deadline|budget|price|tak|jayeg[ai]|na|kal|bhej|dung[ai]|denge|actually|makes?|needs?|wants?|add|get|give|put|show|keep|use|should|must|his|her|their|with|from|same|more|chahiye|karna|karo|kar|daal|dena|hai|ho|shuru|start|theek|thik|kab|hoga|ready|ke|ki|ka|liye|bhi|me|mein|se|par|pe)\b/gi;
 /** "Can you also design our pamphlets?" has only one word that says something. It asks for work, so one word is enough. */
-const REQUEST = /\b(?:(?:can|could|would) (?:you|we)|please|pls|kindly|add|make|design|create|include|put|need|want|also|give|change|remove|chahiye|karna|karo|kar (?:do|de|dena|dijiye)|daal|laga|bana|bhi)\b/i;
+const REQUEST = /\b(?:(?:can|could|would|will) (?:you|we)|please|pls|kindly|add|make|design|create|include|put|need|want|also|give|change|remove|chahiye|karna|karo|kar (?:do|de|dena|dijiye)|daal|laga|bana|bhi)\b/i;
 /** The parts of a message that nothing was found in, without greetings and small talk. */
 function leftOver(own: string, found: Span[]): string[] {
   const parts = clauses(own).flatMap((c) => {
@@ -56,6 +56,8 @@ export function sortOut(u: Updated): Pick<Later, "rows" | "unread" | "price"> {
 
 /** Work or dates that were not in the agreed brief. */
 export const isExtra = (r: Row) => r.kind === "new" || r.kind === "changed" || r.kind === "reopened";
+/** It was open when they said yes, so no price covers it yet: "Will you host it for us?" */
+export const wasOpen = (r: Row) => r.kind === "settled";
 
 /** A polite answer to send back. It only quotes the client, and it never names a price or a date for you. */
 export function laterReply({ rows, price }: Pick<Later, "rows" | "price">, lang: Lang): string {
@@ -72,6 +74,7 @@ export function laterReply({ rows, price }: Pick<Later, "rows" | "price">, lang:
     part(t("This is already in the brief:", "Ye pehle se brief me hai:"), of("agreed")),
     extra && price ? t(`You wrote “${price}”. This was not in the brief, so I will send you the price and the new date first, and start on it after your yes.`, `Aapne “${price}” likha hai. Ye kaam brief me nahi tha, isliye pehle price aur nayi date bhej di jayegi, aur aapki haan ke baad hi kaam shuru hoga.`)
       : extra ? t("New work can change the price and the date. I will send you both first, and start on it after your yes.", "Naye kaam se price aur date badal sakti hai. Pehle dono aapko bhej diye jayenge, aur aapki haan ke baad hi kaam shuru hoga.")
+      : rows.some(wasOpen) ? t("If this changes the price or the date, I will tell you before I start on it.", "Agar isse price ya date badalti hai, to kaam shuru karne se pehle aapko bata diya jayega.")
       : unclear ? "" : rows.length ? t("So the price and the date stay the same.", "Isliye price aur date wahi rahegi.") : t("I found nothing in it that changes our brief. If I missed something, please tell me.", "Isme brief badalne wali koi baat nahi mili. Kuch chhoot gaya ho to bata dijiye."),
   ].filter(Boolean).join("\n\n");
 }

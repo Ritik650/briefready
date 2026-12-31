@@ -66,6 +66,8 @@ function thing(p: Point): string {
   return /site|page|store|shop|portal/.test(said) ? "site" : said.startsWith("app") ? "app" : said || "?";
 }
 const clauseAround = (text: string, p: Point) => slice(text, clauseOf(text, p.spans[0]));
+/** "Can we get the source code?" is about the finish line too, and not about who says yes. */
+const HANDS_OVER = /\b(?:source|code|repo\w*|figma|files?|documentation|docs?|training|hand\w*[\s-]?over|access|passwords?)\b/i;
 
 /** Put one new point into the brief. The newest words win, and the old ones stay visible beside them. */
 function settle(points: Point[], n: Point, text: string, changes: Change[], about?: Point, fresh = new Set<string>(), afterYes = false): Point[] {
@@ -131,11 +133,13 @@ function settle(points: Point[], n: Point, text: string, changes: Change[], abou
     const rest = part ? settled.filter((p) => !half(p)).map((p) => ({ ...p, id: `${p.id}-rest`, title: part === "Images" ? "Page text" : "Images" })) : [];
     return [...drop(mine, settled.length ? "changed" : "settled"), ...rest];
   }
-  if (n.field === "done") {
-    // The keyword rules find "final yes" and nothing more. Whose yes it is stands around it.
-    const whose = person(n.by === "rules" ? { ...n, quotes: [clauseAround(text, n)] } : n), theirs = sure.filter((p) => person(p) === "client");
-    if (whose === "client" && theirs.length) return points;
-    if (whose && whose !== "client" && theirs.length) { if (n.by === "rules") { const at = tidy(text, clauseOf(text, n.spans[0])); n = { ...n, spans: [at], quotes: [slice(text, at)] }; } return drop([], "new"); }
+  // Who gives the final yes. The keyword rules find "final yes" and nothing more, so whose yes it is stands around it.
+  const yes = n.field === "done" ? (n.by === "rules" ? clauseAround(text, n) : n.quotes.join(" ")) : "", theirs = sure.filter((p) => person(p) === "client");
+  if (yes && theirs.length && !HANDS_OVER.test(yes)) {
+    const whose = person({ ...n, quotes: [yes] });
+    if (whose === "client") return points;
+    if (whose && n.by === "rules") { const at = tidy(text, clauseOf(text, n.spans[0])); n = { ...n, spans: [at], quotes: [slice(text, at)] }; }
+    if (whose) return drop([], "new");
   }
   if (points.some((p) => p.label === "confirmed" && !p.excluded && !fresh.has(p.id) && covers(p, n))) return points;
   if (sure.some((p) => p.quotes.some((q) => n.quotes.some((m) => q.toLowerCase().includes(m.toLowerCase()))))) return points;
@@ -229,7 +233,9 @@ export function followUp(before: Talk, pasted: string, asked: Asked[], ai: Propo
   const price = [...reply.matchAll(new RegExp(SAME_PRICE.source, "gi"))].map((m) => ({ start: m.index, end: m.index + m[0].length }));
   for (let r of rest) {
     const around = r.spans.map((s) => slice(reply, clauseOf(reply, s)));
-    if ((r.label === "unclear" && around.every((x) => PRAISE.test(x))) || r.quotes.every((x) => /^\W*(?:no|koi) (?:more |other |further )?(?:changes?|issues?|worries|badlav)(?: nahi)?\W*$/i.test(x))) continue;
+    // "Perfect, go ahead!" is praise, and "perfect" is no wish for the design.
+    const kind = (x: string) => PRAISE.test(x) || x.split(/\s*[,!]\s*/).some((b) => PRAISE.test(b) && r.quotes.every((q) => b.includes(q)));
+    if ((r.label === "unclear" && around.every(kind)) || r.quotes.every((x) => /^\W*(?:no|koi) (?:more |other |further )?(?:changes?|issues?|worries|badlav)(?: nahi)?\W*$/i.test(x))) continue;
     if (sentences(reply).some((s) => r.spans.every((x) => overlaps(s, x)) && ASKS_YOU.test(slice(reply, s)) && reply[s.end] === "?")) continue;
     if (afterYes && !["deadline", "budget"].includes(r.field) && around.every((x) => PASSES_ON.test(x))) continue;
     // "I will send it by tomorrow" is about the text, not about the day the site must be live.

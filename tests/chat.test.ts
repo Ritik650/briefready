@@ -81,3 +81,25 @@ describe("reading a chat", () => {
     expect(r.questions[0].text).toMatch(/^Aapne|^Log|^Final|^Kaun/);
   });
 });
+
+describe("a short answer in a chat belongs to the question before it", () => {
+  it.each([
+    ["Do you have a domain?", "yes, I already have one", "Domain and hosting"],
+    ["Domain hai aapke paas?", "haan", "Domain and hosting"],
+    ["Do you have a logo?", "yes", "Look and feel"],
+    ["Do you have photos?", "yes, I will send them", "Text and images"],
+    ["Do you need a login?", "no", "Not needed"],
+    ["Do you need a blog?", "yes please", "Must do"],
+    ["Need admin panel?", "haan", "Must do"],
+    ["Should people pay online?", "yes", "Payments and logins"],
+    ["What is your budget?", "around 900 euros", "Budget"],
+    ["Who will write the text?", "me", "Page text"],
+  ])("%s %s", (q, a, title) => {
+    const r = read(talk("Client: need a website for my yoga studio", `Me: ${q}`, `Client: ${a}`));
+    expect(r.points.filter((p) => p.label === "confirmed" && p.field !== "project")).toMatchObject([{ title, asked: q }]);
+  });
+  it.each([["Do you have a logo?", "no"], ["Do you have a logo?", "yes, but it is old"], ["Do you have a logo?", "maybe"]])("%s %s: nothing to go by yet", (q, a) => {
+    const r = read(talk("Client: need a website for my yoga studio", `Me: ${q}`, `Client: ${a}`));
+    expect(find(r, "look", "confirmed")).toEqual([]);
+  });
+});

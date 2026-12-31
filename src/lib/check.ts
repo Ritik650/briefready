@@ -1,14 +1,15 @@
-import { DATE, EVENT_DAY, gapIn, HINDI_EVENT, HOW_OFTEN, pageNames, SELF_EDIT, titleOf } from "./decisions";
+import { DATE, DAY_OF, EVENT_DAY, gapIn, HINDI_EVENT, HOW_OFTEN, pageNames, SELF_EDIT, titleOf } from "./decisions";
 import { gloss, plain } from "./hindi";
 import { clauseOf, clauses, locate, locateParts, sentences, slice, tidy } from "./text";
 import type { Field, Kind, Point, Proposal, Rejected, Span } from "./types";
-import { BRANDS, daysIn, HAVE_NOT, HEDGE, languageOf, NEGATE, NOT_A_NO, numberForms, numbersIn, REFUSE, REMOVE, VAGUE } from "./words";
+import { BRANDS, daysIn, HAVE_NOT, HEDGE, languageOf, NEGATE, NOT_A_NO, NUM, numberForms, numbersIn, REFUSE, REMOVE, VAGUE } from "./words";
 
 export const NOT_READ = "Not in English or Hindi, so please check this one yourself";
 /** Decisions where the sentence around a short quote may hold the answer. */
 const WIDEN = new Set<Field>(["content", "deadline", "done", "payments", "budget", "hosting", "aftercare"]);
 const AFTER_ONLY = /^(?:not (?:\w+ )?(?:need|want|requir|necess|import|includ)|isn'?t|is not|aren'?t|are not)/i;
-const APPROX = /^(?:around|about|roughly|approx\w*|or so)$/i;
+/** "Around 50 products", "Rs 40,000 or so": an estimate of a number, which is no doubt about the thing. */
+const ESTIMATE = new RegExp(`\\b(?:around|about|roughly|approx(?:imately)?)\\b(?=\\.?\\s*(?:(?:rs\\.?|inr|₹|\\$|usd|€|£|a|the|max(?:imum)?)\\s*)?(?:\\d|${NUM}\\b))|(?<=\\d\\S*\\s+(?:\\w+\\s+)?)or so\\b`, "i");
 /** "Not now, maybe later": the client has decided about now. */
 const LATER = /^(?:maybe|perhaps|possibly|probably|might|later|eventually|someday|in (?:the )?future|not decided)/i;
 /** Fields where a bare word in a list may still be refused at the end of it: "login, blog kuch nahi chahiye". */
@@ -88,6 +89,9 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   clause = clause.replace(new RegExp(`\\bsomething(?= (?:like|similar to) (?:${BRANDS})\\b)`, "gi"), blank); // "Something like Airbnb" names a model, it is no doubt
   if (SELF_EDIT.test(clause)) clause = clause.replace(/\b(?:in (?:the )?future|later(?: on)?)\b/gi, blank);
   const from = book.to(spans[0].start - whole.start), to = book.to(spans[0].end - whole.start, true);
+  // "Around 50 products, payment gateway": the "around" is about the number behind it, and about nothing else on the list. It leaves a number of pages or a date open, but 50 products are clear enough.
+  const loose = p.field === "pages" || p.field === "deadline", before = clause;
+  clause = clause.replace(new RegExp(ESTIMATE.source, "gi"), (m, at: number) => (loose && !/[,;]/.test(at < from ? before.slice(at, from) : before.slice(to, at)) ? m : blank(m)));
   // In Hindi the "no" stands at the end: "login aur payment nahi chahiye".
   const far = hindi ? 6 : 3, hedge = p.field === "project" ? null : reach(HEDGE, clause, from, to, "any", far);
   const refused = p.field === "project" ? null : reach(REFUSE, clause, from, to, hindi ? "any" : AFTER_ONLY, far);
@@ -95,7 +99,7 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   const near = !hindi || !refused || refused.start < to || clause.slice(to, refused.start).split(/\s+/).every((w, i) => !w || LINK.test(w) || (i < 4 && /^\s*(?:,|and\b|or\b)/i.test(clause.slice(to))));
   const no = near ? refused : null;
   if (no && LATER.test(clause.slice(no.end).match(HEDGE)?.[0] ?? "")) return point("confirmed", "Not now, maybe later", { excluded: true, title: "Not now", spans: thought() });
-  if (hedge && !(p.field === "budget" && APPROX.test(hedge.word))) {
+  if (hedge) {
     const at = theirs(hedge);
     return point("unclear", `The client is not sure (“${slice(text, at).toLowerCase()}”)`, { spans: [tidy(text, { start: Math.min(spans[0].start, at.start), end: Math.max(spans[0].end, at.end) })] });
   }
@@ -119,6 +123,8 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
   // The checks above read English and Hindi. In another language a "no" could hide in plain sight.
   if (p.field !== "project" && language === "other") return point("unclear", NOT_READ, own.split(/\s+/).length <= 8 ? { spans: thought() } : {});
 
+  const day = p.field === "deadline" && clause.match(DAY_OF);
+  if (day) return point("unclear", "The day of the event, not the day you need this", { spans: [tidy(text, theirs({ word: day[0], start: day.index!, end: day.index! + day[0].length }))] });
   if (p.field === "deadline" && (EVENT_DAY.test(clause) || (hindi && eventDay(clause, from, to)))) return point("unclear", "The day of the event, not the day you need this", { spans: thought() });
 
   if (p.field === "deadline" && HOW_OFTEN.test(clause) && !DATE.test(clause)) return point("unclear", "Says how often, not when it is due", { spans: thought() });
@@ -143,7 +149,7 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
 
   // 6. The AI also says if the client wants this, refuses it or is unsure. When the two readings differ, a person decides.
   if (p.field !== "project" && p.stance === "refuses") return point("unclear", "This may be a no, so please check");
-  if (p.field !== "project" && p.stance === "unsure") return point("unclear", "The client may not be sure, so please check");
+  if (p.field !== "project" && p.stance === "unsure" && (clause === before || p.field === "budget")) return point("unclear", "The client may not be sure, so please check");
   return point("confirmed", "The client’s exact words");
 }
 

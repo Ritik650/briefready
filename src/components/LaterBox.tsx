@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Later, Row } from "@/lib/later";
-import { isExtra, laterReply } from "@/lib/later";
+import { isExtra, laterReply, wasOpen } from "@/lib/later";
 import type { Draft } from "@/lib/draft";
 import { PriceBox } from "./LinkBox";
 import { CopyButton, Field } from "./ui";
@@ -11,9 +11,10 @@ const NAME: Record<Row["kind"], string> = { agreed: "In the brief", new: "New", 
 /** What a message after the yes asks for, and an answer to send. The brief itself stays as it was agreed. */
 export function LaterBox({ later, draft, set, on, onAdd, onClose }: { later: Later; draft: Draft; set: (c: Partial<Draft>) => void; on: string; onAdd: () => void; onClose: () => void }) {
   const [reply, setReply] = useState(() => laterReply(later, draft.lang));
-  const extra = later.rows.filter(isExtra).length, { rows, unread, price } = later, one = unread.length === 1;
+  const extra = later.rows.filter(isExtra).length, filled = later.rows.filter(wasOpen).length, { rows, unread, price } = later, one = unread.length === 1;
   const title = extra ? `This message asks for ${extra === 1 ? "one thing" : `${extra} things`} beyond the agreed brief`
     : rows.some((r) => r.kind === "open") ? "This message is not clear enough yet"
+      : filled ? `This message settles ${filled === 1 ? "a point that was" : `${filled} points that were`} still open`
       : rows.length ? "Nothing here goes beyond the agreed brief" : unread.length ? "Nothing here matches the brief, so please read it yourself" : "This message asks for nothing";
   return (
     <section aria-label="Later message" className="mt-5 rounded-lg bg-panel p-4 sm:p-5">
@@ -32,12 +33,13 @@ export function LaterBox({ later, draft, set, on, onAdd, onClose }: { later: Lat
           </li>
         ))}
       </ul>
+      {filled > 0 && <p className="mt-3">{filled === 1 ? "One point was" : `${filled} points were`} still open when your client said yes. Check if {filled === 1 ? "it changes" : "they change"} your price or your date.</p>}
       {price && extra > 0 && <p className="mt-3"><b>They want this at the same price:</b> <span className="font-serif">“{price}”</span></p>}
       {unread.length > 0 && <div className="mt-3"><p><b>Please read {one ? "this part" : "these parts"} yourself.</b> {one ? "It matches" : "They match"} nothing we check for, and extra work can hide there.</p><ul className="mt-1 list-disc pl-5 font-serif">{unread.map((u, i) => <li key={i}>“{u}”</li>)}</ul></div>}
       <label className="mt-5 block"><span className="font-semibold">Your answer to the client</span><Field value={reply} onChange={(e) => setReply(e.target.value)} className="mt-1.5" /></label>
       <div className="mt-3 flex flex-wrap gap-2">
-        {extra + unread.length > 0 && <PriceBox draft={draft} later={later} set={set} />}
-        <CopyButton main={extra + unread.length === 0} label="Copy the answer" text={() => reply} />
+        {extra + unread.length + filled > 0 && <PriceBox draft={draft} later={later} set={set} />}
+        <CopyButton main={extra + unread.length + filled === 0} label="Copy the answer" text={() => reply} />
         {rows.some((r) => r.kind !== "agreed") && <button type="button" className="btn btn-side" onClick={onAdd}>Add it to the brief</button>}
         <button type="button" className="btn btn-side" onClick={onClose}>Leave the brief as it is</button>
       </div>

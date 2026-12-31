@@ -88,11 +88,14 @@ const BREAKS = new RegExp(
     `,\\s+(?=(?:and |but )?(?:the )?(?:photos?|images?|pictures?|texts?|content|copy|logo) (?:are |is |will )?(?:not|still|come|coming|follow|later|next|pending|ready)\\b)`,
     `\\s(?:but|however|although|though|whereas|because)\\s`,
     `\\sand\\s+(?=(?:we|i|you|it|they|there|please|my|our|customers?|users?|visitors?|no|maybe)\\b)`,
+    // "Remove the About page and add a Team page": one goes and one comes.
+    `\\sand\\s+(?=(?:instead )?(?:add|include|use|put)\\b)(?<=\\b(?:remove|delete|drop|take out|skip|leave out)\\b[^.!?\\n]{2,60}\\sand\\s+)`,
     `\\s+(?=(?:also (?:need|want|we|i|please|add|it)|no|pls|please|need it|need this|want it)\\b)`,
     // "No ads, works offline": a "no" with its thing ends at the comma when a verb follows.
     `(?<=(?:^|[\\s,(])no (?:[\\w-]+ ){0,2}[\\w-]+),\\s+(?=(?:works?|runs?|loads?|only|just|should|must|can|make|keep|show|add|include|use|give|send|(?:guests?|members?|patients?|students?|parents?|staff|buyers?|everyone) (?:pay|can|will|should|book|order|get|see))\\b)`,
     // "No budget fixed yet" and "our deadline is" stay in one piece.
-    `(?<!\\b(?:no|not|any|a|an|the|my|our|your|fixed|specific|tight|low|small|total|of|to|within|in|on|and|or|for|is)\\b)\\s+(?=(?:budget|deadline)\\b)`,
+    // So does "1 lakh budget", but in "need it in 3 weeks budget 20k" the budget is a new thought.
+    `(?<!\\b(?:no|not|any|a|an|the|my|our|your|fixed|specific|tight|low|small|total|of|to|within|in|on|and|or|for|is)\\b)(?:(?<!(?:\\d|\\b(?:k|lakhs?|lacs?|thousand|crores?|rs|rupees|inr|usd|dollars|days?|weeks?|months?))\\.?)|(?=\\s+(?:budget|deadline)\\W*(?:is|will|can|of|around|about|under|max|approx|up ?to|rs|inr|by|\\d)))\\s+(?=(?:budget|deadline)\\b)`,
     // "no login maybe a blog" is two thoughts, but in "iOS maybe later" the doubt belongs to what comes before it.
     `\\s+(?=(?:maybe|perhaps)\\b(?!\\s*(?:(?:later|not|someday|next \\w+|in (?:the )?future)\\s*)?(?:[.,;!?)\\n]|$)))`,
     `(?<!\\b(?:it|this|need|needed|want|done|ready|live|is)\\b)\\s+(?=asap\\b)`,
@@ -117,7 +120,7 @@ function split(text: string, pattern: RegExp, from = 0, to = text.length): Span[
 const VERB = "(?:chahi?ye?|chaiy?e|chahie|chiye|hai+n?|h|denge|dung[ai]|karenge|kareg[ai]|lenge|lung[ai]|hog[ai]|honge|sake|saken|sakein|dikhe|dena|चाहिए|चाहिये|है|हैं|देंगे|दूंगा|दूंगी|करेंगे|होगा|होगी|सकें|सके|देना)";
 const GOES_ON = "(?:nahi+n?|nahee|nhi+n?|mat|chahi?ye?|chaiy?e|chiye|padeg[ai]|parega|hota|hog[ai]|नहीं|मत|चाहिए|पड़ेगा|to|toh|kya|na|ki|ya|kyunki|abhi|hamare|humare|mere|mujhe|hame|hume|bas|sirf|jisme|jisse|jis|jo|jahan|yaar|bhai|sir|ji|bhi|hi|hai+n?|h|तो|क्या|कि|या|अभी|हमारे|मेरे|मुझे|बस|जिसमें|जिससे|जो|भी|ही|है|हैं)(?![\\p{L}\\p{M}])";
 /** "Tracking chahiye drivers ki": a few words that hang behind the verb still belong to it. */
-const HANGS_ON = "(?:[\\p{L}\\p{M}]+ ){0,3}(?:ka|ki|ke|ko|me|mein|se|pe|par|का|की|के|को|में|से|पर)\\s*(?:$|[.,;!?।\\n])";
+const HANGS_ON = "(?:[\\p{L}\\p{M}]+ ){0,3}(?:ka|ki|ke|ko|me|mein|se|pe|par|ke liye|का|की|के|को|में|से|पर|के लिए)\\s*(?:$|[.,;!?।\\n])";
 /** "Website chahiye 5 page ki": the size hangs behind the verb, and the next thought starts after it. */
 const SIZE = "(?:\\d+|ek|do|teen|char|chaar|paa?nch)(?:\\s*(?:-|se|to)\\s*\\d+)?\\s+pages?\\s+(?:ki|ka|ke|wali|wala)";
 const HINDI_BREAKS = new RegExp(

@@ -2,7 +2,7 @@ import { check, isPoint } from "./check";
 import { DATE, DELIVER, DONE, IMAGE_PART, INFO, keptPages, LOGIN, LOOK, NO_THING, ONE_PAGE, onlyQuality, PAGE_COUNT, pageNames, PAY, PLATFORM, SELLS, TEXT_PART, titleOf } from "./decisions";
 import { askAll, type Lang } from "./questions";
 import { gloss } from "./hindi";
-import { ATTRIBUTE, comparisons, findProject, guessKind, names, propose } from "./rules";
+import { ATTRIBUTE, comparisons, findProject, guessKind, IN_LANGUAGES, LANGUAGES, names, propose, TONGUE } from "./rules";
 import { clauseOf, clauses, locate, overlaps, slice, tidy, view } from "./text";
 import { DECISIONS, type Decision, type Field, type Kind, type Point, type Proposal, type Question, type Rejected, type Review, type Source, type Span } from "./types";
 import { aims, hurry, untestable, vagueStyle } from "./vague";
@@ -23,6 +23,8 @@ const TOPIC: Partial<Record<Field, RegExp>> = {
   content: new RegExp(`${TEXT_PART.source}|${IMAGE_PART.source}|\\blogos?\\b`, "i"), budget: /\d|budget|money|pay|cheap/i, deadline: /\d|\b(?:by|before|after|asap|rush|today|tomorrow|next|this|on|date|when)\b/i,
 };
 
+const SIZE_OF_IT = /\b\d[\d,]*\+? (?:\w+ )?(?:products?|items?|skus?|categories|dishes|photos?|images?|videos?|users?|customers?|students?|members?|listings?|properties|books?|courses?|rooms?|tables?|seats?|doctors?|teachers?|trainers?|branches|shops?|flats?|cars?|bikes?|vendors?)\b/i;
+const HAS_PAGES = /\b(?:pages?|screens?|sections?)\b/i;
 /** The keyword rules are sure of it, and the AI did not list it. */
 export const ONE_READER = "Found by keyword search. Please check";
 
@@ -95,6 +97,10 @@ export function review(text: string, ai: { kind?: Kind; proposals: Proposal[] } 
     if (p.field === "functions") return only(PLATFORM, q) ? to("platform") : onlyQuality(q) ? to("done") : p;
     if (p.field === "platform") return PLATFORM.test(q) ? p : ATTRIBUTE.test(q) ? to("functions") : DONE.test(q) ? to("done") : p;
     if (p.field === "look") return onlyQuality(q) ? to("done") : p;
+    // "Around 50 products" says how much goes on the site, not how many pages it has.
+    if (p.field === "pages" && kind !== "other" && SIZE_OF_IT.test(q) && !HAS_PAGES.test(q)) return to("functions");
+    // "In English and Hindi", "Maybe a Hindi version later": something the site must do, and nobody has said who writes the text.
+    if ((p.field === "pages" || p.field === "content") && kind !== "other" && !HAS_PAGES.test(q) && (only(IN_LANGUAGES, q) || only(LANGUAGES, q) || new RegExp(`\\b${TONGUE} (?:version|translation|language)\\b`, "i").test(q))) return to("functions");
     if (p.field === "pages" && kind !== "other") return only(/(?:an? |the |new |also )*(?:logos?|business cards?|brochures?|banners?|flyers?|visiting cards?)/, q) ? to("functions") : p;
     if (p.field === "done" && kind === "other") return DELIVER.test(q) && !DONE.test(q) ? to("pages") : p;
     if (p.field === "content") return LOOK.test(q) && !TEXT_PART.test(q) && !IMAGE_PART.test(q) ? to("look") : p;

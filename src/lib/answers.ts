@@ -233,6 +233,11 @@ export function chatAnswers(text: string, own: string, chat: Chat, client: strin
           else if (["functions", "payments", "platform", "aftercare", "hosting"].includes(r.field) && !r.excluded) out.push({ ...base, label: "confirmed", excluded: true, title: later ? "Not now" : "Not needed", why: later ? "You asked, and the client said later" : "You asked, and the client said no", agreed: true });
         }
       }
+      // "Do you have a logo?" "Yes": there is something to go by, although a logo alone says nothing about the style.
+      if (yes && !but && HAVE_IT.test(q) && /\b(?:logo|brand(?:ing)?|colou?rs?)\b/i.test(q) && !out.some((p) => p.asked === q)) {
+        const spans = [tidy(text, asked[last]), mark];
+        out.push({ id: `look-${spans[0].start}`, field: "look", title: titleOf("look", kind), label: "confirmed", spans, quotes: spans.map((x) => slice(text, x)), why: "You asked, and the client said yes", by: "rules", asked: q, agreed: true });
+      }
       return;
     }
     // "How many pages?" "5"
@@ -276,6 +281,6 @@ export function splitAnswers(reply: string, asked: string[]): { n: number; at: S
     }).filter((x) => x.at.end > x.at.start);
   }
   const lines = [...reply.matchAll(/[^\n]+/g)].map((m) => ({ start: m.index, end: m.index + m[0].length })).filter((s) => !GREETING.test(slice(reply, s)));
-  if (lines.length === asked.length && (lines.length > 1 || slice(reply, lines[0]).split(/\s+/).length <= 14)) return lines.map((at, n) => ({ n, at: tidy(reply, at), sure: false }));
+  if (asked.length && lines.length === asked.length && (lines.length > 1 || slice(reply, lines[0]).split(/\s+/).length <= 14)) return lines.map((at, n) => ({ n, at: tidy(reply, at), sure: false }));
   return [];
 }
