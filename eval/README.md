@@ -105,7 +105,7 @@ We fixed the rules after the first column and again after the second. Gemini rea
 
 **When the AI skips something.** We took Gemini's real answers and removed each of the 36 requests in turn. Four were lost without a word, because only the keyword rules had seen them and the app kept quiet about it. Now 26 are named, 10 are handed over and none is lost. The same holds when the AI says nothing at all. `tests/later.test.ts` checks both.
 
-**What these messages did not show.** On the live site we tapped "pay when they collect it", said yes to the brief, and asked for online payment. The app called it agreed, because both speak of paying. A later "I will write it myself" after "you write the text" was not pointed out either. Both are fixed. 36 pairs of a tapped answer and a later message are tests now, 26 that go beyond the brief and 10 that do not.
+**What these messages did not show.** On the live site we tapped "pay when they collect it", said yes to the brief, and asked for online payment. The app called it agreed, because both speak of paying. A later "I will write it myself" after "you write the text" was not pointed out either. Both are fixed. 36 pairs of a tapped answer and a later message are tests now, 26 that go beyond the brief and 10 that do not. A plain "ok" even stopped the check. `tests/odd.test.ts` now sends 83 odd little messages through every step.
 
 ## Voice notes and pictures
 
