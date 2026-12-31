@@ -116,7 +116,7 @@ We fixed the rules after the first column and again after the second. Gemini rea
 | Right verdict and right place | **30 of 40** | 39 of 40 |
 | Said that something was written when it was not | **0** | 0 |
 
-The look-up is plain code, so no AI answers are needed: `npx tsx eval/claims.ts -v`. In five of the ten misses the client was right, and the app showed the old message without saying so. Two were Hinglish claims with a small word that the phrase book did not know. One was "Remember to send me the invoice", which claims nothing. The one that is left is "You said Google Maps is free": our label says that the freelancer wrote it, and the app says "they are right", because it also stands in the agreed brief.
+The table is for the keyword rules alone: `npx tsx eval/claims.ts -v`. After the fixes we also let Gemini read the three projects and the 40 messages on the live site, once: `npx tsx eval/claims.ts --ai -v`. That gives 38 of 40, and again nothing was called written when it was not. In the two others the point also stands in the agreed brief, so the app says "they are right" and our label names only the message. In five of the ten misses the client was right, and the app showed the old message without saying so. Two were Hinglish claims with a small word that the phrase book did not know. One was "Remember to send me the invoice", which claims nothing. The one that is left is "You said Google Maps is free": our label says that the freelancer wrote it, and the app says "they are right", because it also stands in the agreed brief.
 
 ## Voice notes and pictures
 
@@ -179,6 +179,6 @@ Points shown without the client's words: 0 of 178. `hindi-score.mjs` does the co
 | `reproduce.py` | Redraws all four from the public dataset |
 | `run.ts`, `score.ts` | Reads the posts, and scores the result |
 | `later.json`, `later-answers.json`, `later.ts` | The messages after the yes with their labels, what Gemini said about them, and their scorer |
-| `claims.json`, `claims.ts` | The claims with their labels, and their scorer |
+| `claims.json`, `claims-answers.json`, `claims.ts` | The claims with their labels, what Gemini said about them, and their scorer |
 | `voice/`, `pictures/`, `media.ts` | The voice notes and pictures with their facts, what the live site made of them, and their scorer |
 | `hindi.json`, `hindi-score.mjs` | The Hindi and Hinglish messages with their labels, and their scorer |
