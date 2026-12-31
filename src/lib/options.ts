@@ -5,7 +5,7 @@ export type Way =
   | "project" | "pages" | "screens" | "deliver" | "count" | "onepage" | "do" | "shop" | "else" | "now"
   | "writer" | "photos" | "both" | "indesign" | "date" | "match" | "final" | "pay" | "paylogin"
   | "like" | "examples" | "brand" | "who" | "phones" | "platform" | "budget" | "setup" | "hosting" | "update"
-  | "which" | "suggest" | "text" | "style";
+  | "which" | "suggest" | "text" | "style" | "book" | "upi" | "talk" | "track";
 
 /** What a tap means. "with" is a yes to the client's earlier words, so both are shown together. "full" ends a list that said "etc". `open` says why it is not settled. */
 export type Means = "yes" | "with" | "later" | "no" | "full" | { open: string };
@@ -39,7 +39,7 @@ const TABLE: Record<Way, { rows: Row[]; many?: boolean; date?: boolean; hint?: [
   date: { date: true, rows: [["No fixed date", "Koi fixed date nahi", { open: "The client has no fixed date" }]], hint: ["Or in your own words", "Ya apne shabdon me"] },
   match: { rows: [["It must match exactly, and I give the final yes", "Bilkul usi jaisa, final haan hum karenge"], ["Close is enough, and I give the final yes", "Lagbhag usi jaisa chalega, final haan hum karenge"]] },
   final: { rows: [["I give the final yes", "Final haan hum karenge"], ["My partner and I decide together", "Hum aur partner milkar"]], hint: ["What must be working?", "Kya kya chalna chahiye?"] },
-  pay: { rows: [["Pay online", "Online payment"], ["Pay when they receive or collect it", "Order milne par payment"], ["Both ways", "Dono tarah se"]] },
+  pay: { rows: [["Pay online", "Online payment"], ["Pay when they receive or collect it", "Order milne par payment"], ["Both ways", "Dono tarah se"], ["They only send the order, and we confirm it", "Sirf order aaye, hum confirm karenge"]] },
   paylogin: { rows: [["No, neither", "Nahi, dono nahi chahiye", "no"], ["Yes, pay online", "Haan, online payment"], ["Yes, log in", "Haan, login"], ["Yes, both", "Haan, dono"]] },
   like: { many: true, rows: [["The layout", "Layout"], ["The colours", "Colours"], ["The way it works", "Kaam karne ka tareeka"]] },
   examples: { rows: [["I will send examples", "Hum examples bhejenge", { open: "The client will send examples" }], ["Please suggest a style", "Aap suggest kijiye", YOU_DECIDE]], hint: ["Paste a link or describe it", "Link paste kijiye ya bataiye"] },
@@ -60,6 +60,11 @@ const TABLE: Record<Way, { rows: Row[]; many?: boolean; date?: boolean; hint?: [
     ["Elegant, with classic letters", "Elegant, classic akshar ke saath"], ["Many products with prices", "Bahut saare products, price ke saath"], ["Plain, mostly text", "Seedha-saadha, zyada text"],
     ["I will send examples", "Hum examples bhejenge", { open: "The client will send examples" }], ["Please suggest a style", "Aap suggest kijiye", YOU_DECIDE],
   ], hint: ["Or paste a link you like", "Ya pasand ki site ka link"] },
+  // Clear words that are two different jobs: the small one first.
+  book: { rows: [["They send a request, and we confirm it", "Wo request bheje, hum confirm karenge"], ["Fixed at once, from our free times", "Turant pakki, hamare khaali time me se"]] },
+  upi: { rows: [["A UPI link or QR code is enough", "UPI link ya QR code kaafi hai"], ["They pay inside the site or app", "Site ya app ke andar payment ho"]] },
+  talk: { rows: [["A WhatsApp button is enough", "WhatsApp button kaafi hai"], ["A chat inside the site or app", "Chat site ya app ke andar ho"]] },
+  track: { rows: [["A message about the order is enough", "Order ka message kaafi hai"], ["They can see the status at any time", "Status kabhi bhi dekh saken"]] },
 };
 /** How many of the first answers have a picture. */
 export const PICTURED: Partial<Record<Way, number>> = { style: 6 };

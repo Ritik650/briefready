@@ -60,7 +60,8 @@ export function projectFile(d: Draft, files: Files, today = new Date()): string 
 <p class="soft">${esc(stateOf({ ...d, at: undefined }))}. Saved on ${dayText(today)}. Every quote is in the client’s own words.</p>
 <h2>${d.agreed ? "The agreed brief" : "The brief so far"}</h2>
 <div class="box"><p class="copy"${copy ? ` id="copy" data-code="${esc(d.agreed!.code!)}"` : ""}>${esc(copy ?? text)}</p></div>
-${d.agreed ? `<p>${d.agreed.code ? `${esc(d.agreed.by ?? "The client")} said yes on their own phone. Check code of their message: <b>${esc(d.agreed.code)}</b>.` : `Marked as agreed on ${esc(d.agreed.on)}.`}${text === now ? "" : " The brief was changed after this yes."}</p><p id="fits"></p>` : ""}
+${d.agreed ? `<p>${d.agreed.code ? `${esc(d.agreed.by ?? "The client")} said yes on their own phone. Check code of their message: <b>${esc(d.agreed.code)}</b>.` : `Marked as agreed on ${esc(d.agreed.on)}.`}${text === now ? "" : " The brief was changed after this yes."}</p><p id="fits"></p>` : ""}${d.finished ? `
+<p><b>${esc(d.finished.by)}</b> checked the finished work and said yes on ${esc(d.finished.on)}. Check code of that message: <b>${esc(d.finished.code)}</b>.</p>` : ""}
 <h2>Where each point was said</h2>
 <table>${said.map(row).join("")}</table>
 ${open.length ? `<p class="soft">Never mentioned: ${esc(open.join(", ").toLowerCase())}.</p>` : ""}
@@ -89,7 +90,7 @@ export function readProject(html: string): { draft: Draft; files: Files } | { pr
       && all(d.review.points, (p: Point) => isText(p.id) && isText(p.title) && isText(p.why) && all(p.spans, isAt) && all(p.quotes, isText)) && [d.review.questions, d.review.rejected, d.changes].every(isList)
       && all(d.lines, (l: Line) => [l.id, l.title, l.text, l.quote, l.note, l.why].every(isText) && !!l.start) && all(d.items, (i: { text: string }) => isText(i.text)) && all(d.asks, (a: { text: string }) => isText(a.text)) && all(d.replies, isAt)
       && (d.media === undefined || all(d.media, (x: Media) => isText(x.id) && isText(x.name) && all(x.pieces, isAt) && all(x.open.pieces, (p: { text: string }) => isText(p.text)) && isList(x.open.doubts)))
-      && (d.links === undefined || all(d.links, (l: { id: string; asks: unknown }) => isText(l.id) && isList(l.asks))) && (d.pacts === undefined || all(d.pacts, (x: { id: string; rows: unknown; text: string }) => isText(x.id) && isList(x.rows) && isText(x.text))) && (d.agreed === undefined || (isText(d.agreed.on) && isText(d.agreed.text))) && (d.log === undefined || all(d.log, (e: { at: number; what: string }) => Number.isFinite(e.at) && isText(e.what)));
+      && (d.links === undefined || all(d.links, (l: { id: string; asks: unknown }) => isText(l.id) && isList(l.asks))) && (d.pacts === undefined || all(d.pacts, (x: { id: string; rows: unknown; text: string }) => isText(x.id) && isList(x.rows) && isText(x.text))) && (d.agreed === undefined || (isText(d.agreed.on) && isText(d.agreed.text))) && (d.finished === undefined || [d.finished?.on, d.finished?.by, d.finished?.code].every(isText)) && (d.log === undefined || all(d.log, (e: { at: number; what: string }) => Number.isFinite(e.at) && isText(e.what)));
     if (!whole) throw new Error("shape");
     return { draft: d, files: new Map(Object.entries(files).filter(([, f]) => isText(f?.type) && isText(f?.data) && /^(?:audio|image)\/[\w.+-]+$/.test(f.type))) };
   } catch { return { problem: "This project file could not be read. It may be from a newer version of BriefReady." }; }

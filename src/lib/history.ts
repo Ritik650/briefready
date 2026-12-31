@@ -1,4 +1,5 @@
 import type { Draft } from "./draft";
+import { tongueName } from "./tongue";
 
 /** One thing that happened to a project. `key` says what it is about, so a price that is still being typed stays one line. */
 export interface Event { at: number; what: string; key?: string }
@@ -13,13 +14,14 @@ export function eventsOf(before: Draft | null, now: Draft): Omit<Event, "at">[] 
   for (const l of fresh(before.links, now.links)) out.push({ key: l.id, what: `${count(l.asks.length, "question")} put in a link for them` });
   for (const p of now.pacts ?? []) {
     const was = before.pacts?.find((x) => x.id === p.id), price = [p.extra?.price, p.extra?.date && `new date ${p.extra.date}`].filter(Boolean).join(", ");
-    if (p.extra ? price && (!was || was.extra?.price !== p.extra.price || was.extra?.date !== p.extra.date) : !was) out.push({ key: p.id, what: p.extra ? `A price for extra work put in a link: ${price}` : "The brief put in a link for their yes" });
+    if (p.extra ? price && (!was || was.extra?.price !== p.extra.price || was.extra?.date !== p.extra.date) : !was) out.push({ key: p.id, what: p.extra ? `A price for extra work put in a link: ${price}` : p.final ? "The finished work put in a link for their check" : "The brief put in a link for their yes" });
+    if (p.final && p.got && p.got !== was?.got) { const n = now.items.filter((i) => i.lacks).length, f = now.finished; out.push({ what: f?.code === p.got ? `${f.by} checked the finished work and said yes, check code ${f.code}` : `They checked the finished work${n ? `: ${n} not finished yet` : ""}` }); }
   }
   if (now.replies.length > before.replies.length) {
     const link = now.links?.find((l) => l.got && l.got !== before.links?.find((x) => x.id === l.id)?.got), by = (k: string) => now.changes.filter((c) => c.kind === k).length;
     const did = [["settled", "settled"], ["changed", "changed"], ["new", "new"], ["dropped", "dropped"], ["reopened", "open again"]].flatMap(([k, word]) => (by(k) ? [`${by(k)} ${word}`] : [])).join(", ");
     // A yes to extra work brings its message along, and the yes is what counts.
-    if (!yes) out.push({ what: `${link ? "Their answers from the link" : "Their reply"}${did ? `: ${did}` : ""}` });
+    if (!yes) out.push({ what: `${link ? `Their answers from the link${link.in ? `, tapped in ${tongueName(link.in)}` : ""}` : "Their reply"}${did ? `: ${did}` : ""}` });
   } else if (now.replies.length < before.replies.length) out.push({ what: "The last reply was taken back" });
   else if (now.text !== before.text) out.push({ what: "The message was edited and reviewed again" });
   if (a && yes) { const extra = now.pacts?.find((p) => p.got === a.code)?.extra; out.push({ what: `${a.by ?? "The client"} said yes to ${extra ? "the extra work" : "the brief"}${a.code ? `, check code ${a.code}` : ""}` }); }

@@ -4,6 +4,7 @@ import type { Draft } from "@/lib/draft";
 import { answered, layOut } from "@/lib/link";
 import { idOf, keysOf, type Letter, letters, listen, MAIL, putIn, takeOut } from "@/lib/relay";
 import { nameOf } from "@/lib/shelf";
+import { pageId } from "@/lib/tour";
 import { known, ME } from "./Share";
 
 const linkOf = (drafts: Draft[], l: Letter) => { for (const d of drafts) { const link = d.links?.find((x) => x.id === idOf(l)), pact = d.pacts?.find((x) => x.id === idOf(l)); if (link || pact) return { d, link, pact }; } return null; };
@@ -30,13 +31,17 @@ export type Waiting = ReturnType<typeof useLetters>["waiting"][number];
 
 function headline({ l, link, pact }: Waiting): string {
   if (l.back) { const n = l.back.list.filter(answered).length, all = link?.asks.length ?? n; return n ? `Your client answered ${n === all && n > 1 ? `all ${n} questions` : `${n} of ${all} questions`}` : "Your client sent a message with your questions"; }
-  const v = l.verdict!, who = v.by || "Your client", what = pact?.extra ? "the extra work" : "your brief";
+  const v = l.verdict!, who = v.by || "Your client", what = pact?.extra ? "the extra work" : pact?.final ? "the finished work" : "your brief";
+  if (pact?.final && (v.changes.length || v.also)) return `${who} checked the finished work, and something is still missing`;
   return !v.yes ? `${who} said no to ${what}` : v.changes.length || v.also ? `${who} wants to change something in ${what}` : `${who} said yes to ${what}`;
 }
 /** Nothing changes while you are typing. You open the answer when you are ready. */
-export function Arrived({ waiting, open, busy, onOpen }: { waiting: Waiting[]; open?: string; busy: boolean; onOpen: (w: Waiting) => void }) {
+export function Arrived({ waiting, open, busy, now, onOpen }: { waiting: Waiting[]; open?: string; busy: boolean; /** The page that is open as the client's phone. Its answers go straight in. */ now?: string; onOpen: (w: Waiting) => void }) {
   const [hidden, setHidden] = useState<string[]>([]), list = waiting.filter((w) => !hidden.includes(w.l.text)), w = list[0], n = list.length;
   useEffect(() => { document.title = document.title.replace(/^\(\d+\) /, ""); if (n) document.title = `(${n}) ${document.title}`; }, [n]);
+  const direct = now ? waiting.find((x) => idOf(x.l) === pageId(now)) : undefined;
+  useEffect(() => { if (direct && !busy) onOpen(direct); }, [direct?.l.text, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (direct) return null;
   return (
     <div aria-live="polite" className="mx-auto max-w-[82rem] px-5 print:hidden">
       {w && (

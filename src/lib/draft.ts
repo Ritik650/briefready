@@ -11,6 +11,7 @@ import { holds, isField, type Pact, type Verdict } from "./agree";
 import type { Media } from "./media";
 import { followUp, type Updated } from "./reply";
 import { questionsFor, writesHindi } from "./review";
+import { type TwoWays, twoWays } from "./twoways";
 import type { Change, Proposal, Review, Source, Span } from "./types";
 import { dayFrom } from "./when";
 
@@ -34,6 +35,8 @@ export interface Draft {
   pacts?: Pact[];
   /** The client said yes to exactly this text, on this day. With a name and a code when they said it themselves, on the link. */
   agreed?: { on: string; text: string; by?: string; code?: string };
+  /** The client checked the finished work point by point, and everything works. */
+  finished?: { on: string; by: string; code: string };
   /** What happened when. It is worked out from the steps themselves. */
   log?: Event[];
   /** The brief before the last reply, for Undo. */
@@ -81,7 +84,7 @@ export function checkAnswers(d: Draft, link: Link, a: Answers, ai: Proposal[] | 
 function answered(d: Draft, link: Link, a: Answers, ai: Proposal[] | null, afterYes = false): { u: Updated; next: Draft } {
   const laid = layOut(link.asks, a.list, a.also, link.lang);
   const u = followUp({ text: d.text, words: d.words, kind: d.review.kind, points: d.review.points }, laid.text, askedIn(d, link.asks), ai, undefined, laid, afterYes);
-  return { u, next: { ...take(d, u, ai), links: (d.links ?? []).map((l) => (l.id === link.id ? { ...l, got: laid.text } : l)) } };
+  return { u, next: { ...take(d, u, ai), links: (d.links ?? []).map((l) => (l.id === link.id ? { ...l, got: laid.text, in: a.in } : l)) } };
 }
 /** A changed line on the brief page is an answer to "is this right?", so it takes the same way as any answer. */
 export function changesIn(p: Pact, v: Verdict): { link: Link; a: Answers } {
@@ -94,6 +97,16 @@ export function takeYes(d: Draft, p: Pact, v: Verdict): Draft | null {
   const pacts = (d.pacts ?? []).map((x) => (x.id === p.id ? { ...x, got: v.code, next: undefined } : x)), agreed = { on: v.on, text: p.text, by: v.by, code: v.code };
   if (!p.next) return { ...d, pacts, agreed };
   return { ...p.next, id: d.id, log: d.log, before: undefined, changes: [], lines: p.next.lines.map((l) => (l.id === `extra-${p.id}` ? { ...l, note: `${v.by} said yes on ${v.on}, check code ${v.code}` } : l)), links: d.links, pacts, agreed };
+}
+/** The client checked the finished work. What still misses something is open again, and the rest is done. */
+export function takeCheck(d: Draft, p: Pact, v: Verdict): Draft | null {
+  const clean = !v.changes.length && !v.also;
+  if (clean && !holds(p, v)) return null;
+  const rowOf = (text: string) => p.rows.findIndex((r) => r.text === text.replace(/\s+/g, " ").trim()), missing = (n: number) => v.changes.find((c) => c.n === n)?.text;
+  return {
+    ...d, pacts: (d.pacts ?? []).map((x) => (x.id === p.id ? { ...x, got: v.code || JSON.stringify([v.yes, v.changes, v.also]) } : x)), finished: clean ? { on: v.on, by: v.by, code: v.code } : undefined,
+    items: d.items.map((i) => { const n = i.from === "open" ? -1 : rowOf(i.text); return n < 0 ? i : { ...i, done: !missing(n), lacks: missing(n) }; }),
+  };
 }
 /** What the client typed on the link, for the AI. Ready answers and days from the calendar have one meaning, so they are not sent. */
 export function typedIn(link: Link, a: Answers): string {
@@ -130,9 +143,15 @@ function take(d: Draft, u: Updated, ai: Proposal[] | null): Draft {
   };
 }
 
+/** Ask which of the two ways it is. The question comes first in the list, or the one that asks for it already is ticked. */
+export function askWhich(d: Draft, t: TwoWays): Draft {
+  if (t.covered && d.asks.some((a) => a.id === t.covered)) return { ...d, asks: d.asks.map((a) => (a.id === t.covered ? { ...a, on: true } : a)) };
+  return { ...d, asks: [{ id: t.id, field: t.field, text: t.text, on: true, because: t.quote }, ...d.asks.filter((a) => a.id !== t.id)] };
+}
+
 /** The same questions in the other language. A question that was edited stays as it is. */
 export function inLanguage(d: Draft, lang: Lang): Draft {
-  const texts = (l: Lang) => new Map(questionsFor(d.review.points, d.words, d.review.kind, l).map((q) => [q.id, q.text]));
+  const texts = (l: Lang) => new Map([...questionsFor(d.review.points, d.words, d.review.kind, l), ...twoWays(d.review.points, d.words, l)].map((q) => [q.id, q.text]));
   const from = texts(d.lang), to = texts(lang);
   return { ...d, lang, asks: d.asks.map((a) => (from.get(a.id) === a.text && to.has(a.id) ? { ...a, text: to.get(a.id)! } : a)) };
 }

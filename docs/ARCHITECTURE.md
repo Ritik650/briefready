@@ -46,6 +46,12 @@ A chat uses the same `answerPoint` for "How many pages?" and "5". A "yes" confir
    For "modern" and other words that look different in every head, the page shows six small websites (`StylePicture.tsx`), and the client points at one.
 5. **`tapPoints`** gives each tapped answer its one meaning. Only typed words are read by the AI and the rules. The questions in the text are blanked, so our own words never count as the client's.
 
+### In the client's language
+
+`tongue-table.ts` holds every sentence, question, ready answer and title of the client's pages in six more languages. It is only loaded when somebody picks one of them. `tongue.ts` finds our own sentence again, whether the link started in English or in Hinglish, and gives it in the picked language. Words that a person wrote are never translated.
+
+A ready answer travels as its number, so the freelancer gets the same answer as before, in the words of the link. The letter also says which language the page was in, and the history of the project shows it. The table was made with AI, and tests check what a machine can check: nothing is missing, every line is in its own script, and every gap for a name or a number is there. If the sentences are good, only a native speaker can say.
+
 ### The same answers, by themselves
 
 1. A link also carries a random key (`newKey`), behind the `#` like everything else.
@@ -68,7 +74,21 @@ The brief remembers its links, so answers find their questions even when the que
 
 The code shows that a copy was changed. It does not prove who said yes, and it is not a legal signature.
 
+**The last yes.** `makeFinal` sends the checklist when the work is done. "Not yet" with a few words opens that point again, and everything else is ticked. A yes without any "Not yet" gets a date and a code, worked out from the list. `takeCheck` compares it with the list that was sent, like `takeYes` does.
+
 Extra work goes the same way. `makeExtra` puts the new points, a price and a new date on the client's page. Only their yes brings it into the brief. If the brief changed in the meantime, the answer is not used, and the page says why.
+
+## Both sides on one screen
+
+`Phone.tsx` shows the client's real page in a frame beside the brief. It is the same page that a client opens, with the same link. Inside the frame, "Send" does not open WhatsApp and does not use the server. It puts the answer into the letter box of this browser, and the brief picks it up. `tour.ts` looks at the brief and says what comes next, so there is no script that could run out of step. Only our own site may show these pages in a frame (`frame-ancestors 'self'`).
+
+## Clear words, two jobs
+
+`twoways.ts` looks at the confirmed wishes only. It knows five pairs of a small and a big job behind the same words, and the words that settle which one it is. It changes no label. It offers a question with two ready answers, or points at the question that asks for it already. The first run over the 250 labelled posts showed three chats that were none ("AI chat", "we chat to discuss"), a booking site that existed already, and a wish for "more bookings". These are excluded now, and 9 posts are left.
+
+## Asking the conversation
+
+`asked.ts` answers "Who sends the photos?" without the AI. It takes the question apart: which of the 12 decisions it is about, which other words are in it, and if there is a number. Then it shows the points of the brief and the places in the conversation, with who wrote them and when. "Live by 25 January, ok?" comes with the "haan" that followed. When a decision is missing, it says that nobody has mentioned it. When a number differs, it says that nothing says exactly this.
 
 ## After the client's yes
 
@@ -119,6 +139,10 @@ When only a part of the words is there, it shows the closest place and says that
 | `src/lib/when.ts` | The days that "by Friday" or "before Diwali" can mean |
 | `src/lib/later.ts` | Sorts a message after the yes, and writes the answer |
 | `src/lib/claim.ts` | Looks up "we agreed on that" in the whole conversation |
+| `src/lib/asked.ts` | Answers a question with the words of the conversation |
+| `src/lib/twoways.ts` | Clear words that are two different jobs |
+| `src/lib/tongue.ts`, `tongue-table.ts` | The client's pages in eight languages |
+| `src/lib/tour.ts` | What comes next when one person plays both sides |
 | `src/lib/relay.ts` | Locks the answers on the way back, and picks them up |
 | `src/lib/shelf.ts`, `project.ts`, `history.ts` | Several projects, one project as one file, and what happened when |
 | `src/lib/price.ts`, `real.ts` | A price from days of work, and the counts from 250 real requests |
@@ -162,6 +186,8 @@ When only a part of the words is there, it shows the closest place and says that
 **A server that cannot read.** Live answers usually mean a database with everybody's briefs in it. We did not want to hold them. So the client's phone locks the answers, the key never reaches us, and what we pass on is noise. We first tried a public relay (ntfy.sh). It refused to take messages from our own internet connection in India, so we use the cache of our own host.
 
 **A ready answer is not read by the AI.** We wrote it, so we know what it means. That makes the usual round instant, free, and the same every time.
+
+**A tap needs no translation.** We could have let an AI translate the client's answers. Then every answer would be a guess again. So the languages are fixed tables, and an answer is a number.
 
 **After the yes, nothing changes by itself.** A tool that quietly adds "also a login" to the brief would do the damage it should prevent.
 
@@ -208,4 +234,4 @@ When only a part of the words is there, it shows the closest place and says that
 
 ## Accessibility
 
-Each label has a word, a sign and a colour. Highlights differ by underline as well as colour. Everything works by keyboard. axe-core reports no problems on the paste screen, the chat, the reply box, the result of a reply, the link box, the client's pages, the check on later messages, a claim, the list of projects, an answer that arrived, a voice note, a picture and all four tabs, on desktop and phone sizes. We have not tested with a screen reader yet.
+Each label has a word, a sign and a colour. Highlights differ by underline as well as colour. Everything works by keyboard. axe-core reports no problems on the paste screen, the chat, the reply box, the result of a reply, the link box, the client's pages, the check on later messages, a claim, the list of projects, an answer that arrived, a question to the conversation, both sides on one screen, the client's page in Tamil, a voice note, a picture and all four tabs, on desktop and phone sizes. We have not tested with a screen reader yet.

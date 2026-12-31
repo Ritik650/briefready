@@ -18,7 +18,7 @@ export function Printed({ draft }: { draft: Draft }) {
   return (
     <article className="hidden text-[10.5pt] leading-normal print:block">
       <h1 className="text-[20pt] font-bold">Project brief</h1>
-      <p className="text-soft">{same ? `Agreed with the client on ${agreed!.on}.${agreed!.code ? ` ${agreed!.by} said yes on their own phone. Check code of their message: ${agreed!.code}.` : ""}` : "Draft."} The words in quotes are the client’s own.</p>
+      <p className="text-soft">{same ? `Agreed with the client on ${agreed!.on}.${agreed!.code ? ` ${agreed!.by} said yes on their own phone. Check code of their message: ${agreed!.code}.` : ""}` : "Draft."}{draft.finished && ` ${draft.finished.by} checked the finished work and said yes on ${draft.finished.on}. Check code: ${draft.finished.code}.`} The words in quotes are the client’s own.</p>
       {rows("Confirmed by the client", said.filter((l) => l.from === "client"), (l) => `“${l.text}”${because(l) && ` (${because(l)})`}`)}
       {rows("Added by us, please confirm", said.filter((l) => l.from === "you"), (l) => `${l.text}${l.note.trim() && ` (${l.note.trim()})`}`)}
       {rows("To be confirmed", open, (l) => (l.quote ? `“${l.quote}”. ${l.why}.` : "Not mentioned yet"))}

@@ -169,6 +169,7 @@ const STEPS = [
   ["Ask", "Your client taps the answers on their phone."],
   ["Agree", "They say yes there, and you both keep the same dated copy."],
   ["Keep to it", "Later messages are checked, and extra work gets a price first."],
+  ["Finish", "They check the work point by point and say the last yes."],
 ];
 /** What comes after the first review, for someone who sees the app for the first time. */
 function Path() {

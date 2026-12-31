@@ -66,5 +66,6 @@ describe("40 messages that claim something, labelled before they were read", () 
   // Written before the look-up was finished. The first run got 30 right. One label is still not met: the free map is in the agreed brief, so the app says "they are right" and not only "you wrote this".
   const out = run();
   it("finds the right place for 39 of them", () => expect(out.filter((x) => !x.right).map((x) => x.m)).toEqual(["You said Google Maps is free."]));
+  it("does the same with what Gemini really answered on the live site", () => { const live = run(true); expect(live.filter((x) => !x.right).map((x) => [x.m, x.got])).toEqual([["You said Google Maps is free.", "brief"], ["Toppers ke photos ki baat hui thi", "brief"]]); expect(live.filter((x) => ["none", "quiet"].includes(x.want) && !["none", "quiet"].includes(x.got))).toEqual([]); });
   it("never claims that something was written when it was not", () => expect(out.filter((x) => x.want === "none" || x.want === "quiet").filter((x) => !["none", "quiet"].includes(x.got))).toEqual([]));
 });

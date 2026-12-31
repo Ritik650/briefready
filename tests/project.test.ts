@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { agreedText } from "@/lib/brief";
-import { copyOf, makePact, type Verdict } from "@/lib/agree";
+import { copyOf, makeFinal, makePact, type Verdict } from "@/lib/agree";
 import { codeOf } from "@/lib/code";
-import { applyReply, checkLater, type Draft, newDraft, takeYes } from "@/lib/draft";
+import { applyReply, checkLater, type Draft, newDraft, takeCheck, takeYes } from "@/lib/draft";
 import { readChat } from "@/lib/chat";
 import { projectFile, readProject } from "@/lib/project";
 import { reviewChat } from "@/lib/reply";
@@ -27,6 +27,12 @@ describe("a project in one file", () => {
     expect(codeOf(text)).toBe(copy[1]);
     expect(copy[1]).toBe(d.agreed!.code);
     expect(html).toContain("“photos main bhej dungi”</span><br><span class=\"small soft\">10:12 am, 28/12/2026</span>");
+  });
+  it("holds the last yes to the finished work", () => {
+    const agreed = sayYes(bakery), p = makeFinal(agreed), on = "20 February 2027", d = takeCheck({ ...agreed, pacts: [p, ...agreed.pacts!] }, p, { id: p.id, by: "Priya", on, yes: true, changes: [], also: "", code: codeOf(copyOf(p, "Priya", on)) })!, html = projectFile(d, new Map(), day), back = readProject(html);
+    expect(html).toContain("<b>Priya</b> checked the finished work and said yes on 20 February 2027.");
+    expect("draft" in back && back.draft.finished).toEqual(d.finished);
+    expect(stateOf({ ...d, at: undefined })).toBe("Finished, and checked by Priya on 20 February 2027");
   });
   it("lets no words of the client become code in the page", () => {
     const text = `${BAKERY} <img src=x onerror=alert(1)> </script><script>alert(2)</script>`, html = projectFile(newDraft(text, review(text, null)), new Map(), day);

@@ -178,3 +178,122 @@ test("when the letter box does not answer, WhatsApp is still there", async ({ pa
   await expect(phone.getByText("locked on this phone")).toHaveCount(0);
   await theirs.close();
 });
+
+test("goes the whole way with both sides on one screen", async ({ page, isMobile }, info) => {
+  test.skip(isMobile || info.project.name === "phone", "there is no room for a second screen on a phone");
+  const asked: string[] = []; page.on("request", (r) => asked.push(r.url()));
+  await page.goto("/");
+  await page.getByRole("button", { name: "See the whole way in a minute" }).click();
+  const phone = page.frameLocator("iframe[title='What your client sees']"), side = page.getByRole("region", { name: "Original message" }), panel = page.getByRole("tabpanel");
+  // 1. The client taps the answers. They stand in the brief at once.
+  await expect(side).toContainText("Step 1 of 5.");
+  await phone.getByText("I will write it", { exact: true }).click();
+  await phone.getByText("Dark, with strong colours", { exact: true }).click();
+  await phone.getByRole("link", { name: "Send my answers" }).click();
+  await expect(phone.getByRole("status").first()).toContainText("Now look at the brief beside this phone.");
+  await expect(page.getByRole("region", { name: "What the reply changed" })).toContainText("Dark, with strong colours");
+  // 2. The phone shows the brief that was just answered, and the client says yes.
+  await expect(side).toContainText("Step 2 of 5.");
+  await page.getByRole("button", { name: "Show them the brief" }).click();
+  await expect(phone.getByRole("main")).toContainText("Dark, with strong colours");
+  await phone.getByLabel("Your name").fill("Priya");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await phone.getByRole("link", { name: "Yes, this is right" }).click();
+  await expect(panel).toContainText("Priya agreed on");
+  // 3. The client writes again. "Maybe" was not a promise.
+  await expect(side).toContainText("But we agreed on a blog!");
+  await page.getByRole("button", { name: "Check this message" }).click();
+  const later = page.getByRole("region", { name: "Later message" });
+  await expect(later).toContainText("Maybe a blog later");
+  await expect(later).toContainText("gift card page");
+  // 4. The new work gets a price, and only their yes brings it into the brief.
+  await page.getByRole("button", { name: "Send a price: 2 days at ₹4,000" }).click();
+  await expect(phone.getByRole("main")).toContainText("₹8,000 more (2 days)");
+  await phone.getByLabel("Your name").fill("Priya");
+  await phone.getByRole("link", { name: "Yes, go ahead" }).click();
+  await expect(panel).toContainText("price ₹8,000 more (2 days)");
+  // 5. The work is done, and the client checks it point by point.
+  await page.getByRole("button", { name: "Ask for the final yes" }).first().click();
+  await expect(phone.getByRole("heading", { level: 1 })).toHaveText("Your project is finished");
+  // The page that was paid for is on the list too.
+  await expect(phone.getByRole("main")).toContainText("Gift card page");
+  await phone.getByRole("button", { name: "Not yet: Gallery page" }).click();
+  await phone.getByPlaceholder("What is still missing?").fill("The photos of the wedding cakes");
+  await phone.getByRole("link", { name: "Send what is missing" }).click();
+  await expect(panel).toContainText("Your client says it is not finished: “The photos of the wedding cakes”");
+  await side.getByRole("button", { name: "Ask for the final yes" }).click();
+  await phone.getByLabel("Your name").fill("Priya");
+  await phone.getByRole("link", { name: "Yes, everything works" }).click();
+  await expect(panel).toContainText("Priya checked the finished work and said yes on");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expect(side).toContainText("That was the whole way");
+  // Nothing had to travel for it: no letter, no WhatsApp.
+  expect(asked.filter((u) => u.includes("/api/letter") || u.includes("wa.me"))).toEqual([]);
+  await page.getByRole("button", { name: "Start with my own message" }).click();
+  await expect(page.getByLabel("Client’s message", { exact: true })).toHaveValue("");
+  await expect(page.getByRole("heading", { name: "Your last brief" })).toBeVisible();
+});
+
+test("puts any link beside the brief", async ({ page, isMobile }, info) => {
+  test.skip(isMobile || info.project.name === "phone", "there is no room for a second screen on a phone");
+  await example(page, "Cafe logo");
+  await page.getByRole("button", { name: "Send as a link" }).click();
+  await page.getByRole("button", { name: "Try it side by side" }).click();
+  const phone = page.frameLocator("iframe[title='What your client sees']");
+  await expect(phone.getByRole("heading", { level: 1 })).toContainText("about your project");
+  await page.getByRole("button", { name: "Close the phone" }).click();
+  await expect(page.getByRole("region", { name: "Original message" })).toContainText("simple logo for my cafe");
+});
+
+test("the client reads the questions in Tamil, and the freelancer reads the answer in English", async ({ page, context }) => {
+  await example(page, "Bakery website");
+  await page.getByRole("button", { name: "Send as a link" }).click();
+  const link = await page.getByRole("link", { name: "See what they see" }).getAttribute("href");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  const phone = await context.newPage();
+  await phone.goto(link!);
+  await phone.getByLabel("Language").selectOption({ label: "தமிழ்" });
+  await expect(phone.getByRole("main")).toHaveAttribute("lang", "ta");
+  await expect(phone.getByRole("heading", { level: 1 })).toHaveText("உங்கள் புராஜெக்ட் பற்றி 5 கேள்விகள்");
+  // Our sentences change. The client's own words do not.
+  await expect(phone.getByText("நீங்கள் எழுதியது: “modern”")).toBeVisible();
+  await phone.getByText("நானே எழுதுகிறேன்", { exact: true }).click();
+  expect((await new AxeBuilder({ page: phone }).analyze()).violations).toEqual([]);
+  await phone.getByRole("link", { name: "Put these answers in my brief" }).click();
+  const changed = phone.getByRole("region", { name: "What the reply changed" });
+  await expect(changed).toContainText("I will write it");
+  await expect(phone.getByText("Your client read the questions in Tamil")).toBeVisible();
+  // The choice stays on this phone, also for the brief.
+  await tab(phone, "Draft brief").click();
+  await phone.getByRole("button", { name: "Ask for their yes" }).click();
+  const brief = await phone.getByRole("link", { name: "See what they see" }).getAttribute("href");
+  await phone.goto(brief!);
+  await expect(phone.getByRole("heading", { level: 1 })).toHaveText("உங்கள் புராஜெக்டின் விவரம்");
+  await expect(phone.getByRole("main")).toContainText("“My sister will send the photos”");
+  await phone.getByLabel("உங்கள் பெயர்").fill("Priya");
+  await expect(phone.getByRole("main")).toContainText(/[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}/);
+  expect((await new AxeBuilder({ page: phone }).analyze()).violations).toEqual([]);
+});
+
+test("asks the conversation, and gets their words or a plain no", async ({ page }) => {
+  await example(page, "WhatsApp chat in Hinglish");
+  await page.getByRole("button", { name: "Ask what was said" }).click();
+  const box = page.getByRole("region", { name: "What was said" }), field = page.getByLabel("What do you want to know?");
+  await box.getByRole("button", { name: "Who sends the photos?" }).click();
+  await expect(box).toContainText("photos main bhej dungi");
+  await expect(box).toContainText("10:12 am, 28/12/2026");
+  await box.getByRole("button", { name: "Show it" }).click();
+  await expect(page.locator("mark.hl-on")).toContainText("photos main bhej dungi");
+  // You asked, they answered. Both stand together.
+  await field.fill("Do they pay online?");
+  await expect(box).toContainText("They answered: “abhi nahi, shayad baad me");
+  await field.fill("did they say 40k?");
+  await expect(box).toContainText("Nothing says exactly this.");
+  await field.fill("newsletter");
+  await expect(box).toContainText("None of the 8 messages says this.");
+  await field.fill("What about hosting?");
+  await expect(box).toContainText("Nobody has mentioned this yet: domain and hosting.");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await field.press("Escape");
+  await expect(page.getByRole("button", { name: "Paste their reply" })).toBeVisible();
+});
