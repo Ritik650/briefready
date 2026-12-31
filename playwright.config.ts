@@ -11,7 +11,7 @@ export default defineConfig({
   reporter: [["list"]],
   use: { launchOptions, permissions: ["clipboard-read", "clipboard-write"], trace: "retain-on-failure" },
   projects: [
-    { name: "ai", testMatch: "ai.spec.ts", use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:4011" } },
+    { name: "ai", testMatch: ["ai.spec.ts", "media.spec.ts"], use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:4011" } },
     { name: "desktop", testMatch: ["app.spec.ts", "link.spec.ts", "file.spec.ts"], use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:4012" } },
     { name: "phone", testMatch: ["app.spec.ts", "link.spec.ts", "file.spec.ts"], use: { ...devices["Pixel 7"], baseURL: "http://127.0.0.1:4012" } },
   ],
