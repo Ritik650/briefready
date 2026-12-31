@@ -149,7 +149,7 @@ export function check(p: Proposal, text: string, kind: Kind = "site", readable =
 
   // 6. The AI also says if the client wants this, refuses it or is unsure. When the two readings differ, a person decides.
   if (p.field !== "project" && p.stance === "refuses") return point("unclear", "This may be a no, so please check");
-  if (p.field !== "project" && p.stance === "unsure" && clause === before) return point("unclear", "The client may not be sure, so please check");
+  if (p.field !== "project" && p.stance === "unsure" && (clause === before || p.field === "budget")) return point("unclear", "The client may not be sure, so please check");
   return point("confirmed", "The client’s exact words");
 }
 
