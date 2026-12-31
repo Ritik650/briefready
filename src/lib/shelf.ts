@@ -28,8 +28,8 @@ export function nameOf(d: Draft): string {
 /** Where a project stands, in a few words. */
 export function stateOf(d: Draft, today = new Date()): string {
   const open = d.review.questions.length, at = d.at ? new Date(d.at) : null, day = at && dayText(at);
-  const when = !at || day === d.agreed?.on ? "" : day === dayText(today) ? `, today at ${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}` : `, ${day}`;
-  return `${d.agreed ? `Agreed on ${d.agreed.on}` : open ? `${open} ${open === 1 ? "question" : "questions"} open` : "Nothing open"}${when}`;
+  const when = !at || day === (d.finished ?? d.agreed)?.on ? "" : day === dayText(today) ? `, today at ${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}` : `, ${day}`;
+  return `${d.finished ? `Finished, and checked by ${d.finished.by} on ${d.finished.on}` : d.agreed ? `Agreed on ${d.agreed.on}` : open ? `${open} ${open === 1 ? "question" : "questions"} open` : "Nothing open"}${when}`;
 }
 /** Is it the same message with a few words changed? Then it stays the same project. */
 export function sameMessage(a: string, b: string): boolean {

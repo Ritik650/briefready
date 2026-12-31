@@ -3,6 +3,8 @@ import type { Draft } from "./draft";
 import { choices, type Means, type Way, WAYS } from "./options";
 import { bare, type Lang } from "./questions";
 import { questionsFor } from "./review";
+import { twoWays } from "./twoways";
+import { isTongue, type Tongue } from "./tongue";
 import type { Field, Span } from "./types";
 import { daysFor } from "./when";
 
@@ -16,9 +18,9 @@ export interface Sent { id: string; field: Field; way: Way; text: string; more?:
 export interface Sheet { id: string; lang: Lang; name: string; phone: string; asks: Pick<Sent, "way" | "text" | "more">[]; /** Locks the answers when they come back by themselves. */ key?: string }
 /** What the client tapped, by number, and what they typed. */
 export interface Answer { taps: number[]; own: string }
-export interface Answers { id: string; list: Answer[]; also: string }
+export interface Answers { id: string; list: Answer[]; also: string; /** The language of the page, when it was one that we translated. */ in?: Tongue }
 /** Kept in the draft, so the answers find the right brief and the right question, even when the questions have changed since. */
-export interface Link { id: string; lang: Lang; asks: Sent[]; got?: string; key?: string }
+export interface Link { id: string; lang: Lang; asks: Sent[]; got?: string; key?: string; in?: Tongue }
 
 // ---------- Short links. Our own sentences are the same in every link, so each one becomes a single sign.
 // Links that were already sent must keep working, so new lines go at the end.
@@ -68,7 +70,7 @@ export const newId = () => [...crypto.getRandomValues(new Uint8Array(6))].map((n
 // ---------- The freelancer makes the link
 /** The questions that are ticked. Ready answers go with our own questions only: a question that was edited gets an empty box. */
 export function makeLink(d: Draft, today = new Date()): Link {
-  const ours = new Map(questionsFor(d.review.points, d.words, d.review.kind, d.lang).map((q) => [q.id, q]));
+  const ours = new Map([...questionsFor(d.review.points, d.words, d.review.kind, d.lang), ...twoWays(d.review.points, d.words, d.lang)].map((q) => [q.id, q]));
   const one = (a: Ask): Sent => {
     const words = a.text.replace(/\s+/g, " ").trim(), q = ours.get(a.id), way = (q?.text === a.text && q.way) || "text";
     const more = way === "date" && a.because ? daysFor(a.because, today) : [];
@@ -123,7 +125,7 @@ export function layOut(asks: Pick<Sent, "way" | "text" | "more">[], list: Answer
   return { text: out + also.trim(), given, also: { start: out.length, end: out.length + also.trim().length } };
 }
 
-export const answersUrl = (site: string, a: Answers) => `${site}/#a=${encode([1, a.id, a.list.map((x) => (answered(x) ? [x.taps.map((n) => n.toString(36)).join(""), x.own.trim()] : 0)), a.also.trim()])}`;
+export const answersUrl = (site: string, a: Answers) => `${site}/#a=${encode([1, a.id, a.list.map((x) => (answered(x) ? [x.taps.map((n) => n.toString(36)).join(""), x.own.trim()] : 0)), a.also.trim(), ...(a.in ? [a.in] : [])])}`;
 
 /** The message that goes back. A person can read it, and the link in it puts the answers into the brief. */
 export function answersMessage(site: string, sheet: Sheet, a: Answers): string {
@@ -136,8 +138,8 @@ export function readAnswers(from: string): Answers | null {
   const code = from.match(/#a=([\w-]+)/)?.[1];
   if (!code) return null;
   try {
-    const [v, id, list, also] = decode(code) as [number, string, ([string, string] | 0)[], string];
+    const [v, id, list, also, tongue] = decode(code) as [number, string, ([string, string] | 0)[], string, string?];
     if (v !== 1 || !Array.isArray(list)) return null;
-    return { id: text(id, 12), list: list.slice(0, 20).map((x) => (Array.isArray(x) ? { taps: [...text(x[0], 20)].map((c) => parseInt(c, 36)), own: text(x[1], 1000) } : { taps: [], own: "" })), also: text(also, 1500) };
+    return { id: text(id, 12), list: list.slice(0, 20).map((x) => (Array.isArray(x) ? { taps: [...text(x[0], 20)].map((c) => parseInt(c, 36)), own: text(x[1], 1000) } : { taps: [], own: "" })), also: text(also, 1500), ...(isTongue(tongue) ? { in: tongue } : {}) };
   } catch { return null; }
 }

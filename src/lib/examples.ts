@@ -22,5 +22,7 @@ export const EXAMPLES: { name: string; text: string }[] = [
   },
   { name: "Cafe logo", text: "Can you make a simple logo for my cafe? Need it by Friday. Something classy, and we may want menu cards also." },
 ];
+/** What the client of the first example writes after the yes. One wish was never settled, one is new. */
+export const AFTER = "But we agreed on a blog! And can we add a gift card page? Same budget please.";
 /** A voice note and a screenshot to try, written for this app. The voice is a computer voice. The server knows both files by their fingerprint and reads them once a day. */
 export const EXAMPLE_MEDIA: Record<string, string> = { "voice-note.ogg": "a4522501707c3da9312e0f99680aa44fcf2f7cc1344ec1c7f39f01bcdb575c43", "screenshot.png": "505681a6cb9b18d592abbc6dfc88655fcf8288f0744fb8c0b109729274990a89" };

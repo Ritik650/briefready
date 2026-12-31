@@ -94,9 +94,11 @@ export function casesOf(d: Draft, message: string, rows: { id: string; kind: str
     // They are right when all their words lead to a point that the agreed brief holds. A number they add has to stand there too.
     const here = (h: Heard, p: Point) => p.spans.some((x) => overlaps(x, h.at)) || (!!h.reply && (YES.test(h.answer!) || !!p.asked?.includes(h.quote.replace(/\?$/, ""))) && p.spans.some((x) => overlaps(x, h.reply!)));
     const holds = (h: Heard) => h.whole && (own.match(/\d+/g) ?? []).every((n) => `${h.quote} ${h.answer ?? ""}`.includes(n)) && d.review.points.some((p) => p.label === "confirmed" && !p.excluded && p.field !== "project" && here(h, p)) && !d.review.points.some((p) => p.excluded && here(h, p));
-    const agreed = known || (says && !["changed", "reopened", "open"].includes(row?.kind ?? "") && c.found.some(holds));
+    const agreed = known || (says && !["changed", "reopened"].includes(row?.kind ?? "") && c.found.some(holds));
+    // "Maybe a blog later" stood in the brief, but as an open point.
+    const stood = (h?: Heard) => !!h && d.review.points.some((p) => p.label === "unclear" && here(h, p)) && !d.review.points.some((p) => p.label === "confirmed" && here(h, p));
     if (known ? !says : !says && (!!row?.was || !c.found.length || c.near)) return [];
-    return [{ row: row?.id, what: trimmed(own), claimed: says, ...c, brief: c.brief ?? row?.was, agreed: agreed || undefined, open: row?.kind === "settled" || undefined }];
+    return [{ row: row?.id, what: trimmed(own), claimed: says, ...c, brief: c.brief ?? row?.was, agreed: agreed || undefined, open: row?.kind === "settled" || (!agreed && stood(c.found[0])) || undefined }];
   };
   return [...rows.filter((r) => r.kind !== "dropped").flatMap((r) => of(r.now.split("”, “")[0], r, r.field)), ...unread.flatMap((u) => of(u))].sort((a, b) => Number(b.claimed) - Number(a.claimed));
 }

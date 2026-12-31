@@ -12,7 +12,7 @@ export interface Line {
   /** The question this answers, the client's "yes" to it, and what they had said before. */
   asked?: string; yes?: string; was?: string;
 }
-export interface Item { id: string; text: string; from: From; start: From; quote: string; done: boolean }
+export interface Item { id: string; text: string; from: From; start: From; quote: string; done: boolean; /** The client checked the finished work, and this is what they still miss. */ lacks?: string }
 export interface Ask extends Question { on: boolean }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -48,9 +48,14 @@ export function editLine(line: Line, text: string, message: string): Line {
 }
 
 const LEAD = /^(?:(?:we|i|they|it|the (?:site|website|app)|this (?:site|website))\s+(?:also\s+)?(?:will |would |should |must )?(?:need|want|require|like|have|has|include|be)(?:s)?(?: to)?(?: have)?\s+|(?:need|want|must have|should have|include|have|add)\s+|(?:the\s+)?(?:customers?|users?|visitors?|people|clients?|they|members?|students?|patients?|guests?)\s+(?:should|must|can|could|will|may|need to|want to)\s+(?:be able to\s+)?(?:also\s+)?)/i;
+/** "Can we also add a gift card page?" asks for a gift card page. */
+const PLEASE = /^(?:(?:can|could|would|will) (?:we|you|u)\s+|(?:please|pls|also|and)\s+)+(?:also\s+|please\s+)?(?:add|have|make|include|put(?: in)?|create|get|design|build|do)\s+/i;
+export const wishOf = (s: string) => trimLead(squash(s).replace(PLEASE, "").replace(/\s*\?+$/, ""));
 /** A tick-list item is the client's phrase without the run-up: "order cakes online". */
 const trimLead = (s: string) => cap(squash(s).replace(LEAD, "").replace(/^(?:a|an|the)\s+/i, ""));
 
+/** "a gift card page" is listed as "Gift card page". */
+const pageItem = (n: string) => `${cap(n.replace(/^(?:a|an|the)\s+(?=\S+\s)/i, "").replace(/\s+page$/i, "").replace(/\bfaqs?\b/i, "FAQ"))} page`;
 /** Deliverables from confirmed details only. What is still open is listed separately. */
 export function draftChecklist(r: Review): Item[] {
   const items: Item[] = [];
@@ -67,11 +72,11 @@ export function draftChecklist(r: Review): Item[] {
   };
   // "Make it 6 pages, add an FAQ page" after "Five pages: Home, Menu…": the five old names and the new one make six.
   const kept = r.kind === "other" ? [] : keptPages(yes("pages"));
-  kept.filter(stays).forEach((n) => add(`${cap(n.replace(/\s+page$/i, "").replace(/\bfaqs?\b/i, "FAQ"))} page`, "client", yes("pages").flatMap((p) => [...(p.was ?? []), ...p.quotes]).find((q) => q.toLowerCase().includes(n.toLowerCase()))));
+  kept.filter(stays).forEach((n) => add(pageItem(n), "client", yes("pages").flatMap((p) => [...(p.was ?? []), ...p.quotes]).find((q) => q.toLowerCase().includes(n.toLowerCase()))));
   if (!kept.length) for (const p of yes("pages")) {
     const names = r.kind === "other" ? [] : p.quotes.flatMap(pagesIn);
-    if (names.length) names.filter(stays).forEach((n) => add(`${cap(n.replace(/\s+page$/i, "").replace(/\bfaqs?\b/i, "FAQ"))} page`, "client", p.quotes.join(" ")));
-    else p.quotes.forEach((x) => add(cap(squash(x)), "client", x));
+    if (names.length) names.filter(stays).forEach((n) => add(pageItem(n), "client", p.quotes.join(" ")));
+    else p.quotes.forEach((x) => add(cap(squash(x).replace(/^(?:a|an|the)\s+/i, "")), "client", x));
   }
   for (const f of ["functions", "payments"] as const) for (const p of yes(f)) p.quotes.forEach((x) => add(trimLead(x), "client", x));
   for (const p of yes("done")) p.quotes.filter((x) => /source|figma|files?|documentation|training|hand/i.test(x) && DONE.test(x)).forEach((x) => add(trimLead(x), "client", x));

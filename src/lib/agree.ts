@@ -1,4 +1,4 @@
-import { agreedText, type Line } from "./brief";
+import { agreedText, type Item, type Line, wishOf } from "./brief";
 import { codeOf } from "./code";
 import type { Draft } from "./draft";
 import { isExtra, type Later, wasOpen } from "./later";
@@ -18,9 +18,9 @@ export interface PactRow { part: Part; title: string; text: string; field: Field
 /** More work after the first yes, with your price and your new date. */
 export interface Extra { price: string; date: string }
 /** Sent to the client, and kept in the draft, so that their yes finds the exact text it belongs to. */
-export interface Pact { id: string; lang: Lang; rows: PactRow[]; text: string; /** Your brief when this was sent. */ base?: string; extra?: Extra; /** The brief as it will be when the client says yes to the extra work. */ next?: Draft; got?: string; /** Locks the answer when it comes back by itself. */ key?: string }
+export interface Pact { id: string; lang: Lang; rows: PactRow[]; text: string; /** Your brief when this was sent. */ base?: string; extra?: Extra; /** The brief as it will be when the client says yes to the extra work. */ next?: Draft; got?: string; /** Locks the answer when it comes back by itself. */ key?: string; /** The finished work, for the last yes. */ final?: boolean }
 /** What the client's page needs. */
-export interface Offer { id: string; lang: Lang; name: string; phone: string; rows: PactRow[]; extra?: Extra; key?: string }
+export interface Offer { id: string; lang: Lang; name: string; phone: string; rows: PactRow[]; extra?: Extra; key?: string; final?: boolean }
 export interface Verdict { id: string; by: string; on: string; yes: boolean; /** By row number. */ changes: { n: number; text: string }[]; also: string; code: string }
 
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -41,11 +41,15 @@ export function rowsOf({ lines, items }: Pick<Draft, "lines" | "items">): PactRo
   ];
 }
 export const makePact = (d: Draft): Pact => ({ id: newId(), lang: d.lang, rows: rowsOf(d), text: agreedText(d) });
+/** Everything on the checklist, for the client to check when the work is done. */
+export const makeFinal = (d: Draft): Pact => ({ id: newId(), lang: d.lang, final: true, text: agreedText(d), rows: d.items.filter((i) => i.from !== "open" && i.text.trim()).map((i) => ({ part: "make", field: "extra", title: "", text: squash(i.text) })) });
 /** The extra work in a later message, with a price and a date, for a yes or a no. */
 export function makeExtra(d: Draft, later: Later, extra: Extra): Pact {
   const { before: _, pacts: __, links: ___, ...then } = later.next, id = newId(), price = squash(extra.price), date = squash(extra.date);
   const line: Line = { id: `extra-${id}`, field: "extra", title: "Extra work", text: [...later.unread.map((u) => `“${u}”`), price && `price ${price}`, date && `new date ${date}`].filter(Boolean).join(", ") || "agreed", from: "you", quote: "", why: "", note: "", start: { text: "", from: "you" } };
-  const next: Draft = { ...then, lines: [...then.lines, line] };
+  // What was paid for is on the list as well, or nobody would check it at the end.
+  const wishes = later.unread.map((u, n): Item => ({ id: `extra-${id}-${n}`, text: wishOf(u), from: "client", start: "you", quote: u, done: false })).filter((w) => !then.items.some((i) => i.text.toLowerCase() === w.text.toLowerCase()));
+  const next: Draft = { ...then, lines: [...then.lines, line], items: [...then.items, ...wishes] };
   return { id, lang: d.lang, extra: { price, date }, base: agreedText(d), text: agreedText(next), next, rows: [
     ...later.rows.filter((r) => isExtra(r) || wasOpen(r)).map((r): PactRow => ({ part: "new", field: "functions", title: squash(r.title), text: squash(r.now) })),
     // Nothing we check for, but you read it and it is work.
@@ -54,22 +58,23 @@ export function makeExtra(d: Draft, later: Later, extra: Extra): Pact {
 }
 
 export const offerUrl = (site: string, p: Pact, me: { name: string; phone: string }) =>
-  `${site}/agree#${encode([1, p.id, p.lang, me.name.trim().slice(0, 60), dial(me.phone), p.rows.map((r) => [PARTS.indexOf(r.part), r.title, r.text]), p.extra ? [p.extra.price, p.extra.date] : 0, ...(p.key ? [p.key] : [])])}`;
+  `${site}/agree#${encode([1, p.id, p.lang, me.name.trim().slice(0, 60), dial(me.phone), p.rows.map((r) => [PARTS.indexOf(r.part), r.title, r.text]), p.extra ? [p.extra.price, p.extra.date] : p.final ? 1 : 0, ...(p.key ? [p.key] : [])])}`;
 export function readOffer(hash: string): Offer | null {
   try {
-    const [v, id, lang, name, phone, rows, extra, key] = decode(hash.replace(/^#/, "")) as [number, string, Lang, string, string, [number, string, string][], [string, string] | 0, string?];
+    const [v, id, lang, name, phone, rows, extra, key] = decode(hash.replace(/^#/, "")) as [number, string, Lang, string, string, [number, string, string][], [string, string] | 0 | 1, string?];
     if (v !== 1 || !text(id) || !Array.isArray(rows) || !rows.length) return null;
     return {
       id: text(id, 12), lang: lang === "hi" ? "hi" : "en", name: text(name, 60), phone: text(phone, 15).replace(/\D/g, ""), key: text(key, 22) || undefined,
-      rows: rows.slice(0, 60).map(([part, title, words]) => ({ part: PARTS[part] ?? "words", field: "extra", title: text(title, 80), text: text(words) })), ...(Array.isArray(extra) ? { extra: { price: text(extra[0], 80), date: text(extra[1], 80) } } : {}),
+      rows: rows.slice(0, 60).map(([part, title, words]) => ({ part: PARTS[part] ?? "words", field: "extra", title: text(title, 80), text: text(words) })), ...(Array.isArray(extra) ? { extra: { price: text(extra[0], 80), date: text(extra[1], 80) } } : extra === 1 ? { final: true } : {}),
     };
   } catch { return null; }
 }
 
 /** The agreed copy, word for word the same on both sides. The code is worked out from this text. */
-export function copyOf(o: Pick<Offer, "rows" | "extra" | "lang">, by: string, on: string): string {
+export function copyOf(o: Pick<Offer, "rows" | "extra" | "lang" | "final">, by: string, on: string): string {
   const t = (en: string, hi: string) => (o.lang === "hi" ? hi : en), of = (p: Part) => o.rows.filter((r) => r.part === p);
   const part = (name: string, p: Part, named = true) => (of(p).length ? `${name}\n${of(p).map((r) => `- ${named && r.title ? `${r.title}: ` : ""}${p === "make" || p === "added" ? r.text : `“${r.text}”`}`).join("\n")}` : "");
+  if (o.final) return [t("FINISHED WORK, CHECKED", "KAAM POORA, CHECK HO GAYA"), part(t("I checked these points, and they work:", "Ye points check kiye, sab chal rahe hain:"), "make", false), t(`Accepted by ${by} on ${on}`, `${by} ne ${on} ko accept kiya`)].filter(Boolean).join("\n\n");
   return [
     o.extra ? t("EXTRA WORK, ON TOP OF OUR BRIEF", "EXTRA KAAM, HAMARE BRIEF KE ALAWA") : t("AGREED BRIEF", "FINAL BRIEF"),
     part(t("What is new:", "Naya kaam:"), "new"),
@@ -93,8 +98,8 @@ export const verdictUrl = (site: string, v: Verdict) => `${site}/#y=${encode([1,
 export function verdictMessage(site: string, o: Offer, v: Verdict): string {
   const t = (en: string, hi: string) => (o.lang === "hi" ? hi : en), to = o.name ? ` ${o.name}` : "", url = verdictUrl(site, v);
   if (!v.yes) return `${t(`Hi${to}! Please leave this out:`, `Hi${to}! Ye mat kijiye:`)}\n\n${o.rows.map((r) => `- “${r.text}”`).join("\n")}\n\n${t("To add my answer to your brief, open:", "Mera jawab brief me jodne ke liye ise kholiye:")} ${url}`;
-  if (v.changes.length || v.also) return `${t(`Hi${to}! Almost. Please change this:`, `Hi${to}! Bas ye badal dijiye:`)}\n\n${[...v.changes.map((c) => { const r = o.rows[c.n]; return `- ${r.title ? `${r.title}: ` : ""}“${r.text}”\n  ${t("Now", "Ab")}: ${c.text}`; }), ...(v.also ? [`- ${v.also}`] : [])].join("\n")}\n\n${t("To add it to your brief, open:", "Brief me jodne ke liye ise kholiye:")} ${url}`;
-  return `${t(`Hi${to}! Yes, this is right.`, `Hi${to}! Haan, ye sahi hai.`)}\n\n${copyOf(o, v.by, v.on)}\nCheck code: ${v.code}\n\n${t("To mark it in your brief, open:", "Brief me mark karne ke liye ise kholiye:")} ${url}`;
+  if (v.changes.length || v.also) return `${o.final ? t(`Hi${to}! Almost finished. This is still missing:`, `Hi${to}! Bas thoda baaki hai:`) : t(`Hi${to}! Almost. Please change this:`, `Hi${to}! Bas ye badal dijiye:`)}\n\n${[...v.changes.map((c) => { const r = o.rows[c.n]; return `- ${r.title ? `${r.title}: ` : ""}“${r.text}”\n  ${o.final ? t("Missing", "Baaki") : t("Now", "Ab")}: ${c.text}`; }), ...(v.also ? [`- ${v.also}`] : [])].join("\n")}\n\n${t("To add it to your brief, open:", "Brief me jodne ke liye ise kholiye:")} ${url}`;
+  return `${o.final ? t(`Hi${to}! Yes, everything works.`, `Hi${to}! Haan, sab chal raha hai.`) : t(`Hi${to}! Yes, this is right.`, `Hi${to}! Haan, ye sahi hai.`)}\n\n${copyOf(o, v.by, v.on)}\nCheck code: ${v.code}\n\n${t("To mark it in your brief, open:", "Brief me mark karne ke liye ise kholiye:")} ${url}`;
 }
 export function readVerdict(from: string): Verdict | null {
   const code = from.match(/#y=([\w-]+)/)?.[1];
@@ -111,7 +116,7 @@ export const holds = (p: Pact, v: Verdict) => v.yes && !v.changes.length && !v.a
 
 /** Paste a whole message, or the copy from it. Has a word been changed since the yes? */
 export function checkCopy(pasted: string): { ok: boolean; line: string } | null {
-  const sign = pasted.match(CODE), from = pasted.search(/(?:EXTRA WORK, ON TOP OF OUR BRIEF|EXTRA KAAM, HAMARE BRIEF KE ALAWA|AGREED BRIEF|FINAL BRIEF)/);
+  const sign = pasted.match(CODE), from = pasted.search(/(?:EXTRA WORK, ON TOP OF OUR BRIEF|EXTRA KAAM, HAMARE BRIEF KE ALAWA|AGREED BRIEF|FINAL BRIEF|FINISHED WORK, CHECKED|KAAM POORA, CHECK HO GAYA)/);
   if (!sign || from < 0 || sign.index! < from) return null;
   const copy = pasted.slice(from, sign.index).trim();
   return { ok: codeOf(copy) === sign[1], line: copy.split("\n").at(-1)!.trim() };
