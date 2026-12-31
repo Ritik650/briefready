@@ -16,6 +16,7 @@
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "^6.0.1",
     "@fontsource-variable/source-serif-4": "^6.0.2",
+    "@vercel/functions": "4.0.8",
     "next": "^16.5.3",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
