@@ -37,7 +37,12 @@ describe("a message after the client's yes", () => {
     ["5 pages is fine. Home, Menu, About, Gallery and Contact.", ["agreed: 5 pages", "agreed: Home, Menu, About, Gallery and Contact"]],
     ["The photos will come from my sister this week.", ["agreed: The photos will come from my sister this week"]],
     ["Login ki zarurat nahi hai, bas order aa jaye.", ["agreed: bas order aa jaye", "agreed: Login ki zarurat nahi hai"]],
+    ["Can we get the source code?", ["new: source code"]],
+    ["Remove the About page and add a Team page", ["new: Team page", "dropped: Remove the About page"]],
+    // It was open when they said yes
+    ["Will you host it for us?", ["settled: Will you host it for us"]],
     // Asks for nothing
+    ["ok", []], ["Hi", []], ["Perfect, go ahead!", []], ["Theek hai, shuru karo", []],
     ["Looks great, thank you!", []], ["Hi, looks great!", []], ["Everything is fine. Go ahead.", []], ["When will you send the first design?", []], ["The logo file is attached.", []],
   ])("%s", (message, want) => expect(rows(message)).toEqual(want));
 
