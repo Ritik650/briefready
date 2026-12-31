@@ -76,6 +76,10 @@ describe("a whole message", () => {
     const list = review("Website chahiye. 4 pages chahiye, Home, Classes, Fees or Contact", ai(["pages", "4 pages chahiye, Home, Classes, Fees or Contact"]));
     expect(find(list, "pages").map((p) => [p.label, p.title])).toEqual([["confirmed", "Pages"]]);
     expect(draftChecklist(list).filter((i) => i.from === "client").map((i) => i.text)).toEqual(["Home page", "Classes page", "Fees page", "Contact page"]);
+    // A voice note may come without commas. The names stay the client's own words.
+    const spoken = review("website chahiye\nchaar pages chahiye home classes fees or contact", ai(["pages", "chaar pages chahiye home classes fees or contact"]));
+    expect(find(spoken, "pages").map((p) => [p.label, p.title])).toEqual([["confirmed", "Pages"]]);
+    expect(draftChecklist(spoken).filter((i) => i.from === "client").map((i) => i.text)).toEqual(["Home page", "Classes page", "Fees page", "Contact page"]);
     expect(gloss("Razorpay or Paytm lagana hai").out).toMatch(/Razorpay or Paytm/);
     expect(gloss("budget 20k, 22k or 25k rahega").out).toMatch(/22k or 25k/);
   });
