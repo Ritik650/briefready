@@ -45,6 +45,16 @@ export function wordsOf(text: string): Word[] {
     const number = /^\d/.test(w.text) ? (/:/.test(w.text) ? w.text : String(Number(w.text.replace(/,/g, "").replace(/\.(?=.*\.)/g, "")))) : COUNT[low] !== undefined ? String(COUNT[low]) : "";
     out.push({ ...w, bones: bones(w.text), sign: number ? `=${number}` : SIGNS.find(([re]) => re.test(w.text))?.[1] ?? "" });
   }
+  // "12 March", "March 12th" and "the 12th of March" are the same day.
+  for (let i = 0; i < out.length; i++) {
+    const day = (w?: Word) => (w && /^=(?:[1-9]|[12]\d|3[01])$/.test(w.sign) ? w.sign.slice(1) : ""), month = (w?: Word) => (w?.sign.startsWith("month ") ? w.sign.slice(6) : "");
+    let j = i + 1;
+    while (j < out.length && j < i + 4 && /^(?:st|nd|rd|th|of|ki|ka|ko)$/i.test(out[j].text)) j++;
+    const d = day(out[i]) || day(out[j]), m = month(out[i]) || month(out[j]);
+    if (!d || !m || (day(out[i]) && day(out[j])) || !(day(out[i]) || month(out[i]))) continue;
+    if (/^(?:st|nd|rd|th)$/i.test(out[j + 1]?.text ?? "")) j++;
+    out.splice(i, j - i + 1, { at: { start: out[i].at.start, end: out[j].at.end }, sign: `on ${d}.${m}`, bones: "", text: text.slice(out[i].at.start, out[j].at.end) });
+  }
   return out;
 }
 

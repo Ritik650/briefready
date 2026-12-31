@@ -84,6 +84,8 @@ const SUBJECT = "we|i|i'm|i'll|we'll|we're|you|you'll|it|it's|they|he|she|there|
 const BREAKS = new RegExp(
   [
     `,\\s+(?=(?:and |but |so |then |also |plus )?(?:${SUBJECT})\\b)`,
+    // "Texts are ready, photos not yet": two things, and only one of them is there.
+    `,\\s+(?=(?:and |but )?(?:the )?(?:photos?|images?|pictures?|texts?|content|copy|logo) (?:are |is |will )?(?:not|still|come|coming|follow|later|next|pending|ready)\\b)`,
     `\\s(?:but|however|although|though|whereas|because)\\s`,
     `\\sand\\s+(?=(?:we|i|you|it|they|there|please|my|our|customers?|users?|visitors?|no|maybe)\\b)`,
     `\\s+(?=(?:also (?:need|want|we|i|please|add|it)|no|pls|please|need it|need this|want it)\\b)`,

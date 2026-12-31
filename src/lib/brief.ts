@@ -103,14 +103,14 @@ export function because(l: Pick<Line, "asked" | "yes" | "was">): string {
 const short = (s: string) => (s.length > 90 ? s.slice(0, 87).replace(/\s+\S*$/, "") + "…" : s);
 
 /** The whole document: what is confirmed, what we added, what is open, the checklist, the questions and the original words. */
-export function briefText({ text, lines, items, asks, replies = [], agreed }: { text: string; lines: Line[]; items: Item[]; asks: Ask[]; replies?: { start: number; end: number }[]; agreed?: { on: string; text: string } }): string {
+export function briefText({ text, lines, items, asks, replies = [], agreed }: { text: string; lines: Line[]; items: Item[]; asks: Ask[]; replies?: { start: number; end: number }[]; agreed?: { on: string; text: string; by?: string; code?: string } }): string {
   const filled = lines.filter((l) => l.text.trim()), open = lines.filter((l) => !l.text.trim() && l.title.trim());
   const ours = (l: Line) => {
     const note = [l.note.trim() && squash(l.note), l.quote && `client wrote “${l.quote}”`].filter(Boolean).join("; ");
     return `- ${squash(l.title) || "Note"}: ${squash(l.text)}${note ? ` (${note})` : ""}`;
   };
   return [
-    agreed?.text === agreedText({ lines, items }) ? `PROJECT BRIEF (AGREED WITH THE CLIENT ON ${agreed.on.toUpperCase()})` : "PROJECT BRIEF (DRAFT)",
+    agreed?.text === agreedText({ lines, items }) ? `PROJECT BRIEF (AGREED WITH THE CLIENT ON ${agreed.on.toUpperCase()})${agreed.code ? `\n${agreed.by} said yes on their own phone. Check code of their message: ${agreed.code}` : ""}` : "PROJECT BRIEF (DRAFT)",
     list("CONFIRMED (the client’s own words)", filled.filter((l) => l.from === "client").map((l) => `- ${l.title}: ${squash(l.text)}${because(l) && ` (${because(l)})`}`)),
     list("ADDED BY US (please confirm)", filled.filter((l) => l.from === "you").map(ours)),
     list("UNCLEAR (to be confirmed)", open.filter((l) => l.quote).map((l) => `- ${l.title}: “${l.quote}”. ${l.why}.`)),

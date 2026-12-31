@@ -1,4 +1,4 @@
-import { answerPoint, type Asked, chatAnswers, SENDS, speaksOf, splitAnswers, tapPoints } from "./answers";
+import { answerPoint, type Asked, chatAnswers, onlyYesOrNo, SENDS, speaksOf, splitAnswers, tapPoints } from "./answers";
 import { type Chat, clientIn, clientOnly, readChat } from "./chat";
 import { IMAGE_PART, pageNames, TEXT_PART, titleOf } from "./decisions";
 import { gloss } from "./hindi";
@@ -7,6 +7,7 @@ import { bare } from "./questions";
 import { CLASH, complete, ONE_READER, review, sameValue, unsettle, valueOf } from "./review";
 import { findProject } from "./rules";
 import { clauseOf, hideContacts, locate, overlaps, sentences, slice, tidy } from "./text";
+import { DECISIONS } from "./types";
 import type { Change, Field, Kind, Point, Proposal, Question, Rejected, Review, Source, Span } from "./types";
 import { languageOf, REMOVE, SAME_PRICE } from "./words";
 
@@ -166,10 +167,12 @@ export function followUp(before: Talk, pasted: string, asked: Asked[], ai: Propo
   const tapped = (link?.given ?? []).filter((g) => g.taps.length), taps = tapped.flatMap((g) => [...g.taps.map((t) => t.at), ...(g.many && g.own ? [g.own] : [])]);
   const given = (link ? link.given.filter((g) => !g.taps.length).map(({ n, at }) => ({ n, at, sure: true })) : splitAnswers(chat ? reply : pasted, asked.map((a) => a.text))).filter(({ n }) => !asked[n].custom);
   const read = (n: number, at: Span) => answerPoint(asked[n], all, { start: at.start + start, end: at.end + start }, before.kind, reply);
+  // Five lines and five questions can be a coincidence. "Login nahi chahiye" is no answer to "who sends the photos?".
+  const elsewhere = (n: number, at: Span) => { const line = slice(reply, at), own = asked[n].field; return own !== "project" && !speaksOf(own, line, before.kind, reply) && DECISIONS.some((f) => f !== own && speaksOf(f, line, before.kind, reply)); };
   // By number first. But people skip a question or lose count, so words that clearly speak of another question go there.
   const fits = given.flatMap(({ n: own, at, sure }) => asked.flatMap((q, n) => {
     const p = n !== own && (link || q.field === "project") ? null : read(n, at), clear = !!p && speaksOf(q.field, slice(reply, at), before.kind, reply);
-    if (p?.label !== "confirmed" || (n !== own && (!clear || p.excluded))) return [];
+    if (p?.label !== "confirmed" || (n !== own && (!clear || p.excluded)) || (n === own && !sure && !clear && elsewhere(n, at))) return [];
     return [{ own, n, at, p, score: (clear ? 4 : 2) + (n !== own ? 0 : sure ? 3 : 1) }];
   })).sort((a, b) => b.score - a.score);
   const answers: { n: number; at: Span; p: Point }[] = [];
@@ -178,7 +181,7 @@ export function followUp(before: Talk, pasted: string, asked: Asked[], ai: Propo
   const { points: seen, rejected, downgraded } = review(reply, ai && { kind: before.kind, proposals: ai }, hideContacts(reply), before.kind);
   const things = before.points.filter((p) => p.field === "project").map(thing);
   const rest = seen.filter((p) => p.label !== "missing" && (p.field !== "project" || (afterYes && !things.includes(thing(p)))));
-  for (const { n, at, sure } of given) if (!answers.some((a) => a.n === n || a.at === at)) {
+  for (const { n, at, sure } of given) if (!answers.some((a) => a.n === n || a.at === at) && (sure || !elsewhere(n, at))) {
     const p = read(n, at), off = p && /^(?:Does not|Names a site|Not clear if|No figure|Too general)/.test(p.why);
     // "We'll see" is an answer, only an open one. "Ramesh" is shown for a person to judge. "Blue" behind the wrong number is read below.
     if (p && (!off || (sure && !asked[n].about && !rest.some((r) => r.spans.some((s) => overlaps(s, at)))))) answers.push({ n, at, p });
@@ -231,7 +234,7 @@ export function followUp(before: Talk, pasted: string, asked: Asked[], ai: Propo
 /** A chat: the client's own words are read as one message, then the short answers are matched with what was asked. */
 export function reviewChat(text: string, chat: Chat, client: string, ai: { kind?: Kind; proposals: Proposal[] } | null, from?: Source): Review {
   const own = clientOnly(text, chat, client), r = review(own, ai, hideContacts(own));
-  let points = r.points.filter((p) => p.label !== "missing");
+  let points = r.points.filter((p) => p.label !== "missing" && !(p.quotes.length > 0 && p.quotes.every(onlyYesOrNo)));
   // "No login" and, ten messages later, "actually login chahiye": a chat has an order, so the newer words win.
   const turn = (p: Point) => chat.turns.findIndex((t) => t.start <= p.spans[0].start && t.end >= p.spans[0].start);
   for (const p of [...points]) for (const n of points) if (p.label === "confirmed" && n.label === "confirmed" && !p.excluded !== !n.excluded && turn(p) < turn(n) && ![p, n].some((x) => x.field === "project") && alike(p, n)) {

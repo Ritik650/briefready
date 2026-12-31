@@ -199,10 +199,12 @@ const PIECES = {
   },
 } as const;
 
-const wait = (ms: number) => new Promise<never>((_, no) => setTimeout(() => no(new AiError("too slow")), ms));
+const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+/** How long the second reader may take after the first one has answered. */
+const SECOND_READER_MS = 9_000;
 /**
- * Let two models read the same voice note or picture, each on its own. The first good answer of the better model is shown,
- * and the other one is only there to disagree. When only one of them answers, there is one reading and we say so.
+ * Let two models read the same voice note or picture, each on its own. The reading of the better model is shown, and the
+ * other one is only there to disagree. When only one of them answers in time, there is one reading and we say so.
  */
 export async function readTwice(kind: Opened["kind"], mimeType: string, data: string, timeoutMs = Number(process.env.GEMINI_MEDIA_TIMEOUT_MS) || 40_000): Promise<{ first: { pieces: Piece[]; name?: string }; second?: { pieces: Piece[]; name?: string } }> {
   if (!aiIsOn()) throw new AiError("off");
@@ -212,12 +214,11 @@ export async function readTwice(kind: Opened["kind"], mimeType: string, data: st
     .catch((e: Error) => { if (e.message === "http 400") return fetched(name, job, shape as z.ZodType<{ pieces: Piece[]; name?: string }>, stop.signal, true); throw e; });
   // When one model is down or used up, the other one reads twice.
   const steady = (name: string, other: string) => read(name).catch((e: Error) => { if (WRONG_KEY.test(e.message) || stop.signal.aborted) throw e; return read(other); });
-  const a = steady(model(), backup()), b = steady(backup(), model());
-  a.catch(() => { /* looked at below */ }); b.catch(() => { /* looked at below */ });
+  let better: { pieces: Piece[]; name?: string } | undefined, other: typeof better;
+  const a = steady(model(), backup()).then((r) => { better = r; }), b = steady(backup(), model()).then((r) => { other = r; });
   try {
-    const first = await a.catch(() => null);
-    if (!first) return { first: await b };
-    // The first answer is there. The second one gets a little longer, and then we go on without it.
-    return { first, second: await Promise.race([b, wait(12_000)]).catch(() => undefined) };
+    await Promise.any([a, b]).catch((e: AggregateError) => { throw e.errors[0]; });
+    await Promise.race([Promise.allSettled([a, b]), wait(SECOND_READER_MS)]);
+    return better ? { first: better, second: other } : { first: other! };
   } finally { clearTimeout(limit); stop.abort(); }
 }
