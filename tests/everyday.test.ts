@@ -70,7 +70,8 @@ const LIVE: [string, [string, string, string?][], string[], string[]?][] = [
   ["I run a clinic. Patients should book an appointment and get a reminder on WhatsApp. Doctors: 3. Not sure about online payment yet. Maybe Hindi version later.",
     [["project", "I run a clinic"], ["pages", "Maybe Hindi version later", "unsure"], ["functions", "Patients should book an appointment"], ["functions", "get a reminder on WhatsApp"], ["payments", "Not sure about online payment yet", "unsure"]],
     ["? Project: I run a clinic", "? Must do: Maybe Hindi version later", "? Payments and logins: Not sure about online payment yet"], ["Pages"]],
-  ["Hi, I need a website for my gym. Budget around 25k.", [["project", "website for my gym"], ["budget", "Budget around 25k", "unsure"]], ["✓ Budget: Budget around 25k"]],
+  // An estimate of the money stays a question when the AI hears a doubt in it.
+  ["Hi, I need a website for my gym. Budget around 25k.", [["project", "website for my gym"], ["budget", "Budget around 25k", "unsure"]], ["? Budget: Budget around 25k"]],
 ];
 
 describe("first messages the live AI read", () => {
