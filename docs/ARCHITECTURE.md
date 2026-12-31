@@ -9,7 +9,7 @@ One Next.js app. No database, no login, no queue. The engine in `src/lib` is pla
 3. **`hideContacts`** masks phone numbers and emails with the same number of characters, for the same reason.
 4. **`readWithGemini`** sends the masked text and a fixed JSON shape. Gemini returns a list of `{ field, quote, value, stance }`. Zod checks the shape again.
 5. **`check`** finds each quote in the original and decides the label. This is the core of the product. When a quote is too short to settle anything, it reads the sentence around it. Hindi goes through the phrase book first.
-6. **`review`** moves words that the AI filed under the wrong decision. "WooCommerce" goes from functions to platform, "load fast" to the finish line.
+6. **`review`** moves words that the AI filed under the wrong decision. "WooCommerce" goes from functions to platform, "load fast" to the finish line. It splits a list where the doubt begins: in "gallery, contact form, and maybe a blog" only the blog is Unclear. And it sees when the client takes something back: after "We need a login. … Actually no login", the last words count.
 7. **`propose`** runs keyword rules on every message, not only when the AI fails. What the AI missed comes back as Unclear, not Missing.
 8. **`complete`** walks through the 12 decisions. Any with no point becomes Missing. Then `askAll` fills fixed question templates with the client's phrase and ranks them by what a wrong guess costs.
 9. **Browser** turns the result into an editable brief, checklist and questions, and saves them in `localStorage`.
@@ -48,7 +48,7 @@ A chat uses the same `answerPoint` for "How many pages?" and "5". A "yes" confir
 
 ### In the client's language
 
-`tongue-table.ts` holds every sentence, question, ready answer and title of the client's pages in six more languages. It is only loaded when somebody picks one of them. `tongue.ts` finds our own sentence again, whether the link started in English or in Hinglish, and gives it in the picked language. Words that a person wrote are never translated.
+`tongue-table.ts` holds every sentence, question, ready answer, title and test of the client's pages in six more languages. It is only loaded when somebody picks one of them. `tongue.ts` finds our own sentence again, whether the link started in English or in Hinglish, and gives it in the picked language. Words that a person wrote are never translated.
 
 A ready answer travels as its number, so the freelancer gets the same answer as before, in the words of the link. The letter also says which language the page was in, and the history of the project shows it. The table was made with AI, and tests check what a machine can check: nothing is missing, every line is in its own script, and every gap for a name or a number is there. If the sentences are good, only a native speaker can say.
 
@@ -73,6 +73,8 @@ The brief remembers its links, so answers find their questions even when the que
 5. Both sides keep that message in their chat. `/agree` without a link checks any copy against its code, in the browser.
 
 The code shows that a copy was changed. It does not prove who said yes, and it is not a legal signature.
+
+**Done when.** `finish.ts` holds 26 small tests, such as "a test order arrives" for "order online". It picks one by the words of the point. No AI is asked, and a point that fits none of them gets no test. The user can change the words. A test is a part of the agreed text, so it is covered by the check code. A brief without tests reads exactly as before, so an old yes still fits.
 
 **The last yes.** `makeFinal` sends the checklist when the work is done. "Not yet" with a few words opens that point again, and everything else is ticked. A yes without any "Not yet" gets a date and a code, worked out from the list. `takeCheck` compares it with the list that was sent, like `takeYes` does.
 
@@ -136,6 +138,7 @@ When only a part of the words is there, it shows the closest place and says that
 | `src/lib/media.ts` | Turns a voice note or a picture into a message, and knows the second and the place of every quote |
 | `src/lib/store.ts` | Keeps the files in the browser |
 | `src/lib/agree.ts`, `code.ts` | The client's yes, the price for extra work, and the check code |
+| `src/lib/finish.ts` | When a point is finished: 26 small tests, in two languages |
 | `src/lib/when.ts` | The days that "by Friday" or "before Diwali" can mean |
 | `src/lib/later.ts` | Sorts a message after the yes, and writes the answer |
 | `src/lib/claim.ts` | Looks up "we agreed on that" in the whole conversation |
